@@ -207,6 +207,19 @@ export function eventsBetween(events, from, to) {
   return res;
 }
 
+/* weekly timesheets read from Dashpivot by the daily pull: [{id, from, to, created, upd, signed, rows: [[sec, name, mon … sun, total]]}] */
+export function timesheetsBetween(list, from, to) {
+  const res = [];
+  for (const t of Array.isArray(list) ? list : []) {
+    if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(t.from || '')) continue;
+    const end = /^\d{4}-\d{2}-\d{2}$/.test(t.to || '') ? t.to : t.from;
+    if ((from && end < from) || (to && t.from > to)) continue;
+    res.push({ id: String(t.id || ''), from: t.from, to: end, created: String(t.created || ''), upd: String(t.upd || ''), signed: !!t.signed,
+      rows: (Array.isArray(t.rows) ? t.rows : []).filter(r => Array.isArray(r) && r.length >= 9).map(r => r.slice(0, 10).map(x => String(x ?? '').slice(0, 120))) });
+  }
+  return res.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+}
+
 /* ---------- the request handler ---------- */
 // deps: getUser(jwt) -> user|null, canSee(jwt, pid) -> bool, scope(jwt) -> 'all'|'packages'|..., db.get/put/patch/del, fetchUrl(url, cred, etag) -> {status,text,etag,type}, now()
 export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -287,7 +300,7 @@ export async function handle(req, deps) {
       }
       if (!C) return json({ linked: true, error: err || 'No sign-ins read yet.' });
       const from = day(b.from); const to = day(b.to);
-      return json({ linked: true, source: live ? 'flowsite' : 'claude', events: eventsBetween(C.events, from, to), fetchedAt: row.fetched_at, error: err, columns: C.columns, detected: C.detected, total: C.total, skipped: C.skipped, why: C.why });
+      return json({ linked: true, source: live ? 'flowsite' : 'claude', events: eventsBetween(C.events, from, to), timesheets: timesheetsBetween(C.timesheets, from, to), fetchedAt: row.fetched_at, error: err, columns: C.columns, detected: C.detected, total: C.total, skipped: C.skipped, why: C.why });
     }
     return json({ error: 'Unknown action.' }, 400);
   } catch (e) {

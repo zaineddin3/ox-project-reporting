@@ -136,7 +136,8 @@ h3{font-family:var(--f-display);font-weight:600;font-size:17px;margin:0;line-hei
 button.go{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;appearance:none;-webkit-appearance:none;transition:border-color .15s,box-shadow .15s,transform .15s}
 button.go:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.08)}button.go:active{transform:translateY(1px)}
 button.go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button.cgo{background:none;border:1px solid transparent;border-radius:10px;padding:8px 10px;margin:-8px -10px;width:calc(100% + 20px);display:block}.kpi.jtile .v{color:var(--good)}.jrow .jtile .bar{height:6px}
+button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px solid transparent;border-radius:10px;padding:8px 10px;margin:-8px -10px 6px;width:calc(100% + 20px)}
+.cgo{background:none;border:1px solid transparent;border-radius:10px;padding:8px 10px;margin:-8px -10px;width:calc(100% + 20px);display:block}.kpi.jtile .v{color:var(--good)}.jrow .jtile .bar{height:6px}
 .to-drop.dropping{outline:2px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
 .to-dropin{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #toHost{margin-top:14px}
@@ -168,6 +169,10 @@ button.cgo{background:none;border:1px solid transparent;border-radius:10px;paddi
 .site-other{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px}.site-other p{margin:4px 0}
 .site-times{display:flex;flex-direction:column;gap:8px}.site-card{container-type:inline-size}
 .dp-card .dp-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dp-sum{margin:0 0 8px}
+.ts-tbl{width:100%;border-collapse:collapse;font-size:13px}.ts-tbl th,.ts-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ts-tbl th{text-align:left;font-weight:600}
+.ts-tbl .n{text-align:center}.ts-c{text-align:center;min-width:58px}.ts-on{font-weight:600}.ts-ts{color:var(--muted);font-size:12px;border-top:1px dashed var(--line);margin-top:2px;padding-top:2px}
+.ts-m{font-size:10.5px;line-height:1.2;margin-top:3px}.ts-bad{background:rgba(220,53,69,.13)}.ts-bad .ts-m{color:#b02a37}.ts-warn{background:rgba(255,193,7,.18)}.ts-warn .ts-m{color:#8a6100}.ts-note{background:rgba(13,110,253,.07)}
+.ts-nav{margin:4px 0 10px;align-items:center;gap:8px}.ts-nav b{min-width:180px;text-align:center}
 .dp-tbl td{vertical-align:top}.dp-tbl tr.dp-bad td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.dp-tbl tr.dp-warn td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
 .dp-map{text-decoration:none;font-size:12px}.dp-err{color:var(--bad);margin:0 0 8px;font-weight:600}.dp-msg{color:var(--good);margin:0 0 8px;font-weight:600}
 .dp-steps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
@@ -1101,10 +1106,11 @@ V.overview=()=>{
 };
 function tradeBars(c){
   if(!c.trades.length)return '<p class="hint" style="margin:0">No subcontractor trades set up.</p>';
-  return c.trades.map((a,i)=>`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">
+  const ids=tradeIds();
+  return c.trades.map((a,i)=>`<button type="button" class="tgo go" data-act="ov-go" data-v="subcontractors" data-bld="${esc(ids[i]||'')}" aria-label="Open ${esc(a.name||'Untitled trade')} in Subcontractors" title="Open this trade in Subcontractors">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(a.name||'Untitled trade')}</b><span class="money">${money(a.claimed)} / ${money(a.total)}</span></div>
     <div class="bar${i%2?' b2':''}"><i style="width:${(a.pct*100).toFixed(1)}%"></i></div>
-    <div class="hint">${pct(a.pct)} claimed · ${a.full} of ${a.count} lines fully complete</div></div>`).join('');
+    <div class="hint">${pct(a.pct)} claimed · ${a.full} of ${a.count} lines fully complete</div></button>`).join('');
 }
 /* a figure you submit once; to change it you click Change, so it isn't edited by accident */
 const LOCK_FMT={contract:v=>money(num(v)),tenderHrs:v=>hrs(num(v))+' hrs',tenderRate:v=>'$'+num(v).toFixed(2)+'/hr'};
@@ -1257,7 +1263,7 @@ function completionPanel(){
   </div>
   ${jobRow(c)}
   <div class="grid2" id="ov-break" style="margin-top:20px"><div><h3 style="margin-bottom:10px">By trade</h3>${tradeBars(c)}</div>
-  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.lSpentX)} spent / ${hrs(c.lFcX)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar" style="margin-bottom:10px"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
+  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.lSpentX)} spent / ${hrs(c.lFcX)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<button type="button" class="tgo go" data-act="ov-go" data-v="labour" data-task="${esc(TASK_IDS[x.i])}" aria-label="Open ${esc(TASKS[x.i])} in Labour &amp; tasks" title="Open this task in Labour &amp; tasks"><div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div></button>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
 }
 function ctdTiles(c,o={}){return `<div class="kpis">
     <div class="kpi"><span class="l">Cost to date</span><span class="v">${money(c.costToDate)}</span><span class="d">${pct(c.pctCost)} of ${money(c.fcCost)} forecast cost</span></div>
@@ -3061,7 +3067,12 @@ const siteMe=()=>({email:(window.__me&&window.__me.email)||'',name:(window.__me&
 const siteUserKey=e=>{let h=0;for(const c of String(e||'me'))h=(h*31+c.charCodeAt(0))>>>0;return h.toString(36)};
 const siteDiaryId=date=>'d'+String(date).replace(/-/g,'')+'_'+siteUserKey(siteMe().email);
 const siteSet=()=>S.site.settings||{};
-function siteRates(){const st=siteSet();const def=crewRate();return {ox:num(st.rateOx)||def,hire:num(st.rateHire)||num(st.rateOx)||def,oxSet:!!num(st.rateOx),hireSet:!!num(st.rateHire)}}
+/* the current labour rate for site hours: the project's override, else the labour cost log's average (its own rows, not the site hours,
+   which are costed at this rate), else the tendered rate, else the crew rate */
+function siteLabRate(){if(num(S.info.labourRate))return [num(S.info.labourRate),'labour rate set in Project details'];
+  let h=0,c=0;for(const r of S.llog.rows){h+=num(r.hire)+num(r.ox)+num(r.pm);c+=num(r.cost)+num(r.hireCost)}if(h&&c)return [c/h,'average from the labour cost log'];
+  if(num(S.info.tenderRate))return [num(S.info.tenderRate),'tendered rate'];return [crewRate(),'crew rate']}
+function siteRates(){const st=siteSet();const def=siteLabRate()[0];return {ox:num(st.rateOx)||def,hire:num(st.rateHire)||num(st.rateOx)||def,oxSet:!!num(st.rateOx),hireSet:!!num(st.rateHire)}}
 const siteTimes=date=>Object.entries(S.site).filter(([,x])=>x&&x.kind==='time'&&(!date||x.date===date)).sort((a,b)=>(a[1].created||0)-(b[1].created||0));
 const siteDiaries=date=>Object.entries(S.site).filter(([,x])=>x&&x.kind==='diary'&&(!date||x.date===date)).sort((a,b)=>(a[1].created||0)-(b[1].created||0));
 /* hours per day by type, costed at the site rates; these flow into the labour cost log and cost to complete */
@@ -3182,6 +3193,89 @@ function dpInfo(d){if(!d)return '';const det=d.detected||{};const why=Object.ent
     <p class="hint">${num(d.rows)} form${num(d.rows)===1?'':'s'} read, ${num(d.events)} sign in / out found${why?` (skipped: ${esc(why)})`:''}.</p>
     <p class="hint">Columns: ${(d.columns||[]).map(x=>esc(x)).join(' · ')||'none'}</p>
     <p class="hint">Used: person “${esc(det.name||'not found')}”, in/out “${esc(det.type||'not found')}”, time “${esc(det.loc||det.time||'not found')}”.</p></details>`}
+/* ---------- Weekly timesheet (Site diary & hours): a timesheet made from the week's Dashpivot sign-ins, side by side with the
+   Weekly Timesheet submitted in Dashpivot, with every difference highlighted. Opens on the week just passed (Monday to Sunday). ---------- */
+const TS_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const tsMonday=iso=>{const d=new Date(iso+'T00:00:00');return isoAddDays(iso,-((d.getDay()+6)%7))};
+const tsLastWeek=()=>isoAddDays(tsMonday(todayISO()),-7);
+const tsNum=v=>{const s=String(v??'').trim().replace(/h(rs?)?$/i,'').trim();return /^\d+(\.\d+)?$/.test(s)?+s:null};
+/* names on the Dashpivot timesheet are often fuller ("Matthew James Karlov (Tradesman)") than on the sign-in ("Matthew Karlov") */
+function tsLike(a,b){const A=dpKey(a),B=dpKey(b);if(!A||!B)return 0;if(A===B)return 3;const x=A.split(' '),y=B.split(' ');
+  if(x.length>1&&y.length>1&&x[0]===y[0]&&x[x.length-1]===y[y.length-1])return 2;return dpLike(a,b)?1:0}
+/* the Dashpivot timesheet for the week: signed first, then the latest */
+function tsPick(list,mon){const end=isoAddDays(mon,6);const L=(list||[]).filter(t=>t.from>=mon&&t.from<=end);
+  L.sort((a,b)=>(b.signed?1:0)-(a.signed?1:0)||String(b.upd).localeCompare(String(a.upd))||String(b.created).localeCompare(String(a.created)));return L[0]||null}
+function tsBuild(mon){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.events)||[]):[];const days=TS_DAYS.map((_,i)=>isoAddDays(mon,i));
+  const P=new Map();for(const e of all){const i=days.indexOf(e.day);if(i<0)continue;const k=dpKey(e.name);const p=P.get(k)||{name:e.name,ev:days.map(()=>[])};p.ev[i].push(e);P.set(k,p)}
+  const people=[...P.values()].map(p=>({name:p.name,d:p.ev.map(E=>{E.sort((a,b)=>a.at<b.at?-1:1);let open=null,ms=0,noIn=false;for(const e of E){if(e.type==='in'){open=open||e}else if(open){ms+=Date.parse(e.at)-Date.parse(open.at);open=null}else noIn=true}
+    const fi=E.find(e=>e.type==='in'),lo=[...E].reverse().find(e=>e.type==='out');return {n:E.length,on:ms/36e5,open:!!open,noIn,first:fi?fi.time:'',last:lo?lo.time:''}})}));
+  const T=tsPick(c&&c.timesheets,mon);const trs=(T?T.rows:[]).map(r=>({sec:r[0]==='hire'?'hire':'ox',name:r[1],v:r.slice(2,9).map(x=>String(x??'').trim()),total:String(r[9]??'').trim()})).filter(r=>r.name&&(r.v.some(Boolean)||r.total));
+  const rows=[];const used=new Set();
+  for(const r of trs){const sc=people.map((p,i)=>[i,tsLike(r.name,p.name)]).filter(x=>x[1]&&!used.has(x[0]));const top=sc.length?Math.max(...sc.map(x=>x[1])):0;const m=sc.filter(x=>x[1]===top);
+    const pi=m.length===1?m[0][0]:-1;if(pi>=0)used.add(pi);rows.push({name:pi>=0?people[pi].name:r.name,tsName:r.name,sec:r.sec,p:pi>=0?people[pi]:null,t:r})}
+  people.forEach((p,i)=>{if(!used.has(i))rows.push({name:p.name,tsName:'',sec:'',p,t:null})});
+  for(const R of rows){R.cells=days.map((d,i)=>{const s=R.p?R.p.d[i]:{n:0,on:0,open:false,noIn:false,first:'',last:''};const raw=R.t?R.t.v[i]:'';const h=tsNum(raw);const txt=h==null?raw:'';
+      const signed=s.n>0;let k='ok',msg='';
+      if(T&&h&&!signed){k='bad';msg='On the timesheet, no sign in'}
+      else if(T&&h!=null&&signed&&s.on>0&&h>s.on+0.25){k='bad';msg=`${dpH(h-s.on)} h more than on site`}
+      else if(T&&signed&&!h){k='warn';msg=txt?`Signed in, timesheet says “${txt}”`:(R.t?'Signed in, no hours on the timesheet':'Signed in, not on the timesheet')}
+      else if(signed&&s.open&&!s.on){k='warn';msg='No sign out'}
+      else if(signed&&s.noIn&&!s.first){k='warn';msg='Signed out, no sign in'}
+      else if(T&&h!=null&&signed&&s.on-h>1.5){k='note';msg=`${dpH(s.on-h)} h on site not on the timesheet`}
+      else if(!signed&&!h&&!txt)k='';
+      return {d,s,raw,h,txt,k,msg}});
+    R.on=R.cells.reduce((a,x)=>a+x.s.on,0);R.ts=R.t?(R.cells.reduce((a,x)=>a+(x.h||0),0)):null;
+    R.k=R.cells.some(x=>x.k==='bad')?'bad':R.cells.some(x=>x.k==='warn')?'warn':R.cells.some(x=>x.k==='note')?'note':'ok';
+    R.msg=!T?'':!R.t?'Not on the Dashpivot timesheet':!R.p?(R.ts?'On the timesheet, no sign-ins this week':'Not signed in this week'):R.cells.filter(x=>x.msg).length?`${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length} day${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length===1?'':'s'} to check`:'✓ Matches';
+    if(T&&!R.t&&R.k==='ok')R.k='warn';if(T&&R.t&&!R.p&&R.ts)R.k='bad';if(R.msg.startsWith('0 days'))R.msg='✓ Matches (some on-site time not on the timesheet)'}
+  const ord={ox:0,'':1,hire:2};rows.sort((a,b)=>(ord[a.sec]-ord[b.sec])||a.name.localeCompare(b.name));
+  return {mon,days,T,rows,people:people.length,loading:!c||!!c.loading,error:c&&c.error,fetchedAt:c&&c.fetchedAt,
+    diffs:rows.reduce((a,R)=>a+R.cells.filter(x=>x.k==='bad'||x.k==='warn').length,0)}}
+/* for the Monday check: what differs, job by job */
+window.tsSummary=function(mon){mon=mon||tsLastWeek();const W=tsBuild(mon);return {job:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',week:mon,loading:W.loading,
+  timesheet:W.T?{signed:!!W.T.signed,created:W.T.created}:null,people:W.people,onsite:Math.round(W.rows.reduce((a,R)=>a+R.on,0)*4)/4,
+  timesheetHrs:W.T?W.rows.reduce((a,R)=>a+(R.ts||0),0):null,
+  diffs:W.rows.flatMap(R=>R.cells.filter(x=>x.k==='bad'||x.k==='warn').map(x=>({name:R.name,day:fmtDate(x.d),msg:x.msg})))}};
+function tsPanel(){const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6);const lbl=`${fmtDate(mon)} – ${fmtDate(end)}`;
+  const nav=`<div class="site-date ts-nav"><button class="btn" data-act="ts-wk" data-v="${isoAddDays(mon,-7)}" aria-label="Previous week">‹</button><b>${esc(lbl)}</b><button class="btn" data-act="ts-wk" data-v="${isoAddDays(mon,7)}" aria-label="Next week">›</button>${mon!==tsLastWeek()?`<button class="btn ghost" data-act="ts-wk" data-v="${tsLastWeek()}">Last week</button>`:''}</div>`;
+  const wrap=(body,tools='')=>`<div class="panel site-card ts-card"><div class="sec-head" style="margin-bottom:6px"><div><h3>Weekly timesheet</h3><p class="hint" style="margin:2px 0 0">Everyone who signed in on Dashpivot, Monday to Sunday, checked against the Weekly Timesheet submitted in Dashpivot.</p></div>${tools}</div>${nav}${body}</div>`;
+  if(!dpOk())return wrap(`<p class="hint" style="margin:0">${HOSTED?'Sign in to see the timesheet.':'The weekly timesheet shows on the website and in the desktop app.'}</p>`);
+  const s=dpStatus();if(!s||s.loading)return wrap('<p class="hint" style="margin:0">Checking the Dashpivot link…</p>');
+  if(s.err)return wrap(`<p class="dp-err" role="alert">${esc(s.err)}</p><button class="btn" data-act="dp-retry">Try again</button>`);
+  if(!s.linked)return wrap(`<p class="hint" style="margin:0">No Dashpivot sign-ins for this job yet. They’re pulled every evening for each job whose job number (Project details${S.info.job?`, here ${esc(S.info.job)}`:', not set yet'}) matches a Dashpivot folder.</p>`);
+  const c=dpEvents(end);const W=tsBuild(mon);
+  const tools=`<div class="dp-tools"><button class="btn" data-act="ts-xlsx" ${W.rows.length?'':'disabled'}>Download Excel</button><button class="btn" data-act="dp-refresh" data-v="${end}" ${c&&c.loading?'disabled':''}>${c&&c.loading?'Reading…':'↻ Refresh'}</button></div>`;
+  if(W.loading&&!W.rows.length)return wrap('<p class="hint" style="margin:0">Reading sign-ins and timesheets from Dashpivot…</p>',tools);
+  const T=W.T;const tsNote=T?`Dashpivot timesheet${T.created?` created ${esc(T.created)}`:''}, ${T.signed?'<b>signed</b>':'<b>not signed yet</b>'}`:(end>=todayISO()?'The Dashpivot timesheet for this week isn’t in yet; it’s usually submitted on Monday':'<b>No Dashpivot timesheet found for this week</b>');
+  const tOn=W.rows.reduce((a,R)=>a+R.on,0),tTs=W.rows.reduce((a,R)=>a+(R.ts||0),0);
+  if(!W.rows.length)return wrap(`${c&&c.error?`<p class="dp-err" role="alert">${esc(c.error)}</p>`:''}<p class="hint" style="margin:0">No Dashpivot sign-ins or timesheet for this week.</p>`,tools);
+  const cell=x=>{const s=x.s;const tip=[s.first||s.last?`On site ${s.first?dpT(s.first):'?'} – ${s.last?dpT(s.last):(s.open?'no sign out':'?')}`:'No sign in',T?`timesheet: ${x.raw||'blank'}`:'',x.msg].filter(Boolean).join('. ');
+    return `<td class="ts-c ts-${x.k||'none'}" title="${esc(tip)}" data-l="${esc(TS_DAYS[W.days.indexOf(x.d)])}"><div class="ts-on">${s.on?dpH(s.on):s.n?(s.open?'In':'—'):'—'}</div>${T?`<div class="ts-ts">${x.raw?esc(x.raw):'—'}</div>`:''}${x.msg&&x.k!=='ok'?`<div class="ts-m">${esc(x.msg)}</div>`:''}</td>`};
+  const body=`${c&&c.error?`<p class="dp-err" role="alert">${esc(c.error)}</p>`:''}
+    <p class="dp-sum"><b>${W.people}</b> signed in · <b>${dpH(tOn)} h</b> on site${T?` · <b>${dpH(tTs)} h</b> on the timesheet`:''}${T?` · ${W.diffs?`<span class="tag bad">${W.diffs} difference${W.diffs===1?'':'s'}</span>`:'<span class="tag ok">✓ No differences</span>'}`:''}</p>
+    <p class="hint" style="margin:0 0 8px">${tsNote}. In each day: <b>top</b> = hours on site from sign in to sign out (no break taken off)${T?', <b>bottom</b> = the Dashpivot timesheet':''}. <span class="tag bad">Red</span> more on the timesheet than on site, or no sign in. <span class="tag warn">Amber</span> signed in but not on the timesheet, or no sign out.</p>
+    <div class="tw"><table class="ts-tbl"><thead><tr><th>Worker</th>${W.days.map((d,i)=>`<th class="n">${TS_DAYS[i]}<br><span class="hint">${esc(fmtDate(d).replace(/ \d{4}$/,''))}</span></th>`).join('')}<th class="n">Total</th><th>Check</th></tr></thead><tbody>
+    ${W.rows.map(R=>`<tr class="ts-r ts-r-${R.k}"><td><b>${esc(R.name)}</b>${R.tsName&&dpKey(R.tsName)!==dpKey(R.name)?`<div class="hint" style="font-size:11px">Timesheet: ${esc(R.tsName)}</div>`:''}${R.sec==='hire'?'<div class="hint" style="font-size:11px">Labour hire</div>':''}</td>${R.cells.map(cell).join('')}
+      <td class="n ts-c" data-l="Total"><div class="ts-on">${dpH(R.on)}</div>${T?`<div class="ts-ts">${R.t?dpH(R.ts):'—'}</div>`:''}</td><td>${R.msg?`<span class="tag ${R.k==='ok'||R.k==='note'?'ok':R.k}">${esc(R.msg)}</span>`:''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint" style="margin:8px 0 0">Sign-ins and timesheets are pulled from Dashpivot every evening${c&&c.fetchedAt?`, last pulled ${esc(new Date(c.fetchedAt).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}`:''}. Each Monday evening you get a message listing the differences for last week.</p>`;
+  return wrap(body,tools)}
+async function tsXlsx(){try{const mon=UI.tsWeek||tsLastWeek();const W=tsBuild(mon);if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Timesheet');const T=W.T;
+  ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – weekly timesheet ${fmtDate(mon)} to ${fmtDate(isoAddDays(mon,6))}`]).font={bold:true,size:13};
+  ws.addRow([T?`Dashpivot timesheet ${T.signed?'signed':'not signed yet'}${T.created?', created '+T.created:''}`:'No Dashpivot timesheet for this week']);ws.addRow([]);
+  const hd=['Worker','Name on timesheet','Type'];W.days.forEach((d,i)=>{hd.push(`${TS_DAYS[i]} ${fmtDate(d).replace(/ \d{4}$/,'')} on site`);if(T)hd.push(`${TS_DAYS[i]} timesheet`)});hd.push('Total on site');if(T)hd.push('Total timesheet');hd.push('Check');
+  const h=ws.addRow(hd);h.font={bold:true};h.alignment={wrapText:true,vertical:'top'};
+  const fill={bad:'FFF8D7DA',warn:'FFFFF3CD',note:'FFE7F1FB'};
+  for(const R of W.rows){const vals=[R.name,R.tsName||'',R.sec==='hire'?'Labour hire':R.sec==='ox'?'Oxford':''];const kinds=[null,null,null];
+    R.cells.forEach(x=>{vals.push(x.s.on?Math.round(x.s.on*100)/100:(x.s.n?(x.s.open?'In, no sign out':''):''));kinds.push(x.k);if(T){vals.push(x.h!=null?x.h:x.raw);kinds.push(x.k)}});
+    vals.push(Math.round(R.on*100)/100);kinds.push(null);if(T){vals.push(R.t?R.ts:'');kinds.push(null)}
+    vals.push([R.msg,...R.cells.filter(x=>x.msg&&x.k!=='ok').map(x=>`${TS_DAYS[W.days.indexOf(x.d)]}: ${x.msg}`)].filter(Boolean).join('; '));kinds.push(R.k);
+    const row=ws.addRow(vals);row.eachCell((cl,i)=>{const k=kinds[i-1];if(fill[k])cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:fill[k]}}})}
+  ws.getColumn(1).width=26;ws.getColumn(2).width=30;ws.getColumn(3).width=12;for(let i=4;i<=hd.length;i++)ws.getColumn(i).width=11;ws.getColumn(hd.length).width=60;
+  ws.addRow([]);ws.addRow(['On site = first sign in to last sign out each day, with no break taken off. Red: more on the timesheet than on site, or no sign in. Amber: signed in but not on the timesheet, or no sign out.']);
+  const buf=await wb.xlsx.writeBuffer();const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Timesheet ${mon}.xlsx`;if(!downloads){setSave('error','Downloads are not available in this view');return}
+  await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
 function dpFill(){const p=document.getElementById('dp_pass');if(p&&DP.form.pass&&!p.value)p.value=DP.form.pass}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.dpf)DP.form[t.dataset.dpf]=t.value},true);
 function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return s&&s.linked?(dpEvents(date),dpDay(date)):null}catch(e){return null}})();const me=siteMe();const myId=siteDiaryId(date);const mine=S.site[myId]||{};const others=siteDiaries(date).filter(([id])=>id!==myId);
@@ -3211,20 +3305,20 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
       <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary site-add" data-act="site-add-time">+ Add hours</button>${prev&&!T.length?`<button class="btn" data-act="site-copy" data-v="${esc(prev)}">Copy crew from ${esc(fmtDate(prev))}</button>`:''}</div>
     <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line) to add the hours to that line’s spent hours in Labour & tasks and Progress. Lines that are split need a sub-line.</p>
-    <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet||R.hireSet?'':' (crew rate; set your own under Rates)'}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
+    <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet&&R.hireSet?'':` (${R.oxSet||R.hireSet?'blank one uses ':''}the current labour rate, ${esc(siteLabRate()[1])}; set your own under Rates)`}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
   ${dpPanel(date)}`}
 function siteListHtml(){const days=new Map();for(const [,x] of Object.entries(S.site)){if(!x||!x.date||(x.kind!=='diary'&&x.kind!=='time'))continue;const d=days.get(x.date)||{date:x.date,dia:[],h:0,ph:0};if(x.kind==='diary'){d.dia.push(x);d.ph+=(x.photos||[]).length}else d.h+=num(x.hrs);days.set(x.date,d)}
   const rows=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date));
   return `<div class="panel">${rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Weather</th><th class="n">On site</th><th>Work done</th><th class="n">Photos</th><th class="n">Hours</th></tr></thead><tbody>${rows.map(d=>{const w=d.dia.map(x=>(SITE_WX.find(v=>v[0]===x.weather)||['',''])[1]).filter(Boolean);const on=d.dia.reduce((a,x)=>Math.max(a,num(x.onsite)),0);
     return `<tr><td><button class="rowlink" data-act="site-go" data-v="${esc(d.date)}">${esc(fmtDate(d.date))}</button></td><td>${esc([...new Set(w)].join(' '))}</td><td class="n">${on||''}</td><td style="min-width:240px">${d.dia.map(x=>x.work?`<div>${x.byName?`<b>${esc(x.byName)}:</b> `:''}${esc(x.work.length>160?x.work.slice(0,160)+'…':x.work)}</div>`:'').join('')}${d.dia.some(x=>x.issues)?`<div class="hint">${d.dia.map(x=>esc(x.issues||'')).filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${d.ph||''}</td><td class="n money">${d.h?hrs(d.h):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No site entries yet</b>Open Today to fill in the first diary entry and hours.</div>'}</div>`}
-function siteRatesHtml(){const st=siteSet();const def=crewRate();return `<div class="panel site-card"><h3>Rates for site hours</h3><p class="hint" style="margin:2px 0 12px">Used to cost the hours entered on site. Leave blank to use the crew rate (${money2(def)}/h).</p>
+function siteRatesHtml(){const st=siteSet();const [def,src]=siteLabRate();return `<div class="panel site-card"><h3>Rates for site hours</h3><p class="hint" style="margin:2px 0 12px">Used to cost the hours entered on site. Leave blank to use the current labour rate: ${money2(def)}/h (${esc(src)}).</p>
   <div class="form"><label>Oxford / subcontractor ($/h)<div class="cur">${inp('sites|rateOx',st.rateOx||'',{num:1,label:'Oxford / subcontractor rate',ph:def?def.toFixed(2):''})}</div></label><label>Labour hire ($/h)<div class="cur">${inp('sites|rateHire',st.rateHire||'',{num:1,label:'Labour hire rate',ph:def?def.toFixed(2):''})}</div></label></div></div>`}
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
-  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
-  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():siteDayHtml(date)}</div>`};
+  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
    list (and so their boxes keep their ids): a row moves into place when you leave its date, and you stay in the box you were in. */
@@ -7245,7 +7339,7 @@ document.addEventListener('click',async e=>{
     UI.open[id]=true;if(top!==id)UI.open[top]=UI.open[top]||false;const g=ordSecOf(o);if(g)COLL.delete('ordsec:'+g);else COLL.add('ordsec:none');
     UI.invHit=id+'|'+j;UI.invHitTill=Date.now()+2600;render();const el=document.querySelector(`[data-inv="${id}|${j}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
     setTimeout(()=>{if(Date.now()>=UI.invHitTill){UI.invHit='';document.querySelectorAll('.invbox.inv-hit').forEach(e=>e.classList.remove('inv-hit'))}},2700);return}
-  if(act==='ov-go'){const v=btn.dataset.v;if(btn.dataset.bld)UI.bld=btn.dataset.bld;
+  if(act==='ov-go'){const v=btn.dataset.v;if(btn.dataset.bld){UI.bld=btn.dataset.bld;UI.level='all';UI.q='';UI.aptSel=null;UI.aptSelMsg=''}if(btn.dataset.task&&TASK_IDS.includes(btn.dataset.task))UI.task=btn.dataset.task;
     if(v===UI.view){const el=document.getElementById(btn.dataset.to||'');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
     UI.view=v;if(v==='labour'||v==='progress')collapseAllTasks(v);if(v==='subcontractors')collapseTrades();if(v==='claim'){collapseClaim();PC_ENTERED=true}try{history.replaceState(null,'','#'+v)}catch(err){}render();window.scrollTo(0,0);return}
   if(act==='nav'){if(btn.dataset.pid&&btn.dataset.pid!==PID){const v=btn.dataset.v;await switchProject(btn.dataset.pid);UI.view=v;try{history.replaceState(null,'','#'+v)}catch(err){}render();return}UI.view=btn.dataset.v;if(UI.view==='labour'||UI.view==='progress')collapseAllTasks(UI.view);if(UI.view==='subcontractors')collapseTrades();if(UI.view==='claim'){collapseClaim();PC_ENTERED=true}try{history.replaceState(null,'','#'+UI.view)}catch(err){}render();window.scrollTo(0,0);return}
@@ -7263,13 +7357,15 @@ document.addEventListener('click',async e=>{
   if(act==='ms-newpick'){UI.msNew=!UI.msNew;render();return}
   if(act==='ms-new'){const id=uid('m');S.msods[id]=msNew(btn.dataset.v);UI.ms=id;UI.msNew=false;UI.mst='details';UI.msd=null;persist('msod/'+id);render();setTimeout(()=>{const el=document.getElementById('ms_'+id+'_name');if(el)el.focus()},60);return}
   if(act==='site-tab'){UI.siteTab=btn.dataset.v;render();return}
+  if(act==='ts-wk'){UI.tsWeek=tsMonday(btn.dataset.v);render();return}
+  if(act==='ts-xlsx'){tsXlsx();return}
   if(act==='site-go'){UI.siteDate=btn.dataset.v;UI.siteTab='day';UI.siteMsg='';if(UI.view!=='site'){UI.view='site';try{history.replaceState(null,'','#site')}catch(err){}}render();window.scrollTo&&window.scrollTo(0,0);return}
   if(act==='site-wx'){const date=UI.siteDate||todayISO();const [id,d]=siteDiaryDoc(date);d.weather=d.weather===btn.dataset.v?'':btn.dataset.v;persist('site/'+id);render();return}
   if(act==='dp-link'){DP.edit=true;DP.form={};DP.err='';DP.msg='';DP.info=null;render();setTimeout(()=>document.getElementById('dp_url')?.focus(),30);return}
   if(act==='dp-edit'){DP.edit=true;DP.form={};DP.err='';DP.msg='';DP.arm=false;render();return}
   if(act==='dp-cancel'){DP.edit=false;DP.form={};DP.err='';render();return}
   if(act==='dp-retry'){delete DP.st[PID];delete DP.ev[PID];DP.err='';render();return}
-  if(act==='dp-refresh'){DP.err='';DP.msg='';dpEvents(UI.siteDate||todayISO(),true);render();return}
+  if(act==='dp-refresh'){DP.err='';DP.msg='';dpEvents(btn.dataset.v||UI.siteDate||todayISO(),true);render();return}
   if(act==='dp-save'){const dv=id=>{const e=document.getElementById(id);return e?e.value:undefined};const f=Object.assign({},DP.form||{},{url:dv('dp_url')??(DP.form||{}).url,user:dv('dp_user')??(DP.form||{}).user,pass:dv('dp_pass')||(DP.form||{}).pass||'',filter:dv('dp_filter')??(DP.form||{}).filter});const st=DP.st[PID]||{};if(!st.linked&&(!String(f.url||'').trim()||!String(f.user||'').trim()||!f.pass)){DP.err='Enter the Flowsite link, username and password.';render();return}
     DP.busy='save';DP.err='';DP.msg='';render();
     dpCall({action:'save',url:String(f.url||'').trim(),username:f.user!=null?String(f.user).trim():undefined,password:f.pass||'',filter:f.filter!=null?String(f.filter).trim():(st.filter||'')})
