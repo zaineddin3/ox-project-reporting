@@ -3201,11 +3201,16 @@ const tsLastWeek=()=>isoAddDays(tsMonday(todayISO()),-7);
 const tsNum=v=>{const s=String(v??'').trim().replace(/h(rs?)?$/i,'').trim();return /^\d+(\.\d+)?$/.test(s)?+s:null};
 /* names on the Dashpivot timesheet are often fuller ("Matthew James Karlov (Tradesman)") than on the sign-in ("Matthew Karlov") */
 function tsLike(a,b){const A=dpKey(a),B=dpKey(b);if(!A||!B)return 0;if(A===B)return 3;const x=A.split(' '),y=B.split(' ');
-  if(x.length>1&&y.length>1&&x[0]===y[0]&&x[x.length-1]===y[y.length-1])return 2;return dpLike(a,b)?1:0}
+  if(x.length>1&&y.length>1&&x[0]===y[0]&&x[x.length-1]===y[y.length-1])return 2;if(dpLike(a,b))return 1;
+  /* one letter out in the first name ("Cullum" / "Callum Davies"), when one side has only a first name or the surnames match */
+  if((x.length===1||y.length===1||x[x.length-1]===y[y.length-1])&&x[0].length>=4&&y[0].length>=4&&tsLev1(x[0],y[0]))return 1;return 0}
+function tsLev1(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1}
 /* the Dashpivot timesheet for the week: signed first, then the latest */
 function tsPick(list,mon){const end=isoAddDays(mon,6);const L=(list||[]).filter(t=>t.from>=mon&&t.from<=end);
   L.sort((a,b)=>(b.signed?1:0)-(a.signed?1:0)||String(b.upd).localeCompare(String(a.upd))||String(b.created).localeCompare(String(a.created)));return L[0]||null}
 function tsBuild(mon){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.events)||[]):[];const days=TS_DAYS.map((_,i)=>isoAddDays(mon,i));
+  /* days before the first sign-in the app has for this job aren't checked (the pull only reaches back so far) */
+  const first=all.reduce((m,e)=>!m||e.day<m?e.day:m,'');const histFrom=first&&c&&c.from&&first>c.from?first:'';
   const P=new Map();for(const e of all){const i=days.indexOf(e.day);if(i<0)continue;const k=dpKey(e.name);const p=P.get(k)||{name:e.name,ev:days.map(()=>[])};p.ev[i].push(e);P.set(k,p)}
   const people=[...P.values()].map(p=>({name:p.name,d:p.ev.map(E=>{E.sort((a,b)=>a.at<b.at?-1:1);let open=null,ms=0,noIn=false;for(const e of E){if(e.type==='in'){open=open||e}else if(open){ms+=Date.parse(e.at)-Date.parse(open.at);open=null}else noIn=true}
     const fi=E.find(e=>e.type==='in'),lo=[...E].reverse().find(e=>e.type==='out');return {n:E.length,on:ms/36e5,open:!!open,noIn,first:fi?fi.time:'',last:lo?lo.time:''}})}));
@@ -3216,7 +3221,8 @@ function tsBuild(mon){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.
   people.forEach((p,i)=>{if(!used.has(i))rows.push({name:p.name,tsName:'',sec:'',p,t:null})});
   for(const R of rows){R.cells=days.map((d,i)=>{const s=R.p?R.p.d[i]:{n:0,on:0,open:false,noIn:false,first:'',last:''};const raw=R.t?R.t.v[i]:'';const h=tsNum(raw);const txt=h==null?raw:'';
       const signed=s.n>0;let k='ok',msg='';
-      if(T&&h&&!signed){k='bad';msg='On the timesheet, no sign in'}
+      if(histFrom&&d<histFrom){k='';msg='Before the sign-ins in the app start'}
+      else if(T&&h&&!signed){k='bad';msg='On the timesheet, no sign in'}
       else if(T&&h!=null&&signed&&s.on>0&&h>s.on+0.25){k='bad';msg=`${dpH(h-s.on)} h more than on site`}
       else if(T&&signed&&!h){k='warn';msg=txt?`Signed in, timesheet says “${txt}”`:(R.t?'Signed in, no hours on the timesheet':'Signed in, not on the timesheet')}
       else if(signed&&s.open&&!s.on){k='warn';msg='No sign out'}
@@ -3226,13 +3232,13 @@ function tsBuild(mon){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.
       return {d,s,raw,h,txt,k,msg}});
     R.on=R.cells.reduce((a,x)=>a+x.s.on,0);R.ts=R.t?(R.cells.reduce((a,x)=>a+(x.h||0),0)):null;
     R.k=R.cells.some(x=>x.k==='bad')?'bad':R.cells.some(x=>x.k==='warn')?'warn':R.cells.some(x=>x.k==='note')?'note':'ok';
-    R.msg=!T?'':!R.t?'Not on the Dashpivot timesheet':!R.p?(R.ts?'On the timesheet, no sign-ins this week':'Not signed in this week'):R.cells.filter(x=>x.msg).length?`${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length} day${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length===1?'':'s'} to check`:'✓ Matches';
-    if(T&&!R.t&&R.k==='ok')R.k='warn';if(T&&R.t&&!R.p&&R.ts)R.k='bad';if(R.msg.startsWith('0 days'))R.msg='✓ Matches (some on-site time not on the timesheet)'}
+    R.msg=!T?'':!R.t?'Not on the Dashpivot timesheet':!R.p?(R.cells.some(x=>x.k==='bad')?'On the timesheet, no sign-ins this week':R.ts?'Not checked: before the sign-ins in the app start':'Not signed in this week'):R.cells.filter(x=>x.msg).length?`${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length} day${R.cells.filter(x=>x.k==='bad'||x.k==='warn').length===1?'':'s'} to check`:'✓ Matches';
+    if(T&&!R.t&&R.k==='ok')R.k='warn';if(T&&R.t&&!R.p&&R.cells.some(x=>x.k==='bad'))R.k='bad';if(R.msg.startsWith('0 days'))R.msg='✓ Matches (some on-site time not on the timesheet)'}
   const ord={ox:0,'':1,hire:2};rows.sort((a,b)=>(ord[a.sec]-ord[b.sec])||a.name.localeCompare(b.name));
-  return {mon,days,T,rows,people:people.length,loading:!c||!!c.loading,error:c&&c.error,fetchedAt:c&&c.fetchedAt,
+  return {mon,days,T,rows,histFrom:histFrom&&histFrom>mon?histFrom:'',people:people.length,loading:!c||!!c.loading,error:c&&c.error,fetchedAt:c&&c.fetchedAt,
     diffs:rows.reduce((a,R)=>a+R.cells.filter(x=>x.k==='bad'||x.k==='warn').length,0)}}
 /* for the Monday check: what differs, job by job */
-window.tsSummary=function(mon){mon=mon||tsLastWeek();const W=tsBuild(mon);return {job:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',week:mon,loading:W.loading,
+window.tsSummary=function(mon){mon=mon||tsLastWeek();const W=tsBuild(mon);return {job:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',week:mon,loading:W.loading,signinsFrom:W.histFrom||'',
   timesheet:W.T?{signed:!!W.T.signed,created:W.T.created}:null,people:W.people,onsite:Math.round(W.rows.reduce((a,R)=>a+R.on,0)*4)/4,
   timesheetHrs:W.T?W.rows.reduce((a,R)=>a+(R.ts||0),0):null,
   diffs:W.rows.flatMap(R=>R.cells.filter(x=>x.k==='bad'||x.k==='warn').map(x=>({name:R.name,day:fmtDate(x.d),msg:x.msg})))}};
@@ -3253,7 +3259,7 @@ function tsPanel(){const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6)
     return `<td class="ts-c ts-${x.k||'none'}" title="${esc(tip)}" data-l="${esc(TS_DAYS[W.days.indexOf(x.d)])}"><div class="ts-on">${s.on?dpH(s.on):s.n?(s.open?'In':'—'):'—'}</div>${T?`<div class="ts-ts">${x.raw?esc(x.raw):'—'}</div>`:''}${x.msg&&x.k!=='ok'?`<div class="ts-m">${esc(x.msg)}</div>`:''}</td>`};
   const body=`${c&&c.error?`<p class="dp-err" role="alert">${esc(c.error)}</p>`:''}
     <p class="dp-sum"><b>${W.people}</b> signed in · <b>${dpH(tOn)} h</b> on site${T?` · <b>${dpH(tTs)} h</b> on the timesheet`:''}${T?` · ${W.diffs?`<span class="tag bad">${W.diffs} difference${W.diffs===1?'':'s'}</span>`:'<span class="tag ok">✓ No differences</span>'}`:''}</p>
-    <p class="hint" style="margin:0 0 8px">${tsNote}. In each day: <b>top</b> = hours on site from sign in to sign out (no break taken off)${T?', <b>bottom</b> = the Dashpivot timesheet':''}. <span class="tag bad">Red</span> more on the timesheet than on site, or no sign in. <span class="tag warn">Amber</span> signed in but not on the timesheet, or no sign out.</p>
+    <p class="hint" style="margin:0 0 8px">${tsNote}.${W.histFrom?` Sign-ins in the app start on ${esc(fmtDate(W.histFrom))}, so earlier days aren’t checked.`:''} In each day: <b>top</b> = hours on site from sign in to sign out (no break taken off)${T?', <b>bottom</b> = the Dashpivot timesheet':''}. <span class="tag bad">Red</span> more on the timesheet than on site, or no sign in. <span class="tag warn">Amber</span> signed in but not on the timesheet, or no sign out.</p>
     <div class="tw"><table class="ts-tbl"><thead><tr><th>Worker</th>${W.days.map((d,i)=>`<th class="n">${TS_DAYS[i]}<br><span class="hint">${esc(fmtDate(d).replace(/ \d{4}$/,''))}</span></th>`).join('')}<th class="n">Total</th><th>Check</th></tr></thead><tbody>
     ${W.rows.map(R=>`<tr class="ts-r ts-r-${R.k}"><td><b>${esc(R.name)}</b>${R.tsName&&dpKey(R.tsName)!==dpKey(R.name)?`<div class="hint" style="font-size:11px">Timesheet: ${esc(R.tsName)}</div>`:''}${R.sec==='hire'?'<div class="hint" style="font-size:11px">Labour hire</div>':''}</td>${R.cells.map(cell).join('')}
       <td class="n ts-c" data-l="Total"><div class="ts-on">${dpH(R.on)}</div>${T?`<div class="ts-ts">${R.t?dpH(R.ts):'—'}</div>`:''}</td><td>${R.msg?`<span class="tag ${R.k==='ok'||R.k==='note'?'ok':R.k}">${esc(R.msg)}</span>`:''}</td></tr>`).join('')}
