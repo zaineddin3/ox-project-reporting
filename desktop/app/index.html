@@ -308,6 +308,14 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 .ac-bar{align-self:stretch;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.ac-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
 .ac-pulse{fill:none;stroke:#f59f00;animation:acp .5s ease-out forwards}@keyframes acp{from{opacity:1}to{opacity:0}}
 .to-page svg[data-tool="acount"]{cursor:crosshair}
+#bupanel tr[data-vbrow] .rdrag{display:none}
+.vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
+.vb-ck.on{background:var(--accent);border-color:var(--accent)}.vb-drag{cursor:grab;color:var(--muted);padding:0 5px;font-size:15px;vertical-align:middle;user-select:none}.vb-drag:active{cursor:grabbing}
+tr.vb-on>td{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}tr.vb-dragging{opacity:.45}tr.vb-over>td{box-shadow:inset 0 3px 0 var(--accent)}tr[data-vdrop].vb-over>td{box-shadow:none;background:color-mix(in srgb,var(--accent) 14%,var(--surface))!important}
+.vb-endzone td{display:none;text-align:center;color:var(--muted);border:2px dashed var(--line);padding:6px}.vb-isdrag .vb-endzone td{display:table-cell}.vb-endzone.vb-over td{border-color:var(--accent);color:var(--accent);box-shadow:none}
+.vb-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.vb-bar .btn{padding:4px 10px;font-size:12.5px}.vb-n{font-size:13px;margin:0 4px}
+.vb-tip{font-size:12px}.vb-msg{font-size:12.5px;color:var(--ok,#1a7f37)}.vb-to{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding-top:6px;border-top:1px dashed var(--line);margin-top:2px}.vb-to .hint{flex-basis:100%}
+.vb-tgrp{flex-basis:100%;font-size:12.5px;font-weight:600;margin-top:4px}.vb-tkid{margin-left:12px}
 tr.vdropping td{background:color-mix(in srgb,var(--accent) 10%,var(--surface))!important}.vatt-drop.vdropping{outline:2px dashed var(--accent);outline-offset:4px;border-radius:6px}.vatt-cell .itp-file{margin:1px 0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vmk input::placeholder{color:var(--muted);opacity:1}.bupanel input[data-b$="|per"]{min-width:42px}.vmk .vsrc{white-space:nowrap}.vq-drop.vdropping{outline:2px dashed var(--accent);outline-offset:4px;border-radius:6px;background:color-mix(in srgb,var(--accent) 6%,transparent)}.vq-hint{margin-top:4px;font-size:11.5px}.form .vatt-panel{grid-column:1/-1}.vatt-panel{display:flex;flex-direction:column;gap:6px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -1577,9 +1585,62 @@ async function varSummPdf(pid){const P=S.vars[pid];if(!P)return;if(!window.jspdf
   let blob=doc.output('blob');const ATT=((P.bu&&P.bu.markups)||[]).filter(m=>m&&m.id);/* the variation's own attachments go on the end */
   if(ATT.length){try{const r2=await pdfAppend(blob,ATT);blob=r2.blob;if(r2.skipped.length)setSave('error','Couldn’t add '+r2.skipped.join(', ')+' to the PDF')}catch(e){console.error(e);setSave('error','Couldn’t add the attachments to the PDF')}}
   try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
+/* ---------- Variation build-up: pick rows (headings, sub-headings, lines), copy / cut / paste them, move or copy them to another
+   variation (sub-variations included), and drag them, one or many. A heading or sub-heading brings everything under it; a line
+   brings its sub-lines. The clipboard is kept in this browser, so it works across variations and jobs. ---------- */
+let VB_DRAG=null;
+const VB_CLIP_KEY='ox_vbclip';
+function vbClip(){try{const c=JSON.parse(localStorage.getItem(VB_CLIP_KEY)||'null');return c&&Array.isArray(c.lines)&&c.lines.length?c:null}catch(e){return null}}
+function vbSelIds(vid){return new Set(UI.vbSel&&UI.vbSel.vid===vid?UI.vbSel.ids:[])}
+/* the rows a row stands for: a heading → it and everything under it; a line → itself */
+function vbBlockIds(L,li){const l=L[li];if(!l)return [];if(!vbHead(l))return [l.id];return L.slice(li,vbBlockEnd(L,li)).map(x=>x.id)}
+/* the picked rows in order, with whole blocks under any picked heading */
+function vbPicked(vid){const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];const s=vbSelIds(vid);const out=new Set();
+  L.forEach((l,i)=>{if(s.has(l.id))vbBlockIds(L,i).forEach(x=>out.add(x))});return L.filter(l=>out.has(l.id))}
+function vbFresh(l){const c=clone(l);c.id=uid('x');if(Array.isArray(c.subs))c.subs=c.subs.map(s=>{const d=clone(s);d.id=uid('y');return d});return c}
+/* where new rows go when no place is given: after the last picked row's block, else before the supervision / PM lines, else at the end */
+function vbDefaultAt(vid){const L=S.vars[vid].bu.lines;const s=vbSelIds(vid);let at=-1;L.forEach((l,i)=>{if(s.has(l.id))at=Math.max(at,vbHead(l)?vbBlockEnd(L,i):i+1)});
+  if(at>=0)return at;const sIdx=L.findIndex(l=>kindOf(l)!=='L'&&!vbHead(l));return sIdx>=0?sIdx:L.length}
+const vbName=vid=>{const v=S.vars[vid];return v?(v.ref||'No ref')+(v.desc?' · '+String(v.desc).slice(0,40):''):'the variation'};
+const vbCount=L=>{const h=L.filter(l=>vbHead(l)).length,n=L.length-h;return [h?h+' heading'+(h===1?'':'s'):'',n?n+' line'+(n===1?'':'s'):''].filter(Boolean).join(' and ')||'nothing'};
+/* move or copy rows (by id) from one variation to a place in another (or the same) */
+function vbTransfer(src,ids,dst,at,mode){const A=S.vars[src],B=S.vars[dst];if(!A||!B||!A.bu)return 0;const SL=A.bu.lines;const set=new Set(ids);const items=SL.filter(l=>set.has(l.id));if(!items.length)return 0;
+  B.bu=B.bu||VBU_DEF();B.bu.lines=B.bu.lines||[];const DL=B.bu.lines;if(at==null)at=vbDefaultAt(dst);
+  let put;if(mode==='move'){if(src===dst){const before=SL.slice(0,at).filter(l=>set.has(l.id)).length;if(DL[at]&&set.has(DL[at].id))return 0;A.bu.lines=SL.filter(l=>!set.has(l.id));at-=before;put=items;A.bu.lines.splice(at,0,...put)}
+    else{A.bu.lines=SL.filter(l=>!set.has(l.id));put=items;DL.splice(at,0,...put)}}
+  else{put=items.map(vbFresh);DL.splice(Math.min(at,DL.length),0,...put)}
+  persist('variations/'+dst);if(src!==dst&&mode==='move')persist('variations/'+src);
+  UI.vbSel={vid:dst,ids:put.map(l=>l.id)};
+  return put.length}
+function vbCopy(vid,cut){const P=vbPicked(vid);if(!P.length)return;const v=S.vars[vid];
+  try{localStorage.setItem(VB_CLIP_KEY,JSON.stringify({ref:v.ref||'',desc:v.desc||'',pid:PID,lines:P.map(l=>clone(l)),at:Date.now()}))}catch(e){setSave('error','Couldn’t keep the copy in this browser');return}
+  /* plain text too, for pasting into Excel or an email */
+  try{navigator.clipboard&&navigator.clipboard.writeText(P.map(l=>vbHead(l)?(l.item||''):[l.item||'',l.qty||'',l.mat||'',l.per||'',l.hrs||'',l.comments||''].join('\t')).join('\n')).catch(()=>{})}catch(e){}
+  if(cut){const s=new Set(P.map(l=>l.id));v.bu.lines=v.bu.lines.filter(l=>!s.has(l.id));UI.vbSel=null;persist('variations/'+vid)}
+  UI.vbMsg={vid,t:`${cut?'Cut':'Copied'} ${vbCount(P)}. Open any variation’s build-up and press Paste (or Ctrl+V).`}}
+function vbPaste(vid){const c=vbClip();if(!c||!S.vars[vid])return;const v=S.vars[vid];v.bu=v.bu||VBU_DEF();v.bu.lines=v.bu.lines||[];const at=vbDefaultAt(vid);
+  const put=c.lines.map(vbFresh);v.bu.lines.splice(at,0,...put);persist('variations/'+vid);UI.vbSel={vid,ids:put.map(l=>l.id)};
+  UI.vbMsg={vid,t:`Pasted ${vbCount(put)} from ${c.ref||'a variation'}${c.pid&&c.pid!==PID?' (another job)':''}.`};render();
+  setTimeout(()=>{const el=document.querySelector(`#bupanel tr[data-vbrow="${vid}|${put[0].id}"]`);if(el)el.scrollIntoView({block:'center'})},60)}
+/* variations a row can go to: every variation with its own build-up (a variation split into sub-variations is a summary, so its sub-variations are listed under it) */
+function vbTargets(){const TOP=Object.entries(S.vars).filter(([,v])=>!varIsKid(v)).sort((a,b)=>(a[1].created||0)-(b[1].created||0));const out=[];
+  for(const [id,v] of TOP){const K=varKids(id);if(K.length){out.push({id,v,summ:true});K.forEach(([kid,kv])=>out.push({id:kid,v:kv,kid:true}))}else out.push({id,v})}return out}
+function vbPick(id,l,li){const s=vbSelIds(id).has(l.id);return `<button type="button" class="vb-ck${s?' on':''}" role="checkbox" aria-checked="${s}" data-act="vb-pick" data-v="${id}" data-x="${esc(l.id)}" aria-label="Pick ${vbHead(l)?(vbHead(l)===1?'heading':'sub-heading')+' and everything under it':'this line'}" title="Pick (Shift-click for a range)">${s?'✓':''}</button><span class="vb-drag" draggable="true" data-vbdrag="${id}|${esc(l.id)}" title="Drag to move${vbHead(l)?' it and everything under it':''}: onto another row, or onto a variation in the list above. Hold Ctrl (Option on a Mac) to copy" aria-hidden="true">⠿</span>`}
+function vbBar(id){const v=S.vars[id];const L=(v.bu&&v.bu.lines)||[];const P=vbPicked(id);const c=vbClip();const msg=UI.vbMsg&&UI.vbMsg.vid===id?UI.vbMsg:null;const mode=UI.vbTo&&UI.vbTo.vid===id?UI.vbTo.mode:'';
+  const T=mode?vbTargets():[];
+  return `<div class="vb-bar" role="toolbar" aria-label="Pick, copy and move rows">
+    <button class="btn ghost" data-act="vb-all" data-v="${id}" ${L.length?'':'disabled'}>${P.length&&P.length===L.length?'Unpick all':'Pick all'}</button>
+    ${P.length?`<b class="vb-n">${vbCount(P)} picked</b><button class="btn" data-act="vb-copy" data-v="${id}">Copy</button><button class="btn" data-act="vb-cut" data-v="${id}">Cut</button>
+      <button class="btn ${mode==='move'?'primary':''}" data-act="vb-to" data-v="${id}" data-m="move" aria-expanded="${mode==='move'}">Move to…</button><button class="btn ${mode==='copy'?'primary':''}" data-act="vb-to" data-v="${id}" data-m="copy" aria-expanded="${mode==='copy'}">Copy to…</button>
+      <button class="btn ${UI.armed==='vbdel'+id?'armed':''}" data-act="vb-del" data-v="${id}">${UI.armed==='vbdel'+id?'Confirm: remove '+P.length:'Remove'}</button><button class="btn ghost" data-act="vb-none" data-v="${id}">Clear</button>`:''}
+    ${c?`<button class="btn ${P.length?'':'primary'}" data-act="vb-paste" data-v="${id}" title="${P.length?'Pastes after the picked rows':'Pastes before the supervision and project management lines'}">Paste ${vbCount(c.lines)}${c.ref?' from '+esc(c.ref):''}</button>`:''}
+    <span class="hint vb-tip">${P.length?'':'Tick rows to pick them (Shift-click for a range), or drag ⠿. Ctrl+C / Ctrl+X / Ctrl+V work too.'}</span>
+    ${msg?`<span class="vb-msg" role="status">${esc(msg.t)}${msg.go?` <button class="rowlink" data-act="vopen" data-v="${msg.go}">Open ${esc(vbName(msg.go).split(' · ')[0])}</button>`:''}</span>`:''}
+    ${mode?`<div class="vb-to" role="group" aria-label="${mode==='move'?'Move':'Copy'} to which variation"><div class="hint" style="margin-bottom:4px">${mode==='move'?'Move':'Copy'} ${vbCount(P)} to the end of:</div>${T.map(t=>t.summ?`<div class="vb-tgrp">${esc(vbName(t.id))} <span class="hint">· split into sub-variations, pick one</span></div>`:`<button class="btn ghost vb-tbtn${t.kid?' vb-tkid':''}" data-act="vb-go" data-v="${id}" data-t="${t.id}" data-m="${mode}" ${t.id===id&&mode==='move'?'disabled':''}>${t.kid?'↳ ':''}${esc(vbName(t.id))}${t.id===id?' (this one)':''}</button>`).join('')}<button class="btn ghost" data-act="vb-to" data-v="${id}" data-m="">Cancel</button></div>`:''}
+  </div>`}
 function buPanel(id,v,ri){
   const ro=ri!=null;const bu=v.bu||VBU_DEF();const X=vbuCalc(bu);const r=bu.rates||{};const k='vbu|'+id+'|';
-  const LN=bu.lines||[];const NUMS=vbNums(LN);let c1=false,c2=false;const vbMv=li=>ro?'':`<span class="vb-mv"><button class="vb-mvb" data-act="vline-mv" data-v="${id}" data-x="${li}" data-d="-1" ${li?'':'disabled'} aria-label="Move up">▲</button><button class="vb-mvb" data-act="vline-mv" data-v="${id}" data-x="${li}" data-d="1" ${li<LN.length-1?'':'disabled'} aria-label="Move down">▼</button></span>`;
+  const LN=bu.lines||[];if(!ro)LN.forEach(l=>{if(!l.id)l.id=uid('x')});const NUMS=vbNums(LN);let c1=false,c2=false;const SEL=ro?new Set():vbSelIds(id);const vbMv=li=>ro?'':`<span class="vb-mv"><button class="vb-mvb" data-act="vline-mv" data-v="${id}" data-x="${li}" data-d="-1" ${li?'':'disabled'} aria-label="Move up">▲</button><button class="vb-mvb" data-act="vline-mv" data-v="${id}" data-x="${li}" data-d="1" ${li<LN.length-1?'':'disabled'} aria-label="Move down">▼</button></span>`;
   const KOPT=(l,HS)=>[...(HS?[]:[['H1','Heading'],['H2','Sub-heading']]),['L','Labour & material'],['S','Supervision'],['P','Project management']];
   const MKS=vbMarks(bu);const mkF=n=>(Math.round(num(n)*100)/100).toLocaleString('en-AU',{maximumFractionDigits:2,useGrouping:false});
   const mkSrc=o=>o.from==='universal'?'the universal mark-up':o.from==='section'?'section '+(NUMS[o.at]||'')+(LN[o.at]&&LN[o.at].item?' '+LN[o.at].item:''):'this line';
@@ -1590,12 +1651,12 @@ function buPanel(id,v,ri){
   const rows=LN.map((l,li)=>{const kl='vline|'+id+'|'+li+'|';const HD=vbHead(l);
     if(HD){const ck='vbh:'+id+'_'+(l.id||li);const shut=COLL.has(ck);if(HD===1){c1=shut;c2=false}else{if(c1)return '';c2=shut}
       const end=vbBlockEnd(LN,li);const under=LN.slice(li+1,end);const nl=under.filter(x=>!vbHead(x)).length,nh=under.filter(x=>vbHead(x)===2).length;
-      return `<tr class="vbh vbh${HD}"><td style="white-space:nowrap"><button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!shut}" aria-label="${shut?'Show':'Minimise'} ${HD===1?'heading':'sub-heading'}">${shut?'▸':'▾'}</button>${vbMv(li)}${ro?'':delBtn('vline',id,String(li),'Remove')}</td>
+      return `<tr class="vbh vbh${HD}${SEL.has(l.id)?' vb-on':''}" ${ro?'':`data-vbrow="${id}|${esc(l.id)}"`}><td style="white-space:nowrap">${ro?'':vbPick(id,l,li)}<button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!shut}" aria-label="${shut?'Show':'Minimise'} ${HD===1?'heading':'sub-heading'}">${shut?'▸':'▾'}</button>${vbMv(li)}${ro?'':delBtn('vline',id,String(li),'Remove')}</td>
       <td style="min-width:220px${HD===2?';padding-left:22px':''}"><div class="vbh-in"><span class="vbh-no">${NUMS[li]}</span>${inp(kl+'item',l.item,{label:HD===1?'Heading':'Sub-heading',ph:HD===1?'Heading, e.g. Level 1':'Sub-heading, e.g. Lighting'})}</div></td>
       <td>${ro?'':sel(kl+'kind','H'+HD,KOPT(l,false),{label:'Row type'})}</td>
       <td colspan="4">${shut&&under.length?`<span class="hint">${nh?nh+' sub-heading'+(nh===1?'':'s')+', ':''}${nl} line${nl===1?'':'s'} minimised</span> `:''}${ro?'':`<button class="btn ghost vbh-add" data-act="vline-add" data-v="${id}" data-x="${li}">+ Line</button>${HD===1?`<button class="btn ghost vbh-add" data-act="vline-add" data-v="${id}" data-x="${li}" data-h="2">+ Sub-heading</button>`:''}<button class="btn ghost vbh-add" data-act="vline-clone" data-v="${id}" data-x="${li}" title="Copy this ${HD===1?'heading':'sub-heading'} and everything under it">Clone ${HD===1?'heading':'sub-heading'}</button>`}</td>${mkCell(li,l,true)}<td colspan="4"></td></tr>`}
     if(c1||c2){if(kindOf(l)!=='L'){c1=c2=false}else return ''}
-    const q=num(l.qty);const HS=hasSubs(l);const ck='vs'+id+'_'+(l.id||li);const shut=COLL.has(ck);return `<tr class="${HS?'subparent':''}"><td style="width:150px;white-space:nowrap">${HS?`<button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!shut}" aria-label="${shut?'Show':'Hide'} sub-lines">${shut?'▸':'▾'}</button>`:''}${ro?'':(kindOf(l)!=='L'||HS?'<span class="vplus-gap"></span>':`<button class="vplus" data-act="vcalc" data-id="${id}" data-x="${li}" title="Pick labour hours from the Labour Hours and Material Calculator" aria-label="Pick labour hours from the calculator">+</button>`)+vbMv(li)+(ro?'':delBtn('vline',id,String(li),'Remove'))}</td>
+    const q=num(l.qty);const HS=hasSubs(l);const ck='vs'+id+'_'+(l.id||li);const shut=COLL.has(ck);return `<tr class="${HS?'subparent':''}${SEL.has(l.id)?' vb-on':''}" ${ro?'':`data-vbrow="${id}|${esc(l.id)}"`}><td style="width:178px;white-space:nowrap">${ro?'':vbPick(id,l,li)}${HS?`<button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!shut}" aria-label="${shut?'Show':'Hide'} sub-lines">${shut?'▸':'▾'}</button>`:''}${ro?'':(kindOf(l)!=='L'||HS?'<span class="vplus-gap"></span>':`<button class="vplus" data-act="vcalc" data-id="${id}" data-x="${li}" title="Pick labour hours from the Labour Hours and Material Calculator" aria-label="Pick labour hours from the calculator">+</button>`)+vbMv(li)+(ro?'':delBtn('vline',id,String(li),'Remove'))}</td>
     <td style="min-width:220px${LN.slice(0,li).some(vbHead)&&kindOf(l)==='L'?';padding-left:'+(LN.slice(0,li).reverse().find(vbHead)?.head==2?36:20)+'px':''}">${inp(kl+'item',l.item,{label:'Item',ph:'Item description'})}</td>
     <td style="min-width:180px">${sel(kl+'kind',kindOf(l),KOPT(l,hasSubs(l)),{label:'Labour type'})}</td>
     <td style="width:80px">${inp(kl+'qty',l.qty,{num:1,label:'Quantity',ph:'0'})}</td>
@@ -1621,8 +1682,8 @@ function buPanel(id,v,ri){
       <label class="wide">Description for the quote<textarea class="f" id="vbu_${id}_longDesc" data-b="${k}longDesc" placeholder="Scope of the variation as it should appear on the sell sheet">${esc(bu.longDesc||'')}</textarea></label>
       <label class="wide">Exclusions and notes<textarea class="f" id="vbu_${id}_excl" data-b="${k}excl" rows="4" placeholder="e.g. Excludes after-hours work, builder’s works and making good. Price valid for 30 days.">${esc(bu.excl||'')}</textarea></label>
     </div>
-    <div class="tw" style="margin-top:14px"><table style="min-width:1360px"><thead><tr><th></th><th>Item</th><th>Type</th><th class="n">Quantity</th><th class="n">Material</th><th>Per</th><th class="n">Extension</th><th class="n" title="Material mark-up for the line or section. It shows the universal mark-up (or its section's) until you change it; a changed one applies to that line, or to that section's lines, only">Mark-up %</th><th class="n">Labour hrs</th><th class="n" title="Replaces the labour hours when filled in">Hrs override</th><th class="n">Lab extension</th><th>Comments</th></tr></thead><tbody>
-    ${rows||'<tr><td colspan="10" class="empty">No lines yet.</td></tr>'}
+    ${ro?'':vbBar(id)}<div class="tw" style="margin-top:${ro?14:6}px"><table style="min-width:1390px"><thead><tr><th></th><th>Item</th><th>Type</th><th class="n">Quantity</th><th class="n">Material</th><th>Per</th><th class="n">Extension</th><th class="n" title="Material mark-up for the line or section. It shows the universal mark-up (or its section's) until you change it; a changed one applies to that line, or to that section's lines, only">Mark-up %</th><th class="n">Labour hrs</th><th class="n" title="Replaces the labour hours when filled in">Hrs override</th><th class="n">Lab extension</th><th>Comments</th></tr></thead><tbody>
+    ${rows||'<tr><td colspan="10" class="empty">No lines yet.</td></tr>'}${ro?'':`<tr class="vb-endzone" data-v="${id}"><td colspan="12">Drop here to put it at the end</td></tr>`}
     ${ro?'':`<tr class="addrow"><td colspan="12"><button class="btn" data-act="vline-add" data-v="${id}">+ Add line</button> <button class="btn" data-act="vline-add" data-v="${id}" data-h="1">+ Add heading</button>${LN.some(l=>vbHead(l)===1)?` <button class="btn" data-act="vline-add" data-v="${id}" data-h="2">+ Add sub-heading</button>`:''} <span class="hint">Headings and sub-headings group the lines under them (no prices); ▾ / ▸ minimises them. Change any row’s type in the Type column.</span></td></tr>`}
     </tbody><tfoot><tr><td colspan="6">Totals</td><td class="n money">${money2(X.mat)}</td><td class="n money" title="${esc(vbMarkLbl(bu,X))}">${money2(X.sell.extra)}<div class="hint" style="font-size:11px">${X.markMixed?'mark-up, lines vary':'mark-up '+num(bu.mark)+'%'}</div></td><td></td><td></td><td class="n money vb-labtot" title="Labour hours for new work. Credits, supervision and project management are counted on their own lines.">${f2c(X.lh-X.lhN)||0} hrs${X.lhN?`<div class="hint" style="font-size:11px">${f2c(X.lhN)} credit hrs</div>`:''}</td><td class="hint">Labour ${f2c(X.lh-X.lhN)||0} hrs${X.lhN?` · credits ${f2c(X.lhN)} hrs`:''} · supervision ${f2c(X.sh)||0} hrs · PM ${f2c(X.ph)||0} hrs <span style="white-space:nowrap">(each counted on its own)</span></td></tr></tfoot></table></div>
     <div class="grid2" style="margin-top:16px">
@@ -6634,6 +6695,31 @@ viewEl.addEventListener('drop',e=>{if(UI.view!=='msod'||!ordHasFiles(e))return;c
   if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('msqf|'+id+'|'+si,fl)});
 
 /* ---------- Variations: drag PDFs onto a variation ---------- */
+/* dragging build-up rows: onto a row of the open build-up (goes before it), or onto a variation in the list (goes to the end of its build-up) */
+const vbDropAt=e=>{const t=e.target.closest&&e.target.closest('#bupanel tr[data-vbrow],#bupanel .vb-endzone,tr[data-vdrop]');if(!t)return null;
+  if(t.dataset.vbrow){const [vid,lid]=t.dataset.vbrow.split('|');return {el:t,vid,lid}}if(t.classList.contains('vb-endzone'))return {el:t,vid:t.dataset.v,end:true};
+  const vid=t.dataset.vdrop;if(!S.vars[vid]||(!varIsKid(S.vars[vid])&&varKids(vid).length))return null;return {el:t,vid,list:true}};
+const vbCopyKey=e=>e.ctrlKey||e.altKey||e.metaKey;
+viewEl.addEventListener('dragstart',e=>{const h=e.target.closest&&e.target.closest('[data-vbdrag]');if(!h||UI.view!=='variations')return;const [vid,lid]=h.dataset.vbdrag.split('|');
+  const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];const sel=vbSelIds(vid);let ids;
+  if(sel.has(lid))ids=vbPicked(vid).map(l=>l.id);else ids=vbBlockIds(L,L.findIndex(l=>l.id===lid));
+  VB_DRAG={vid,ids};try{e.dataTransfer.setData('text/plain',L.filter(l=>ids.includes(l.id)).map(l=>l.item||'').join('\n'));e.dataTransfer.effectAllowed='copyMove'}catch(x){}
+  const s=new Set(ids);document.querySelectorAll('#bupanel tr[data-vbrow]').forEach(r=>{if(s.has(r.dataset.vbrow.split('|')[1]))r.classList.add('vb-dragging')});
+  viewEl.classList.add('vb-isdrag')});
+viewEl.addEventListener('dragover',e=>{if(!VB_DRAG)return;const t=vbDropAt(e);document.querySelectorAll('.vb-over').forEach(x=>{if(!t||x!==t.el)x.classList.remove('vb-over')});if(!t)return;
+  if(t.lid&&t.vid===VB_DRAG.vid&&VB_DRAG.ids.includes(t.lid))return;e.preventDefault();e.stopPropagation();t.el.classList.add('vb-over');try{e.dataTransfer.dropEffect=vbCopyKey(e)?'copy':'move'}catch(x){}},true);
+viewEl.addEventListener('drop',e=>{if(!VB_DRAG)return;const D=VB_DRAG;VB_DRAG=null;const t=vbDropAt(e);document.querySelectorAll('.vb-over,.vb-dragging').forEach(x=>x.classList.remove('vb-over','vb-dragging'));viewEl.classList.remove('vb-isdrag');
+  if(!t)return;e.preventDefault();e.stopPropagation();const mode=vbCopyKey(e)?'copy':'move';const dst=t.vid;let at=null;
+  if(t.lid){const DL=(S.vars[dst].bu&&S.vars[dst].bu.lines)||[];at=DL.findIndex(l=>l.id===t.lid);if(at<0)at=null}else if(t.end){at=((S.vars[dst].bu&&S.vars[dst].bu.lines)||[]).length}
+  const P=(S.vars[D.vid].bu.lines||[]).filter(l=>D.ids.includes(l.id));undoRecord();const n=vbTransfer(D.vid,D.ids,dst,at,mode);if(!n)return;
+  if(dst!==D.vid){UI.vbSel=null;UI.vbMsg={vid:D.vid,t:`${mode==='move'?'Moved':'Copied'} ${vbCount(P)} to ${vbName(dst)}.`,go:dst}}else UI.vbMsg={vid:dst,t:`${mode==='move'?'Moved':'Copied'} ${vbCount(P)}.`};render()},true);
+viewEl.addEventListener('dragend',()=>{if(!VB_DRAG&&!viewEl.classList.contains('vb-isdrag'))return;VB_DRAG=null;document.querySelectorAll('.vb-over,.vb-dragging').forEach(x=>x.classList.remove('vb-over','vb-dragging'));viewEl.classList.remove('vb-isdrag')});
+/* keys in the Variations tab, outside a box you're typing in: Ctrl+C / Ctrl+X copy or cut the picked rows, Ctrl+V pastes into the open build-up, Esc unpicks */
+document.addEventListener('keydown',e=>{if(UI.view!=='variations'||!UI.vopen)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+  const vid=UI.vopen;const k=(e.key||'').toLowerCase();const mod=e.ctrlKey||e.metaKey;
+  if(mod&&(k==='c'||k==='x')&&vbPicked(vid).length){const sel=window.getSelection&&String(window.getSelection());if(sel&&k==='c')return;e.preventDefault();undoRecord();vbCopy(vid,k==='x');render();return}
+  if(mod&&k==='v'&&vbClip()){e.preventDefault();undoRecord();vbPaste(vid);return}
+  if(k==='escape'&&(UI.vbSel||UI.vbTo)){UI.vbSel=null;UI.vbTo=null;render()}});
 viewEl.addEventListener('dragover',e=>{if(UI.view!=='variations'||!ordHasFiles(e))return;e.preventDefault();const t=e.target.closest&&(e.target.closest('[data-vqdrop]')||e.target.closest('[data-vmkdrop]')||e.target.closest('[data-vdrop]'));document.querySelectorAll('.vdropping').forEach(x=>{if(x!==t)x.classList.remove('vdropping')});if(t)t.classList.add('vdropping');try{e.dataTransfer.dropEffect=t?'copy':'none'}catch(x){}});
 viewEl.addEventListener('dragleave',e=>{if(UI.view!=='variations')return;if(!e.relatedTarget||!viewEl.contains(e.relatedTarget))document.querySelectorAll('.vdropping').forEach(x=>x.classList.remove('vdropping'))});
 viewEl.addEventListener('drop',e=>{if(UI.view!=='variations'||!ordHasFiles(e))return;e.preventDefault();document.querySelectorAll('.vdropping').forEach(x=>x.classList.remove('vdropping'));
@@ -7336,7 +7422,7 @@ document.addEventListener('click',e=>{const btn=e.target.closest('[data-act]');i
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-act]');if(!btn)return;
   const act=btn.dataset.act;
-  if(act!=='del'&&act!=='roll'&&act!=='pc-reopen'&&act!=='proj-remove'&&act!=='unsplit'&&act!=='imerge'&&act!=='vresubmit'&&act!=='inv-read'&&act!=='pg-submit'&&act!=='pg-retract'&&act!=='pg-retract-all'&&act!=='pc-approve'&&act!=='pc-del'&&act!=='task-del'&&act!=='ms-sup-del'&&act!=='selitemdel')UI.armed=null;
+  if(act!=='del'&&act!=='roll'&&act!=='pc-reopen'&&act!=='proj-remove'&&act!=='unsplit'&&act!=='imerge'&&act!=='vresubmit'&&act!=='inv-read'&&act!=='pg-submit'&&act!=='pg-retract'&&act!=='pg-retract-all'&&act!=='pc-approve'&&act!=='pc-del'&&act!=='task-del'&&act!=='ms-sup-del'&&act!=='selitemdel'&&act!=='vb-del')UI.armed=null;
   if(act==='proj'){PEXP[btn.dataset.v]=true;savePexp();if(btn.dataset.v===PID){renderChrome();return}switchProject(btn.dataset.v);return}
   if(act==='proj-rename'){UI.renaming=btn.dataset.v;renderChrome();setTimeout(()=>{const el=document.getElementById('prename_'+btn.dataset.v);if(el){el.focus();el.select()}},30);return}
   if(act==='proj-rename-ok'){commitRename(btn.dataset.v);return}
@@ -7583,6 +7669,21 @@ document.addEventListener('click',async e=>{
       else{const c=freshLine(src);nm(c,'Line');L.splice(li+1,0,c);focus='vline_'+vid+'_'+(li+1)+'_item'}}
     saveColl();persist('variations/'+vid);render();
     setTimeout(()=>{const el=document.getElementById(focus);if(el){el.focus();el.select&&el.select();el.scrollIntoView({block:'center'})}},60);return}
+  if(act==='vb-pick'){const vid=btn.dataset.v,lid=btn.dataset.x;const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];if(!UI.vbSel||UI.vbSel.vid!==vid)UI.vbSel={vid,ids:[]};
+    const ids=new Set(UI.vbSel.ids);const i=L.findIndex(l=>l.id===lid);const on=!ids.has(lid);
+    if(e.shiftKey&&UI.vbLast&&UI.vbLast.vid===vid){const j=L.findIndex(l=>l.id===UI.vbLast.id);if(j>=0&&i>=0){for(let k=Math.min(i,j);k<=Math.max(i,j);k++){if(on)ids.add(L[k].id);else ids.delete(L[k].id)}}}
+    else if(on)ids.add(lid);else ids.delete(lid);
+    /* unpicking a row under a picked heading unpicks the heading (it stands for its whole block) */
+    if(!on){for(let k=i-1;k>=0;k--){if(vbHead(L[k])&&vbBlockEnd(L,k)>i)ids.delete(L[k].id)}}
+    UI.vbSel={vid,ids:[...ids]};UI.vbLast={vid,id:lid};UI.vbTo=null;render();return}
+  if(act==='vb-all'){const vid=btn.dataset.v;const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];const all=vbPicked(vid).length===L.length;UI.vbSel=all?null:{vid,ids:L.map(l=>l.id)};UI.vbTo=null;render();return}
+  if(act==='vb-none'){UI.vbSel=null;UI.vbTo=null;UI.vbMsg=null;render();return}
+  if(act==='vb-copy'||act==='vb-cut'){vbCopy(btn.dataset.v,act==='vb-cut');UI.vbTo=null;render();return}
+  if(act==='vb-paste'){vbPaste(btn.dataset.v);return}
+  if(act==='vb-to'){UI.vbTo=btn.dataset.m?{vid:btn.dataset.v,mode:btn.dataset.m}:null;render();return}
+  if(act==='vb-go'){const vid=btn.dataset.v,dst=btn.dataset.t,mode=btn.dataset.m;const P=vbPicked(vid);const n=vbTransfer(vid,P.map(l=>l.id),dst,null,mode);UI.vbTo=null;
+    if(dst!==vid){UI.vbSel=null;UI.vbMsg={vid,t:`${mode==='move'?'Moved':'Copied'} ${vbCount(P)} to ${vbName(dst)}.`,go:dst}}render();return}
+  if(act==='vb-del'){const vid=btn.dataset.v;if(UI.armed!=='vbdel'+vid){UI.armed='vbdel'+vid;render();return}UI.armed=null;const P=vbPicked(vid);const s=new Set(P.map(l=>l.id));const x=S.vars[vid];x.bu.lines=x.bu.lines.filter(l=>!s.has(l.id));UI.vbSel=null;UI.vbMsg={vid,t:`Removed ${vbCount(P)}. Ctrl+Z brings ${P.length===1?'it':'them'} back.`};persist('variations/'+vid);render();return}
   if(act==='vline-mv'){const x=S.vars[btn.dataset.v];const L=x&&x.bu&&x.bu.lines;if(!L)return;const i=+btn.dataset.x,j=i+(+btn.dataset.d);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];persist('variations/'+btn.dataset.v);render();return}
   if(act==='vpdf'){sellPdf(btn.dataset.v,btn.dataset.r);return}
   if(act==='vtask-add'){varToTask(btn.dataset.v);render();return}
