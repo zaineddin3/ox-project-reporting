@@ -309,6 +309,8 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 .ac-pulse{fill:none;stroke:#f59f00;animation:acp .5s ease-out forwards}@keyframes acp{from{opacity:1}to{opacity:0}}
 .to-page svg[data-tool="acount"]{cursor:crosshair}
 #bupanel tr[data-vbrow] .rdrag{display:none}
+.att-grip{cursor:grab;color:var(--muted);margin-right:3px;font-size:12px}[data-ordk]{cursor:grab}[data-ordk] a{-webkit-user-drag:none}.att-ord{display:inline-flex;margin:0 2px}
+.att-dragging{opacity:.45}.att-over{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
 .vb-inc{display:inline-block;width:20px;margin-right:4px;text-align:center;color:var(--accent);font-size:12px}
 .vb-ck.on{background:var(--accent);border-color:var(--accent)}.vb-drag{cursor:grab;color:var(--muted);padding:0 5px;font-size:15px;vertical-align:middle;user-select:none}.vb-drag:active{cursor:grabbing}
@@ -1424,13 +1426,22 @@ async function uploadVarQuotes(id,files){const v=S.vars[id];if(!v)return;if(!ass
   const skipped=L.length-ok.length;await uploadItpFiles('vq|'+id,ok);
   /* said once the quote has saved (the save would cover it straight away) */
   if(skipped)setTimeout(()=>setSave('error',`Skipped ${skipped} file${skipped===1?'':'s'}: quotes must be a PDF or a photo`),1500)}
-function varAttLink(a){return `<a class="itp-file" href="${HOSTED?'#':'/_blob/'+esc(a.id)}" data-file="${esc(a.id)}" target="_blank" rel="noopener" title="${esc(a.name)}">${esc((a.name||'PDF').replace(/\.pdf$/i,'').slice(0,28))}</a>`}
+function varAttLink(a){return `<a class="itp-file" draggable="false" href="${HOSTED?'#':'/_blob/'+esc(a.id)}" data-file="${esc(a.id)}" target="_blank" rel="noopener" title="${esc(a.name)}">${esc((a.name||'PDF').replace(/\.pdf$/i,'').slice(0,28))}</a>`}
 function varAttCell(id,v){const A=v.att||[];const up=UP['vatt'+id];
   return `<td style="min-width:170px" class="vatt-cell">${A.slice(0,2).map((a,i)=>`<span class="vatt-one">${varAttLink(a)}${assets?delBtn('vatt',id,String(i),'✕'):''}</span>`).join(' ')}${A.length>2?` <button class="btn ghost" style="padding:1px 6px;font-size:12px" data-act="vopen" data-v="${id}" title="Open the build-up to see all attachments">+${A.length-2} more</button>`:''}
     <div style="margin-top:3px">${up?'<span class="hint">Uploading…</span>':assets?`<label class="btn itp-up" for="vatt_${id}" title="Internal attachments: kept for your records, not added to the variation PDF. Attach PDFs, or drag them onto this row">+ PDF</label><input type="file" id="vatt_${id}" data-vatt="${id}" accept="application/pdf,.pdf" multiple hidden>`:''}</div></td>`}
+/* putting attachments in your own order (Variations: quotes and internal attachments): drag a file onto another, or use ◀ ▶ */
+function attList(key){const [k,id]=key.split('|');if(k==='vatt'){const v=S.vars[id];return v&&Array.isArray(v.att)?v.att:[]}return fileList(getItp(key))}
+function attCanMove(key,from,to){const L=attList(key).slice();if(from===to||from<0||to<0||from>=L.length||to>=L.length)return false;if(key.startsWith('vatt|'))return true;const [x]=L.splice(from,1);L.splice(to,0,x);return !/^image\//.test(L[0].type||'')}
+function attMove(key,from,to){const L=attList(key).slice();if(from===to||from<0||to<0||from>=L.length||to>=L.length)return false;const [x]=L.splice(from,1);L.splice(to,0,x);
+  const [k,id]=key.split('|');if(k==='vatt'){S.vars[id].att=L;persist('variations/'+id);return true}
+  /* quotes: the first one must stay a PDF */
+  if(/^image\//.test(L[0].type||'')){setSave('error','The first quote must be a PDF; a photo can go after it');return false}
+  const strip=f=>{const c={...f};delete c.more;return c};const base=strip(L[0]);const more=L.slice(1).map(strip);if(more.length)base.more=more;setItp(key,base);return true}
+const ordBtns=(key,i,n,lbl)=>n<2?'':`<span class="att-ord"><button class="vb-mvb" data-act="att-ord" data-id="${esc(key)}" data-x="${i}" data-d="-1" ${i?'':'disabled'} aria-label="Move ${esc(lbl)} earlier" title="Move earlier">◀</button><button class="vb-mvb" data-act="att-ord" data-id="${esc(key)}" data-x="${i}" data-d="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(lbl)} later" title="Move later">▶</button></span>`;
 function varAttPanel(id,v,ro){const A=v.att||[];const up=UP['vatt'+id];
   return `<div class="wide vatt-panel${ro?'':' vatt-drop'}" ${ro?'':`data-vdrop="${id}"`}><div class="mk-h">Internal attachments <span class="hint">· PDFs kept with this variation for your records, not added to the variation PDF${ro?'':' — drag PDFs here or choose files'}</span></div>
-    <div class="mk-list">${A.map((a,i)=>`<span class="mk-item">${varAttLink(a)}${ro?'':delBtn('vatt',id,String(i),'✕')}</span>`).join('')||'<span class="hint">No PDFs attached yet.</span>'}
+    <div class="mk-list">${A.map((a,i)=>`<span class="mk-item"${ro||A.length<2?'':` draggable="true" data-ordk="vatt|${id}" data-ordi="${i}" title="Drag to put it in another place"`}>${ro||A.length<2?'':'<span class="att-grip" aria-hidden="true">⠿</span>'}${varAttLink(a)}${ro?'':ordBtns('vatt|'+id,i,A.length,a.name||'attachment')+delBtn('vatt',id,String(i),'✕')}</span>`).join('')||'<span class="hint">No PDFs attached yet.</span>'}
     ${ro?'':up?'<span class="hint">Uploading…</span>':assets?`<label class="btn itp-up" for="vattp_${id}">+ Attach PDF</label><input type="file" id="vattp_${id}" data-vatt="${id}" accept="application/pdf,.pdf" multiple hidden>`:''}</div></div>`}
 /* sub-variations: a variation can be broken into parts (VQ-012.1, VQ-012.2 …). Each part is a full variation of its own
    (build-up, status, PDF, approval) listed under its parent; totals add each one once, and the parent shows the combined figures */
@@ -1871,9 +1882,10 @@ function itpCell(key,f,L='ITP'){
   const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
   if(UP[key])return `<span class="hint">Uploading…</span>`;
   const ACCM=ACC.includes('image/')?ACC:ACC+',image/jpeg,.jpg,.jpeg,image/png,.png';/* extra attachments can be PDFs or photos anywhere */
-  if(f&&f.id){const armed=UI.armed==='itpf'+key;const MORE=Array.isArray(f.more)?f.more.filter(x=>x&&x.id):[];const lnk=(x,t)=>`<a class="itp-file" href="${HOSTED?"#":"/_blob/"+esc(x.id)}" data-file="${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name||t)}">${esc(t)}</a>`;
-    return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one">${lnk(f,L+(MORE.length?' 1':''))}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
-      ${MORE.map((x,i)=>{const ak='itpm'+key+i;const am=UI.armed===ak;return `<span class="itp-one">${lnk(x,L+' '+(i+2))}${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="itpm" data-id="${esc(key)}" data-x="${i}" aria-label="Remove ${L} ${i+2}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
+  if(f&&f.id){const armed=UI.armed==='itpf'+key;const MORE=Array.isArray(f.more)?f.more.filter(x=>x&&x.id):[];const lnk=(x,t)=>`<a class="itp-file" draggable="false" href="${HOSTED?"#":"/_blob/"+esc(x.id)}" data-file="${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name||t)}">${esc(t)}</a>`;
+    const ORD=assets&&/^vq\|/.test(key)&&MORE.length>0;const n=MORE.length+1;const dg=i=>ORD?` draggable="true" data-ordk="${esc(key)}" data-ordi="${i}" title="Drag to put it in another place"`:'';const gp=ORD?'<span class="att-grip" aria-hidden="true">⠿</span>':'';
+    return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one"${dg(0)}>${gp}${lnk(f,L+(MORE.length?' 1':''))}${ORD?ordBtns(key,0,n,(f.name||L+' 1')):''}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
+      ${MORE.map((x,i)=>{const ak='itpm'+key+i;const am=UI.armed===ak;return `<span class="itp-one"${dg(i+1)}>${gp}${lnk(x,L+' '+(i+2))}${ORD?ordBtns(key,i+1,n,(x.name||L+' '+(i+2))):''}${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="itpm" data-id="${esc(key)}" data-x="${i}" aria-label="Remove ${L} ${i+2}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
       ${assets?`<label class="btn ghost itp-act itp-more" for="${eid}_m" title="Add more files (PDF or JPG / PNG). You can pick several at once.">+ Add</label><input type="file" accept="${ACCM}" id="${eid}_m" data-itpmore="${esc(key)}" multiple hidden>`:''}</div>`}
   return assets?`<label class="btn itp-up" for="${eid}" title="${/^inv\|/.test(key)?'PDF or a JPG / PNG photo. ':''}You can pick several files at once">Upload ${L.toLowerCase()==='itp'?'ITP':L.toLowerCase()}</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" multiple hidden>`:`<span class="hint">—</span>`;
 }
@@ -6705,6 +6717,14 @@ viewEl.addEventListener('drop',e=>{if(UI.view!=='msod'||!ordHasFiles(e))return;c
   if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('msqf|'+id+'|'+si,fl)});
 
 /* ---------- Variations: drag PDFs onto a variation ---------- */
+let ATT_DRAG=null;
+viewEl.addEventListener('dragstart',e=>{const it=e.target.closest&&e.target.closest('[data-ordk]');if(!it||UI.view!=='variations')return;ATT_DRAG={k:it.dataset.ordk,i:+it.dataset.ordi};it.classList.add('att-dragging');
+  try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',it.textContent.trim())}catch(x){}});
+viewEl.addEventListener('dragover',e=>{if(!ATT_DRAG)return;const t=e.target.closest&&e.target.closest('[data-ordk]');document.querySelectorAll('.att-over').forEach(x=>{if(x!==t)x.classList.remove('att-over')});
+  if(!t||t.dataset.ordk!==ATT_DRAG.k)return;e.preventDefault();e.stopPropagation();t.classList.add('att-over');try{e.dataTransfer.dropEffect='move'}catch(x){}},true);
+viewEl.addEventListener('drop',e=>{if(!ATT_DRAG)return;const D=ATT_DRAG;ATT_DRAG=null;const t=e.target.closest&&e.target.closest('[data-ordk]');document.querySelectorAll('.att-over,.att-dragging').forEach(x=>x.classList.remove('att-over','att-dragging'));
+  if(!t||t.dataset.ordk!==D.k)return;e.preventDefault();e.stopPropagation();const to=+t.dataset.ordi;if(attCanMove(D.k,D.i,to))undoRecord();if(attMove(D.k,D.i,to))render()},true);
+viewEl.addEventListener('dragend',()=>{if(!ATT_DRAG)return;ATT_DRAG=null;document.querySelectorAll('.att-over,.att-dragging').forEach(x=>x.classList.remove('att-over','att-dragging'))});
 /* dragging build-up rows: onto a row of the open build-up (goes before it), or onto a variation in the list (goes to the end of its build-up) */
 const vbDropAt=e=>{const t=e.target.closest&&e.target.closest('#bupanel tr[data-vbrow],#bupanel .vb-endzone,tr[data-vdrop]');if(!t)return null;
   if(t.dataset.vbrow){const [vid,lid]=t.dataset.vbrow.split('|');return {el:t,vid,lid}}if(t.classList.contains('vb-endzone'))return {el:t,vid:t.dataset.v,end:true};
@@ -7679,6 +7699,7 @@ document.addEventListener('click',async e=>{
       else{const c=freshLine(src);nm(c,'Line');L.splice(li+1,0,c);focus='vline_'+vid+'_'+(li+1)+'_item'}}
     saveColl();persist('variations/'+vid);render();
     setTimeout(()=>{const el=document.getElementById(focus);if(el){el.focus();el.select&&el.select();el.scrollIntoView({block:'center'})}},60);return}
+  if(act==='att-ord'){const i=+btn.dataset.x,j=i+(+btn.dataset.d);if(attMove(btn.dataset.id,i,j)){render();setTimeout(()=>{const b=document.querySelector(`[data-act="att-ord"][data-id="${CSS.escape(btn.dataset.id)}"][data-x="${j}"][data-d="${btn.dataset.d}"]`);if(b&&!b.disabled)b.focus()},30)}return}
   if(act==='vb-pick'){const vid=btn.dataset.v,lid=btn.dataset.x;const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];if(!UI.vbSel||UI.vbSel.vid!==vid)UI.vbSel={vid,ids:[]};
     const ids=new Set(UI.vbSel.ids);const i=L.findIndex(l=>l.id===lid);const on=!ids.has(lid);
     if(e.shiftKey&&UI.vbLast&&UI.vbLast.vid===vid){const j=L.findIndex(l=>l.id===UI.vbLast.id);if(j>=0&&i>=0){for(let k=Math.min(i,j);k<=Math.max(i,j);k++){if(on)ids.add(L[k].id);else ids.delete(L[k].id)}}}
