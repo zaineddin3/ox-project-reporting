@@ -291,6 +291,7 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 .to-page svg[data-tool="acount"]{cursor:crosshair}
 #bupanel tr[data-vbrow] .rdrag{display:none}
 .vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
+.vb-inc{display:inline-block;width:20px;margin-right:4px;text-align:center;color:var(--accent);font-size:12px}
 .vb-ck.on{background:var(--accent);border-color:var(--accent)}.vb-drag{cursor:grab;color:var(--muted);padding:0 5px;font-size:15px;vertical-align:middle;user-select:none}.vb-drag:active{cursor:grabbing}
 tr.vb-on>td{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}tr.vb-dragging{opacity:.45}tr.vb-over>td{box-shadow:inset 0 3px 0 var(--accent)}tr[data-vdrop].vb-over>td{box-shadow:none;background:color-mix(in srgb,var(--accent) 14%,var(--surface))!important}
 .vb-endzone td{display:none;text-align:center;color:var(--muted);border:2px dashed var(--line);padding:6px}.vb-isdrag .vb-endzone td{display:table-cell}.vb-endzone.vb-over td{border-color:var(--accent);color:var(--accent);box-shadow:none}
@@ -1476,7 +1477,8 @@ function buMini(v){
     ${bu.intro?`<div class="hint" style="margin-top:6px;white-space:pre-line"><b>Introduction:</b> ${esc(bu.intro)}</div>`:''}${bu.longDesc?`<div class="hint" style="margin-top:6px"><b>Quote description:</b> ${esc(bu.longDesc)}</div>`:''}${bu.excl?`<div class="hint" style="margin-top:4px;white-space:pre-line"><b>Exclusions and notes:</b> ${esc(bu.excl)}</div>`:''}</div>`;
 }
 function vsubRows(id,l,li,ro){return l.subs.map((x,si)=>{const k='vsub|'+id+'|'+li+'|'+si+'|';const q=num(x.qty);const ov=x.hrsOv!==undefined&&x.hrsOv!==null&&x.hrsOv!=='';
-    return `<tr class="subrow"${ro?'':` data-rdrop="vbu|${id}|${li}|${si}"`}><td style="white-space:nowrap;padding-left:26px">${ro?'':rdH('vbu|'+id+'|'+li+'|'+si)+delBtn('vsub',id,li+'.'+si,'Remove')}</td>
+    const on=!ro&&vbSelIds(id).has(l.id);
+    return `<tr class="subrow${on?' vb-on':''}"${ro?'':` data-rdrop="vbu|${id}|${li}|${si}"`}><td style="white-space:nowrap;padding-left:26px">${on?'<span class="vb-inc" title="Goes with the picked line">✓</span>':''}${ro?'':rdH('vbu|'+id+'|'+li+'|'+si)+delBtn('vsub',id,li+'.'+si,'Remove')}</td>
     <td style="min-width:220px;padding-left:22px"><div class="subtask"><span class="hint">↳</span>${inp(k+'item',x.item,{label:'Sub-line item',ph:'Sub-line item'})}</div></td><td class="hint" style="font-size:12px">sub-line ${si+1}</td>
     <td style="width:80px">${inp(k+'qty',x.qty,{num:1,label:'Sub-line quantity',ph:'0'})}</td>
     <td style="width:110px"><div class="cur">${inp(k+'mat',x.mat,{num:1,label:'Sub-line material',ph:'0'})}</div></td>
@@ -3045,7 +3047,9 @@ function aptTakeOut(t,P){const d=aptDoc(t);const out=P.map(p=>p.k==='sec'?{kind:
 function aptTarget(v){const [tt,sid]=String(v||'').split('|');if(!tt)return null;const d=aptDoc(tt);let x=d.sections.find(z=>z.id===sid);if(!x){x={id:uid('S'),name:'New section',lines:[]};d.sections.push(x)}COLL.delete('sec'+x.id);return {tt,d,x}}
 function aptSelDone(t,msg){UI.aptSel={t,k:[]};UI.aptSelMsg='';UI.armed=null;UI.aptDone={t,msg};saveColl();structDirty.add(t);persist('apartments/'+t);render()}
 function aptSelAct(a,btn){const t=UI.bld;let P=aptPicked(t);if(!P.length)return;const d=aptDoc(t);if(a!=='aptsel-del')UI.aptDelArm=0;
-  /* rows inside a ticked section go with the section */const tS=new Set(P.filter(p=>p.k==='sec').map(p=>p.x.id));if(a==='aptsel-kind')P=P.filter(p=>p.k==='sec'||!tS.has(p.x.id));
+  /* rows inside a ticked section go with the section */const tS=new Set(P.filter(p=>p.k==='sec').map(p=>p.x.id));if(a==='aptsel-kind'){const tL=new Set(P.filter(p=>p.k==='line').map(p=>p.l.id)),tH=new Set(P.filter(p=>p.k==='head').map(p=>p.l.id));
+    const underHead=p=>{if(p.k!=='line'&&p.k!=='sub')return false;const L=p.x.lines;for(let k=L.indexOf(p.l)-1;k>=0;k--)if(L[k].head)return tH.has(L[k].id);return false};
+    P=P.filter(p=>(p.k==='sec'||!tS.has(p.x.id))&&!(p.k==='sub'&&tL.has(p.l.id))&&!underHead(p))}
   if(a==='aptsel-clear'){UI.aptSel={t,k:[]};UI.aptSelMsg='';render();return}
   if(a==='aptsel-min'){const on=btn.dataset.v==='1';for(const p of P){const k=p.k==='sec'?'sec'+p.x.id:p.l&&p.l.subs&&p.l.subs.length?p.l.id:null;if(k)on?COLL.add(k):COLL.delete(k)}saveColl();render();return}
   if(a==='aptsel-del'){if(!UI.aptDelArm){UI.aptDelArm=1;render();return}UI.aptDelArm=0;aptTakeOut(t,P);for(const p of P)if(p.l&&d.units[p.l.id]&&p.k!=='sub')delete d.units[p.l.id];aptSelDone(t,`Deleted ${P.length} row${P.length===1?'':'s'}.`);return}
@@ -6634,7 +6638,13 @@ viewEl.addEventListener('drop',e=>{if(UI.view!=='subcontractors'||!UI.bld||!ordH
 viewEl.addEventListener('change',e=>{if(e.target.id==='apt_imp_file'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value='';aptImport(UI.bld,f);return}
   const sk=e.target.dataset&&e.target.dataset.aptsel;if(sk!==undefined&&UI.view==='subcontractors'){const S0=aptSelSet();const set=new Set(S0.k);e.target.checked?set.add(sk):set.delete(sk);
     /* ticking a section or a line ticks what is inside it */
-    const d=aptDoc(UI.bld);if(sk.startsWith('S:')){const x=d.sections.find(z=>z.id===sk.slice(2));if(x)for(const l of x.lines){e.target.checked?set.add('L:'+l.id):set.delete('L:'+l.id)}}
+    /* …and a sub-heading ticks the lines under it (to the next sub-heading), a line its sub-lines; unticking a row inside unticks what holds it */
+    const d=aptDoc(UI.bld);const on=e.target.checked;const put=k=>on?set.add(k):set.delete(k);const withSubs=l=>{put('L:'+l.id);for(const sb of l.subs||[])put('J:'+l.id+':'+sb.id)};
+    if(sk.startsWith('S:')){const x=d.sections.find(z=>z.id===sk.slice(2));if(x)x.lines.forEach(withSubs)}
+    else if(sk.startsWith('L:')){for(const x of d.sections){const li=x.lines.findIndex(l=>l.id===sk.slice(2));if(li<0)continue;const l=x.lines[li];
+        if(l.head){for(let k=li+1;k<x.lines.length&&!x.lines[k].head;k++)withSubs(x.lines[k])}else for(const sb of l.subs||[])put('J:'+l.id+':'+sb.id);
+        if(!on){set.delete('S:'+x.id);if(!l.head)for(let k=li-1;k>=0;k--)if(x.lines[k].head){set.delete('L:'+x.lines[k].id);break}}break}}
+    else if(sk.startsWith('J:')&&!on){const [,lid]=sk.split(':');for(const x of d.sections){const li=x.lines.findIndex(l=>l.id===lid);if(li<0)continue;set.delete('L:'+lid);set.delete('S:'+x.id);for(let k=li-1;k>=0;k--)if(x.lines[k].head){set.delete('L:'+x.lines[k].id);break}break}}
     S0.k=[...set];UI.aptSelMsg='';UI.aptDelArm=0;render();return}
   if(e.target.dataset&&e.target.dataset.aptimpall&&UI.aptImp&&UI.aptImp.rows){UI.aptImp.sel=e.target.checked?UI.aptImp.rows.map((_,i)=>i):[];render();return}
   const ik=e.target.dataset&&e.target.dataset.aptimpck;if(ik!==undefined&&UI.aptImp&&UI.aptImp.rows){const M=UI.aptImp;const i=+ik;const S1=new Set(M.sel||[]);
@@ -7654,6 +7664,8 @@ document.addEventListener('click',async e=>{
     const ids=new Set(UI.vbSel.ids);const i=L.findIndex(l=>l.id===lid);const on=!ids.has(lid);
     if(e.shiftKey&&UI.vbLast&&UI.vbLast.vid===vid){const j=L.findIndex(l=>l.id===UI.vbLast.id);if(j>=0&&i>=0){for(let k=Math.min(i,j);k<=Math.max(i,j);k++){if(on)ids.add(L[k].id);else ids.delete(L[k].id)}}}
     else if(on)ids.add(lid);else ids.delete(lid);
+    /* a heading or sub-heading stands for everything under it: tick or untick all of it */
+    if(i>=0&&vbHead(L[i]))for(const x of vbBlockIds(L,i)){if(on)ids.add(x);else ids.delete(x)}
     /* unpicking a row under a picked heading unpicks the heading (it stands for its whole block) */
     if(!on){for(let k=i-1;k>=0;k--){if(vbHead(L[k])&&vbBlockEnd(L,k)>i)ids.delete(L[k].id)}}
     UI.vbSel={vid,ids:[...ids]};UI.vbLast={vid,id:lid};UI.vbTo=null;render();return}
