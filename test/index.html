@@ -318,6 +318,8 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 #bupanel tr[data-vbrow] .rdrag{display:none}
 .att-grip{cursor:grab;color:var(--muted);margin-right:3px;font-size:12px}[data-ordk]{cursor:grab}[data-ordk] a{-webkit-user-drag:none}.att-ord{display:inline-flex;margin:0 2px}
 .att-dragging{opacity:.45}.att-over{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.site-hc{margin:4px 0 8px}input.site-hcv::placeholder{color:var(--text);opacity:1;font-weight:600}
+.vsell-note{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:13px}.vsell-note.bad{background:rgba(220,53,69,.1)}.vmk-t .vmk-tp{font-weight:600}
 .vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
 .vb-inc{display:inline-block;width:20px;margin-right:4px;text-align:center;color:var(--accent);font-size:12px}
 .vb-ck.on{background:var(--accent);border-color:var(--accent)}.vb-drag{cursor:grab;color:var(--muted);padding:0 5px;font-size:15px;vertical-align:middle;user-select:none}.vb-drag:active{cursor:grabbing}
@@ -1666,6 +1668,7 @@ function buPanel(id,v,ri){
   const mkSrc=o=>o.from==='universal'?'the universal mark-up':o.from==='section'?'section '+(NUMS[o.at]||'')+(LN[o.at]&&LN[o.at].item?' '+LN[o.at].item:''):'this line';
   /* the mark-up box: empty shows the mark-up it gets (universal, or its section's) in grey; a typed one is its own */
   const mkCell=(li,l,sec)=>{const o=MKS[li];const inh=o.inh;const q=num(l.qty),m=sec?0:q*matOf(l);
+    if(o.from==='target')return `<td style="width:96px" class="vmk vmk-t" title="Set by the overall sell: the same mark-up on every material line. Clear the overall sell to use your own mark-ups again"><span class="vmk-tp">${sec?'':mkF(o.pct)+'%'}</span><div class="hint vsrc">${sec?'':m<0?'credit: none':m>0?money2(m*(1+o.pct/100))+' sell':''}</div></td>`;
     const tip=o.own?`${sec?'This section’s':'This line’s'} own mark-up ${mkF(o.pct)}%${sec?' for its lines without their own':''}. Clear it to go back to ${mkF(inh.pct)}% (${mkSrc(inh)})`:`${mkF(o.pct)}% from ${mkSrc(o)}. Type a % to change ${sec?'this section’s lines':'this line'} only`;
     return `<td style="width:96px" class="vmk${o.own?' vov':''}" title="${esc(tip)}">${inp('vline|'+id+'|'+li+'|mk',l.mk??'',{num:1,label:sec?'Mark-up % for this section':'Mark-up % for this line',ph:mkF(inh.pct)})}<div class="hint vsrc">${sec?(o.own?'section':''):m<0?'credit: none':m>0?money2(m*(1+o.pct/100))+' sell':''}</div></td>`};
   const rows=LN.map((l,li)=>{const kl='vline|'+id+'|'+li+'|';const HD=vbHead(l);
@@ -1712,7 +1715,11 @@ function buPanel(id,v,ri){
         <label>Cost project management $/hr${inp(k+'r_cp',rateOf(r,'cp'),{num:1,label:'Cost project management rate'})}</label>
         <label>Sell labour $/hr${inp(k+'r_sl',r.sl,{num:1,label:'Sell labour rate'})}</label><label>Sell supervision $/hr${inp(k+'r_ss',r.ss,{num:1,label:'Sell supervision rate'})}</label><label>Sell project management $/hr${inp(k+'r_sp',rateOf(r,'sp'),{num:1,label:'Sell project management rate'})}</label>
         <label title="Every line uses it unless the line, or its section, has a mark-up of its own (Mark-up % column)">Material mark-up on sell % (universal)${inp(k+'mark',bu.mark,{num:1,label:'Universal mark-up %'})}</label>
+        <label class="vsellto" title="Type the total sell you want (ex GST). The material mark-up is set to the same % on every material line so the sell comes to this. Clear it to use your own mark-ups again">Overall sell $ (ex GST)${inp(k+'sellTo',bu.sellTo??'',{num:1,label:'Overall sell, ex GST',ph:String(Math.round(X.sell.total*100)/100)})}</label>
       </div>
+      ${(()=>{const T=vbTargetInfo(bu);if(!T)return '';const f=n=>(Math.round(n*100)/100).toLocaleString('en-AU',{maximumFractionDigits:2});
+        if(T.pct==null)return `<p class="vsell-note bad" role="status">There’s no material to spread an overall sell over: add material to a line, or clear the overall sell.</p>`;
+        return `<p class="vsell-note${T.pct<0?' bad':''}" role="status"><b>Overall sell ${money2(T.target)}:</b> labour, supervision and project management come to ${money2(T.rest)}, so ${money2(T.target-T.rest)} is spread over ${money2(T.pos)} of material, a mark-up of <b>${f(T.pct)}%</b> on every material line.${T.pct<0?' That’s <b>below cost</b>: the material sells for less than it costs.':''} The universal mark-up${(bu.lines||[]).some(l=>vbMkHas(l.mk))?' and the mark-ups on sections and lines are':' is'} set aside while this is filled in. <button class="rowlink" data-act="vsell-clear" data-v="${id}">Clear the overall sell</button></p>`})()}
       ${X.lhN||X.shN||X.phN||['xl','xs','xp'].some(z=>String(r[z]??'').trim()!=='')?`<div class="vcredit"><div class="vcredit-h">Credit rates <span class="hint">· for negative (credit) hours, usually less than the rate for new work. Left blank, a credit is priced at the cost rate.</span></div>
         <div class="form rates"><label>Credit labour $/hr${inp(k+'r_xl',r.xl??'',{num:1,label:'Credit labour rate',ph:String(num(r.cl))})}${X.lhN?`<span class="hint">${f2c(-X.lhN)} credit hrs</span>`:''}</label>
         <label>Credit supervision $/hr${inp(k+'r_xs',r.xs??'',{num:1,label:'Credit supervision rate',ph:String(num(r.cs))})}${X.shN?`<span class="hint">${f2c(-X.shN)} credit hrs</span>`:''}</label>
@@ -2379,14 +2386,24 @@ const crRate=(r,k)=>{const v=r['x'+k];return v===undefined||v===null||String(v).
    variation's (universal) mark-up. A heading's own applies to the lines under it; supervision and PM lines are outside headings.
    Returns [{pct,own,from}] by row: from = 'line' | 'section' | 'universal' (and at = the section row giving it) */
 const vbMkHas=x=>x!==undefined&&x!==null&&String(x).trim()!=='';
-function vbMarks(bu){const L=(bu&&bu.lines)||[];const base={pct:num(bu&&bu.mark),from:'universal',at:-1};let h1=null,h2=null;
+/* Overall sell: type the sell you want for the variation and the material mark-up is set to one % on every material line
+   (spread evenly over the materials, by their cost) so the total sell comes to exactly that. Lines' and sections' own mark-ups,
+   and the universal one, are set aside while it's filled in. Returns that %, or null when there's no overall sell or no material to spread it over. */
+const vbHasTarget=bu=>!!bu&&String(bu.sellTo??'').trim()!=='';
+function vbTargetInfo(bu){if(!vbHasTarget(bu))return null;const t=num(bu.sellTo);
+  const X=vbuCalc({...bu,sellTo:'',mark:'0',lines:(bu.lines||[]).map(l=>vbMkHas(l.mk)?{...l,mk:''}:l)});const pos=X.mat-X.matN;
+  return {target:t,rest:X.sell.total,pos,pct:pos>0?(t-X.sell.total)/pos*100:null}}
+function vbTargetPct(bu){const T=vbTargetInfo(bu);return T&&T.pct!=null&&isFinite(T.pct)?T.pct:null}
+function vbMarks(bu){const L=(bu&&bu.lines)||[];const tp=vbTargetPct(bu);
+  if(tp!=null){const o={pct:tp,from:'target',at:-1};return L.map(()=>({...o,own:false,inh:o}))}
+  const base={pct:num(bu&&bu.mark),from:'universal',at:-1};let h1=null,h2=null;
   return L.map((l,i)=>{const h=vbHead(l);const own=vbMkHas(l.mk);
     if(h===1){const inh=base;h1=own?{pct:num(l.mk),from:'section',at:i}:null;h2=null;return {...(own?{pct:num(l.mk)}:inh),own,from:own?'section':inh.from,at:own?i:inh.at,inh}}
     if(h===2){const inh=h1||base;h2=own?{pct:num(l.mk),from:'section',at:i}:null;return {...(own?{pct:num(l.mk)}:inh),own,from:own?'section':inh.from,at:own?i:inh.at,inh}}
     if(kindOf(l)!=='L'){h1=h2=null}
     const inh=h2||h1||base;return own?{pct:num(l.mk),own:true,from:'line',at:i,inh}:{...inh,own:false,inh}})}
 function vbuCalc(bu){
-  const r=bu.rates||{};let mat=0,lh=0,sh=0,ph=0,matN=0,lhN=0,shN=0,phN=0;let mark=0,mixed=false;const MK=vbMarks(bu);const base=num(bu.mark);
+  const r=bu.rates||{};let mat=0,lh=0,sh=0,ph=0,matN=0,lhN=0,shN=0,phN=0;let mark=0,mixed=false;const MK=vbMarks(bu);const base=MK.length&&MK[0].from==='target'?MK[0].pct:num(bu.mark);
   /* negative amounts (credits) carry no mark-up: material at cost, and hours at the credit rate (the cost rate unless one's typed in) */
   /* a line with sub-lines adds each sub-line on its own, so a credit sub-line stays a credit and isn't netted off the new work beside it */
   (bu.lines||[]).forEach((l,i)=>{const q=num(l.qty);const SB=hasSubs(l);
@@ -2403,7 +2420,7 @@ function vbuCalc(bu){
   return {mat,matN,lh,sh,ph,lhN,shN,phN,hrs:lh+sh+ph,cost,sell,margin:sell.total-cost.total,matCost:mat,labCost:cost.lab+cost.sup+cost.pm,markMixed:mixed,markPct:mat-matN>0?mark/(mat-matN)*100:base};
 }
 /* how the material mark-up reads in a total: the universal % unless some lines or sections have their own */
-const vbMarkLbl=(bu,X)=>X.markMixed?`Mark-up (${(Math.round(X.markPct*100)/100).toLocaleString('en-AU')}% overall, lines vary)`:`Mark-up ${num(bu.mark)}%`;
+const vbMarkLbl=(bu,X)=>vbTargetPct(bu)!=null?`Mark-up ${(Math.round(vbTargetPct(bu)*100)/100).toLocaleString('en-AU')}% (for the overall sell)`:X.markMixed?`Mark-up (${(Math.round(X.markPct*100)/100).toLocaleString('en-AU')}% overall, lines vary)`:`Mark-up ${num(bu.mark)}%`;
 const hasBu=v=>!!(v&&v.bu&&v.bu.lines&&v.bu.lines.some(l=>num(l.qty)&&(matOf(l)||effH(l))));
 function syncClaimVar(id){
   const d=claimDoc();const v=S.vars[id];
@@ -3229,6 +3246,16 @@ function dpLike(a,b){const A=dpKey(a),B=dpKey(b);if(!A||!B)return 0;if(A===B)ret
 const dpH=n=>(Math.round((n||0)*4)/4).toLocaleString('en-AU',{maximumFractionDigits:2});
 const dpT=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);if(!m)return '';const h=+m[1];return (h%12||12)+':'+m[2]+' '+(h<12?'am':'pm')};
 /* one day: each person who signed in (first in, last out, time on site) matched to the hours entered for them */
+/* People on site from Dashpivot: everyone signed in by 7:15 am that day (the morning pull runs at 7:15). null when there are no
+   sign-ins in the app for that day, or it's today and not 7:15 yet. */
+const DP_HC_AT='07:15';
+function dpHeadcount(date){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.events)||null):null;if(!all||!c||!(date>=c.from&&date<=c.to))return null;
+  const today=todayISO();if(date>today)return null;const now=new Date();const hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const E=all.filter(e=>e.day===date&&e.type==='in');if(date===today&&hm<DP_HC_AT)return {early:true,at:0,all:new Set(E.map(e=>dpKey(e.name))).size};
+  const at=new Set(E.filter(e=>(e.time||'')<=DP_HC_AT).map(e=>dpKey(e.name))).size;const al=new Set(E.map(e=>dpKey(e.name))).size;
+  if(!at&&!al&&!all.some(e=>e.day===date))return null;return {at,all:al}}
+/* the people-on-site number for a diary: what was typed, else Dashpivot's 7:15 am count */
+const siteOnsite=(x,date)=>{if(x&&String(x.onsite??'').trim()!=='')return {n:num(x.onsite),src:'typed'};const H=dpOk()&&DP.st[PID]&&DP.st[PID].linked?dpHeadcount(date):null;return H&&!H.early?{n:H.at,src:'dp'}:{n:0,src:''}};
 function dpDay(date){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.events)||null):null;if(!all)return null;
   const E=all.filter(e=>e.day===date);const P=new Map();
   for(const e of E){const k=dpKey(e.name);const p=P.get(k)||{name:e.name,ev:[]};p.ev.push(e);P.set(k,p)}
@@ -3394,7 +3421,10 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
   const ph=(mine.photos||[]);
   return `<div class="panel site-card"><h3>Daily diary</h3><p class="hint" style="margin:2px 0 10px">${esc(me.name||me.email||'Your')} entry for ${esc(fmtDate(date))}. Saves as you type.</p>
     <div class="site-lbl">Weather</div><div class="site-wx">${SITE_WX.map(([v,l])=>`<button class="seg-b${mine.weather===v?' on':''}" data-act="site-wx" data-v="${v}" aria-pressed="${mine.weather===v}">${l}</button>`).join('')}</div>
-    <label class="site-lbl" for="sited_${date}_onsite">People on site</label>${inp(k+'onsite',mine.onsite||'',{num:1,label:'People on site',ph:'e.g. 6'}).replace('class="f num"','class="f num site-num"')}
+    ${(()=>{const HC=DPD?dpHeadcount(date):null;const typed=String(mine.onsite??'').trim()!=='';
+      const note=!HC?'':HC.early?`<p class="hint site-hc">Dashpivot’s count of people on site comes at 7:15 am${HC.all?` (${HC.all} signed in so far)`:''}.</p>`
+        :`<p class="hint site-hc"><b>${HC.at}</b> ${HC.at===1?'person':'people'} signed in on Dashpivot by 7:15 am${HC.all>HC.at?`, ${HC.all} during the day`:''}.${typed&&num(mine.onsite)!==HC.at?` You’ve typed ${esc(mine.onsite)}. <button class="rowlink" data-act="site-hc-use" data-v="${esc(date)}">Use Dashpivot’s ${HC.at}</button>`:typed?'':' Type a number only to correct it.'}</p>`;
+      return `<label class="site-lbl" for="sited_${date}_onsite">People on site${HC&&!HC.early&&!typed?' <span class="tag ok" style="font-weight:500">from Dashpivot</span>':''}</label>${inp(k+'onsite',mine.onsite||'',{num:1,label:'People on site',ph:HC&&!HC.early?String(HC.at):'e.g. 6'}).replace('class="f num"','class="f num site-num'+(HC&&!HC.early&&!typed?' site-hcv':'')+'"')}${note}`})()}
     <label class="site-lbl" for="sited_${date}_work">Work done today</label><textarea class="f site-ta" id="sited_${date}_work" data-b="${k}work" rows="4" placeholder="e.g. Level 3 rough in, units 301–306. Cable tray installed in riser.">${esc(mine.work||'')}</textarea>
     <label class="site-lbl" for="sited_${date}_issues">Delays, issues or instructions</label><textarea class="f site-ta" id="sited_${date}_issues" data-b="${k}issues" rows="3" placeholder="e.g. Waiting on ceiling grid in L2. Builder asked to relocate GPO in unit 304.">${esc(mine.issues||'')}</textarea>
     <div class="site-lbl">Photos${ph.length?` <span class="hint">(${ph.length})</span>`:''}</div>
@@ -3416,9 +3446,9 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
     <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line) to add the hours to that line’s spent hours in Labour & tasks and Progress. Lines that are split need a sub-line.</p>
     <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet&&R.hireSet?'':` (${R.oxSet||R.hireSet?'blank one uses ':''}the current labour rate, ${esc(siteLabRate()[1])}; set your own under Rates)`}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
   ${dpPanel(date)}`}
-function siteListHtml(){const days=new Map();for(const [,x] of Object.entries(S.site)){if(!x||!x.date||(x.kind!=='diary'&&x.kind!=='time'))continue;const d=days.get(x.date)||{date:x.date,dia:[],h:0,ph:0};if(x.kind==='diary'){d.dia.push(x);d.ph+=(x.photos||[]).length}else d.h+=num(x.hrs);days.set(x.date,d)}
+function siteListHtml(){try{if(dpOk()&&dpStatus()&&DP.st[PID].linked)dpEvents(todayISO())}catch(e){}const days=new Map();for(const [,x] of Object.entries(S.site)){if(!x||!x.date||(x.kind!=='diary'&&x.kind!=='time'))continue;const d=days.get(x.date)||{date:x.date,dia:[],h:0,ph:0};if(x.kind==='diary'){d.dia.push(x);d.ph+=(x.photos||[]).length}else d.h+=num(x.hrs);days.set(x.date,d)}
   const rows=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date));
-  return `<div class="panel">${rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Weather</th><th class="n">On site</th><th>Work done</th><th class="n">Photos</th><th class="n">Hours</th></tr></thead><tbody>${rows.map(d=>{const w=d.dia.map(x=>(SITE_WX.find(v=>v[0]===x.weather)||['',''])[1]).filter(Boolean);const on=d.dia.reduce((a,x)=>Math.max(a,num(x.onsite)),0);
+  return `<div class="panel">${rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Weather</th><th class="n">On site</th><th>Work done</th><th class="n">Photos</th><th class="n">Hours</th></tr></thead><tbody>${rows.map(d=>{const w=d.dia.map(x=>(SITE_WX.find(v=>v[0]===x.weather)||['',''])[1]).filter(Boolean);const on=d.dia.reduce((a,x)=>Math.max(a,num(x.onsite)),0)||siteOnsite(null,d.date).n;
     return `<tr><td><button class="rowlink" data-act="site-go" data-v="${esc(d.date)}">${esc(fmtDate(d.date))}</button></td><td>${esc([...new Set(w)].join(' '))}</td><td class="n">${on||''}</td><td style="min-width:240px">${d.dia.map(x=>x.work?`<div>${x.byName?`<b>${esc(x.byName)}:</b> `:''}${esc(x.work.length>160?x.work.slice(0,160)+'…':x.work)}</div>`:'').join('')}${d.dia.some(x=>x.issues)?`<div class="hint">${d.dia.map(x=>esc(x.issues||'')).filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${d.ph||''}</td><td class="n money">${d.h?hrs(d.h):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No site entries yet</b>Open Today to fill in the first diary entry and hours.</div>'}</div>`}
 function siteRatesHtml(){const st=siteSet();const [def,src]=siteLabRate();return `<div class="panel site-card"><h3>Rates for site hours</h3><p class="hint" style="margin:2px 0 12px">Used to cost the hours entered on site. Leave blank to use the current labour rate: ${money2(def)}/h (${esc(src)}).</p>
   <div class="form"><label>Oxford / subcontractor ($/h)<div class="cur">${inp('sites|rateOx',st.rateOx||'',{num:1,label:'Oxford / subcontractor rate',ph:def?def.toFixed(2):''})}</div></label><label>Labour hire ($/h)<div class="cur">${inp('sites|rateHire',st.rateHire||'',{num:1,label:'Labour hire rate',ph:def?def.toFixed(2):''})}</div></label></div></div>`}
@@ -7707,6 +7737,8 @@ document.addEventListener('click',async e=>{
     saveColl();persist('variations/'+vid);render();
     setTimeout(()=>{const el=document.getElementById(focus);if(el){el.focus();el.select&&el.select();el.scrollIntoView({block:'center'})}},60);return}
   if(act==='att-ord'){const i=+btn.dataset.x,j=i+(+btn.dataset.d);if(attMove(btn.dataset.id,i,j)){render();setTimeout(()=>{const b=document.querySelector(`[data-act="att-ord"][data-id="${CSS.escape(btn.dataset.id)}"][data-x="${j}"][data-d="${btn.dataset.d}"]`);if(b&&!b.disabled)b.focus()},30)}return}
+  if(act==='site-hc-use'){const date=btn.dataset.v;const x=S.site[siteDiaryId(date)];if(x){x.onsite='';persist('site/'+siteDiaryId(date))}render();return}
+  if(act==='vsell-clear'){const x=S.vars[btn.dataset.v];if(x&&x.bu){x.bu.sellTo='';persist('variations/'+btn.dataset.v)}render();return}
   if(act==='vb-pick'){const vid=btn.dataset.v,lid=btn.dataset.x;const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];if(!UI.vbSel||UI.vbSel.vid!==vid)UI.vbSel={vid,ids:[]};
     const ids=new Set(UI.vbSel.ids);const i=L.findIndex(l=>l.id===lid);const on=!ids.has(lid);
     if(e.shiftKey&&UI.vbLast&&UI.vbLast.vid===vid){const j=L.findIndex(l=>l.id===UI.vbLast.id);if(j>=0&&i>=0){for(let k=Math.min(i,j);k<=Math.max(i,j);k++){if(on)ids.add(L[k].id);else ids.delete(L[k].id)}}}
