@@ -6261,6 +6261,14 @@ function morphInto(root,html){const t=document.createElement('template');t.inner
     kids(x,y);
     if(tg==='SELECT'){const o=[...y.options].findIndex(o=>o.hasAttribute('selected'));const want=o<0?0:o;if(x.selectedIndex!==want)x.selectedIndex=want}};
   kids(root,t.content)}
+/* text boxes you've made bigger (or smaller) by dragging their corner keep that size when the screen redraws, and next time too.
+   Remembered per box (the date is left out, so the diary's Work done box stays the size you like on every day). */
+let TAH={};try{TAH=JSON.parse(localStorage.getItem('ox_tah')||'{}')||{}}catch(e){TAH={}}
+const taKey=t=>t.id?t.id.replace(/_\d{4}-\d{2}-\d{2}(?=_|$)/,'').replace(/_[a-z0-9]{6,}(?=_)/i,'_*'):'';
+function taSave(){let ch=false;viewEl.querySelectorAll('textarea[id]').forEach(t=>{const h=t.style.height;if(!h)return;const k=taKey(t);if(k&&TAH[k]!==h){TAH[k]=h;ch=true}});if(ch)try{localStorage.setItem('ox_tah',JSON.stringify(TAH))}catch(e){}}
+function taApply(){viewEl.querySelectorAll('textarea[id]').forEach(t=>{const h=TAH[taKey(t)];if(h&&t.style.height!==h)t.style.height=h})}
+document.addEventListener('mouseup',()=>{if(viewEl.querySelector('textarea[style*="height"]'))taSave()});
+document.addEventListener('pointerup',()=>{if(viewEl.querySelector('textarea[style*="height"]'))taSave()});
 function render(){
   if(RD&&RD.on){RD.held=true;return}/* not while a row is being dragged: it redraws when you let go */
   if(isDateBox(document.activeElement)){DATE_HOLD=true;return}
@@ -6272,6 +6280,7 @@ function render(){
   if(!firstView()){renderChrome();MORPH_VIEW=null;MORPH_HTML='';viewEl.innerHTML='<div class="panel empty"><b>No tabs yet</b>An admin hasn’t given you access to any tabs. Ask them to choose your tabs in Team & users.</div>';return}
   const a=document.activeElement;const id=a&&viewEl.contains(a)?a.id:null;let s0=null,s1=null;const tv=id&&a.tagName==='INPUT'?a.value:null;
   try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}
+  taSave();
   const tws=[...viewEl.querySelectorAll('.tw')].map(t=>[t.scrollLeft,t.scrollTop]);
   renderChrome();
   const keepSc={};viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{keepSc[el.id||('vp'+i)]=el.scrollTop});
@@ -6279,6 +6288,7 @@ function render(){
   /* the progress claim can run to thousands of boxes: it's updated in place rather than rebuilt */
   if(UI.view==='claim'&&MORPH_VIEW==='claim'&&viewEl.firstChild){if(html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
+  taApply();
   [...viewEl.querySelectorAll('.tw')].forEach((t,i)=>{if(tws[i]){t.scrollLeft=tws[i][0];t.scrollTop=tws[i][1]}});
   try{stkAll()}catch(e){}
   if(id){const el=document.getElementById(id);if(el){el.focus({preventScroll:true});
