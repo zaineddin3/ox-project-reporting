@@ -1603,7 +1603,7 @@ async function varSummPdf(pid){const P=S.vars[pid];if(!P)return;if(!window.jspdf
     styles:{fontSize:9,cellPadding:2,lineColor:[210,214,208],lineWidth:.2},headStyles:{fillColor:[28,39,50],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[240,237,232],textColor:20,fontStyle:'bold'},
     columnStyles:{0:{cellWidth:28},1:{cellWidth:26},3:{cellWidth:24},4:{halign:'right',cellWidth:32}},didParseCell:dt=>{if(dt.column.index===4)dt.cell.styles.halign='right'},margin:{left:14,right:14}});
   y=doc.lastAutoTable.finalY+8;doc.setFontSize(8.5);doc.setTextColor(90);doc.text(doc.splitTextToSize('Each sub-variation is priced in its own variation quotation, which sets out its scope, exclusions and notes.',W-28),14,y);doc.setTextColor(0);
-  const name=`${(P.ref||'Variation').replace(/[^\w.-]+/g,'_')} - Summary.pdf`;if(!downloads){setSave('error','Downloads are not available in this view');return}
+  const name=varPdfName(P,'Summary');if(!downloads){setSave('error','Downloads are not available in this view');return}
   let blob=doc.output('blob');const ATT=((P.bu&&P.bu.markups)||[]).filter(m=>m&&m.id);/* the variation's own attachments go on the end */
   if(ATT.length){try{const r2=await pdfAppend(blob,ATT);blob=r2.blob;if(r2.skipped.length)setSave('error','Couldn’t add '+r2.skipped.join(', ')+' to the PDF')}catch(e){console.error(e);setSave('error','Couldn’t add the attachments to the PDF')}}
   try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
@@ -1830,7 +1830,7 @@ async function sellPdf(id,ri,scope){const summ=scope==='summary';if(summ)scope=f
   /* the variation's attachments (drawings, sketches, photos) go on the end; internal attachments never do */
   const ATT=(bu.markups||[]).filter(m=>m&&m.id);
   if(ATT.length){try{const r2=await pdfAppend(blob,ATT);blob=r2.blob;if(r2.skipped.length)setSave('error','Couldn’t add '+r2.skipped.join(', ')+' to the PDF')}catch(e){console.error(e);setSave('error','Couldn’t add the attachments to the PDF')}}
-  const name=`${(v.ref||'Variation').replace(/[^\w.-]+/g,'_')} Rev ${num(v.rev)} - ${scope?'Scope':summ?'Summary':'Sell'}.pdf`;
+  const name=varPdfName(v,scope?'Scope':summ?'Summary':'Sell');
   if(!downloads){setSave('error','Downloads are not available in this view');return}
   try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
 }
@@ -2386,6 +2386,10 @@ const crRate=(r,k)=>{const v=r['x'+k];return v===undefined||v===null||String(v).
    variation's (universal) mark-up. A heading's own applies to the lines under it; supervision and PM lines are outside headings.
    Returns [{pct,own,from}] by row: from = 'line' | 'section' | 'universal' (and at = the section row giving it) */
 const vbMkHas=x=>x!==undefined&&x!==null&&String(x).trim()!=='';
+/* a PDF's file name from a variation: "VAR-012 - Level 3 lighting - Rev 2 - Sell.pdf" (characters files can't have are dropped) */
+function varPdfName(v,kind){const clean=x=>String(x||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim();
+  const ref=clean(v&&v.ref)||'Variation';let d=clean(v&&v.desc);if(d.length>80){const c=d.slice(0,80),sp=c.lastIndexOf(' ');d=(sp>60?c.slice(0,sp):c).trim()+'…'}
+  return `${ref}${d?' - '+d:''} - Rev ${num(v&&v.rev)} - ${kind}.pdf`}
 /* Overall sell: type the sell you want for the variation and the material mark-up is set to one % on every material line
    (spread evenly over the materials, by their cost) so the total sell comes to exactly that. Lines' and sections' own mark-ups,
    and the universal one, are set aside while it's filled in. Returns that %, or null when there's no overall sell or no material to spread it over. */
