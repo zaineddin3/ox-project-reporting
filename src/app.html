@@ -1851,7 +1851,7 @@ function photoCell(key,arr){const P=(arr||[]).filter(x=>x&&x.id);const eid='ph_'
   if(UP['ph:'+key])return `<span class="hint">Uploading photos…</span>`;
   const nw=P.filter(x=>String(x.id).startsWith('pend-')).length;
   return `<div class="pg-ph">${P.map((x,i)=>{const ak='php'+key+i;const am=UI.armed===ak;const w=String(x.id).startsWith('pend-');return `<span class="itp-one"><a class="itp-file ph-link${w?' ph-wait':''}" href="${HOSTED||w?'#':'/_blob/'+esc(x.id)}" data-file="${esc(x.id)}" target="_blank" rel="noopener" title="${w?'Waiting to upload: kept on the phone or computer it was taken on, and uploads when that’s back online':esc(x.name||'Photo')}">Photo ${i+1}${w?' ⏳':''}</a>${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="php" data-id="${esc(key)}" data-x="${i}" aria-label="Remove photo ${i+1}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
-    ${assets?`<label class="btn itp-up ph-add" for="${eid}" title="Take a photo with the camera, or choose photos (several at once)">📷 ${P.length?'+ Photo':'Photos'}</label><input type="file" accept="image/*" capture="environment" id="${eid}" data-phkey="${esc(key)}" multiple hidden><label class="btn ghost ph-pick" for="${eid}_g" title="Choose photos from the gallery or a folder">Choose</label><input type="file" accept="image/*" id="${eid}_g" data-phkey="${esc(key)}" multiple hidden>`:(P.length?'':'<span class="hint">—</span>')}${nw?`<span class="hint ph-waitnote">⏳ ${nw===1?'1 photo uploads':nw+' photos upload'} when back online</span>`:''}</div>`}
+    ${assets?`<label class="btn itp-up ph-add" for="${eid}" title="Take a photo with the camera">📷 ${P.length?'+ Photo':'Photos'}</label><input type="file" accept="image/*" capture="environment" id="${eid}" data-phkey="${esc(key)}" hidden><label class="btn ghost ph-pick" for="${eid}_g" title="Choose photos from the gallery or a folder">Choose</label><input type="file" accept="image/*" id="${eid}_g" data-phkey="${esc(key)}" multiple hidden>`:(P.length?'':'<span class="hint">—</span>')}${nw?`<span class="hint ph-waitnote">⏳ ${nw===1?'1 photo uploads':nw+' photos upload'} when back online</span>`:''}</div>`}
 async function uploadPhotos(key,files){if(!assets)return;const ok=[...files].filter(f=>/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name||''));if(!ok.length){setSave('error','Choose photos (JPG, PNG or HEIC)');return}
   UP['ph:'+key]=true;render();const added=[];let kept=0,lost=0;
   for(const f of ok){let blob=f,type=f.type||'image/jpeg';const name=f.name||'photo.jpg';
@@ -1865,7 +1865,12 @@ async function uploadPhotos(key,files){if(!assets)return;const ok=[...files].fil
   const tg=phTarget(key);if(tg&&added.length){tg.photos=[...(tg.photos||[]),...added];persist('tasks/'+key.split('|')[1])}
   if(lost)setSave('error','No signal, and '+(lost===1?'the photo':lost+' photos')+' couldn’t be kept on this device (its storage may be full)');
   delete UP['ph:'+key];render()}
-document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.phkey||!t.files||!t.files.length)return;const fl=[...t.files];t.value='';uploadPhotos(t.dataset.phkey,fl)});
+/* photos: a phone's camera app can take a while, and the page may redraw meanwhile and replace the button; the photo then comes back to
+   the old one. So each photo input handles its own change (not only via the page), and a photo is taken only once. */
+function phTake(t){if(!t||!t.files||!t.files.length)return;const fl=[...t.files];try{t.value=''}catch(e){}
+  if(t.dataset.phkey)uploadPhotos(t.dataset.phkey,fl);else if(t.dataset.sitephoto)sitePhotos(fl)}
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[data-phkey],input[data-sitephoto]')&&!t._phBound){t._phBound=1;t.addEventListener('change',()=>phTake(t))}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t._phBound)return;if(t&&t.dataset&&(t.dataset.phkey||t.dataset.sitephoto))phTake(t)});
 function itpCell(key,f,L='ITP'){
   const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
   if(UP[key])return `<span class="hint">Uploading…</span>`;
@@ -3407,7 +3412,7 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
     <label class="site-lbl" for="sited_${date}_issues">Delays, issues or instructions</label><textarea class="f site-ta" id="sited_${date}_issues" data-b="${k}issues" rows="3" placeholder="e.g. Waiting on ceiling grid in L2. Builder asked to relocate GPO in unit 304.">${esc(mine.issues||'')}</textarea>
     <div class="site-lbl">Photos${ph.length?` <span class="hint">(${ph.length})</span>`:''}</div>
     <div class="site-ph">${ph.map((p,i)=>`<figure><button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}" aria-label="Open photo ${i+1}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt="Site photo ${i+1}"></button>${p.pending?'<span class="tag warn">Waiting to upload</span>':''}<button class="btn ghost site-phx" data-act="site-phdel" data-v="${i}" aria-label="Remove photo ${i+1}">✕</button></figure>`).join('')}
-      ${assets||HOSTED?`<label class="site-phadd" for="site_photo"><span>📷</span>Add photos</label><input type="file" id="site_photo" accept="image/*" multiple hidden>`:'<p class="hint" style="margin:0">Add photos from the website or desktop app (or the app on your phone).</p>'}</div>
+      ${assets||HOSTED?`<label class="site-phadd" for="site_camera"><span>📷</span>Take photo</label><input type="file" id="site_camera" data-sitephoto="1" accept="image/*" capture="environment" hidden><label class="site-phadd" for="site_photo"><span>🖼️</span>Choose photos</label><input type="file" id="site_photo" data-sitephoto="1" accept="image/*" multiple hidden>`:'<p class="hint" style="margin:0">Add photos from the website or desktop app (or the app on your phone).</p>'}</div>
     ${UI.siteMsg?`<p class="hint" style="margin:8px 0 0">${esc(UI.siteMsg)}</p>`:''}
     ${others.map(([,o])=>`<div class="site-other"><b>${esc(o.byName||o.by||'Someone')}</b>${o.weather?' · '+esc((SITE_WX.find(w=>w[0]===o.weather)||['',''])[1]):''}${o.onsite?' · '+esc(o.onsite)+' on site':''}${o.work?`<p>${esc(o.work)}</p>`:''}${o.issues?`<p class="hint">${esc(o.issues)}</p>`:''}${(o.photos||[]).length?`<div class="site-ph sm">${o.photos.map(p=>`<button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt=""></button>`).join('')}</div>`:''}</div>`).join('')}
   </div>
@@ -6794,7 +6799,7 @@ viewEl.addEventListener('dragover',e=>{if(UI.view!=='labour'||!tkHasFiles(e))ret
 viewEl.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('.task-drop');if(z&&(!e.relatedTarget||!z.contains(e.relatedTarget)))z.classList.remove('dropping')});
 viewEl.addEventListener('drop',e=>{if(UI.view!=='labour'||!tkHasFiles(e))return;const z=e.target.closest&&e.target.closest('.task-drop');if(!z)return;e.preventDefault();z.classList.remove('dropping');
   let tr=e.target.closest('tr');while(tr&&!tr.dataset.tsec)tr=tr.previousElementSibling;const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)taskImport(f,tr?tr.dataset.tsec:null)});
-viewEl.addEventListener('change',e=>{if(e.target.id==='site_photo'&&e.target.files&&e.target.files.length){sitePhotos(e.target.files);e.target.value=''}});
+/* site diary photos: handled with the progress photos (phTake) */
 viewEl.addEventListener('change',e=>{if(e.target.id==='llog_file'&&e.target.files&&e.target.files[0]){llogImport(e.target.files[0]);e.target.value=''}});
 
 /* ---------- Programme: a simple MS Project-style schedule (tasks, links, Gantt) ---------- */
