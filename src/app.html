@@ -6136,7 +6136,8 @@ function tszSave(){try{localStorage.setItem('ox_rsz',JSON.stringify(RSZ))}catch(
    A long table scrolls inside its box with its column headings held at the top (th is sticky). Under them sits the heading of
    the part you're scrolled into: its section, then its heading, sub-heading and split line, each just below the one above.
    A split line is held only while you're among its sub-lines. */
-const STK_LV=['tr.secrow,tr.ordsec,tr.to-cath','tr.pc-hrow:not(.pc-h2),tr.ms-hrow:not(.ms-subrow),tr.apt-headrow,tr.vbh1,tr.pcv-grp','tr.pc-h2,tr.ms-subrow,tr.vbh2','tr.parentrow'];
+/* rows held at the top while their lines scroll past (the MOSD's headings scroll with the table, as asked) */
+const STK_LV=['tr.secrow,tr.ordsec,tr.to-cath','tr.pc-hrow:not(.pc-h2),tr.apt-headrow,tr.vbh1,tr.pcv-grp','tr.pc-h2,tr.vbh2','tr.parentrow'];
 const STK_KIDS=[['tr.parentrow','tr.subrow,tr.subadd'],['tr.pcv-grp','tr[class*="pcv-"]:not(.pcv-grp)']];
 let STK_GEN=0;
 function stkRows(tw){if(tw.__stkGen===STK_GEN)return tw.__stk;const tb=tw.querySelector(':scope>table');const R=[];
