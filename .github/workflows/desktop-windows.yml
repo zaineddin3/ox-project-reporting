@@ -1,0 +1,65 @@
+name: Build desktop app (Windows installer)
+
+# Builds desktop/ into the Windows setup file on a Windows machine (the installer can't be built on Linux) and puts it in
+# downloads/, where install.html links to it. Runs when the desktop shell changes, or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/main.js'
+      - 'desktop/preload.js'
+      - 'desktop/dashpivot.js'
+      - 'desktop/package.json'
+      - 'desktop/build/**'
+      - '.github/workflows/desktop-windows.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-windows
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build the installer
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npx electron-builder --win nsis --x64 --publish never 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
+
+      - name: Put the installer in downloads/
+        shell: bash
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          cp "desktop/dist/OX-Project-Reporting-Setup-$V.exe" downloads/
+          rm -f desktop/last-build-error.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "downloads/OX-Project-Reporting-Setup-$V.exe"
+          git add -A desktop/last-build-error.txt || true
+          git commit -m "Desktop app $V: Windows installer built" || exit 0
+          git pull --rebase origin main
+          git push
+
+      - name: Save the error log if the build failed
+        if: failure()
+        shell: bash
+        run: |
+          tail -n 200 desktop/build-log.txt > desktop/last-build-error.txt || echo "no log" > desktop/last-build-error.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/last-build-error.txt
+          git commit -m "Desktop app: Windows build failed (log saved)" || exit 0
+          git pull --rebase origin main
+          git push

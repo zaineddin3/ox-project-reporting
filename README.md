@@ -7,8 +7,8 @@ There are three ways to run it, and all three use the same online database, so t
 | Version | How people get it |
 |---|---|
 | **Website** | Open the address in any browser. On a phone or PC you can also choose **Install app** or **Add to Home Screen**. |
-| **Windows app** | Run `OX-Project-Reporting-Setup-1.0.0.exe`. |
-| **Mac app** | Unzip `OX-Project-Reporting-1.0.0-mac-arm64.zip` on Apple silicon Macs (M1 and later), or the `-mac-x64` version on Intel Macs. |
+| **Windows app** | Run `OX-Project-Reporting-Setup-1.1.0.exe`. |
+| **Mac app** | Unzip `OX-Project-Reporting-1.1.0-mac-arm64.zip` on Apple silicon Macs (M1 and later), or the `-mac-x64` version on Intel Macs. |
 
 People sign in with their email and a 6-digit code that is emailed to them. They only see project data once an admin has added them on the **Team & users** page.
 
@@ -20,7 +20,7 @@ People sign in with their email and a 6-digit code that is emailed to them. They
 | `build.py` | Run `python3 build.py` after any edit. It rebuilds `index.html` (the website) and `desktop/app/index.html` (the desktop app). |
 | `config.js` | Your Supabase address and public key, for the website. |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Let the website install like an app. These are also what app stores use. |
-| `desktop/` | The Windows and Mac app. Run `npm install` then `npm run dist:win` or `npm run dist:mac` to rebuild the installers. |
+| `desktop/` | The Windows and Mac app. Run `npm install` then `npm run dist:mac` to rebuild the Mac zips. The Windows setup file is built by GitHub Actions (`.github/workflows/desktop-windows.yml`) on a Windows machine whenever the desktop app changes, and lands in `downloads/`. |
 | `supabase-setup.sql` | Creates the database, the team list, the access rules and the PDF storage. Run it once. |
 
 Your existing data is in `existing-data.sql`, which Claude sent to you separately. It is deliberately left out of this folder so your figures never go into the code repository.
@@ -60,6 +60,12 @@ The person can sign in straight away with that email. You can't remove yourself,
 
 With the website address filled in, the desktop app always opens the latest version from the website. Updates Claude makes then appear on everyone's computer without reinstalling. Without internet it falls back to the copy built into the app.
 
+### Dashpivot sign-ins (Pull from Dashpivot)
+Site diary & hours shows who signed in and out on Dashpivot each day. The **Pull from Dashpivot** tile at the top of each day (and the button on the **Timesheet** tab for a whole week, with its Weekly Timesheet) reads them from Dashpivot whenever you click it. Pulling works in the **desktop app, version 1.1 or later**: it opens the job's Dashpivot register in its own Dashpivot window and keeps what it read on the server, so the website and phones see it too.
+
+- The first time, a Dashpivot window opens for you to sign in to Dashpivot (Sitemate). The desktop app remembers that sign-in; **File → Open Dashpivot (sign in)** and **File → Sign out of Dashpivot** manage it. Nothing is ever changed in Dashpivot: it only reads registers and forms.
+- Jobs are matched to Dashpivot by the **job number** in Project details (e.g. OX63 → the "OX63 - …" folder). If a job can't be found, paste the link of its Sign In or Out register (and Weekly Timesheet register) when asked.
+
 ## 5. Publishing to app stores
 Claude can't publish to an app store for you. Each store needs its own developer account in your company's name, and it reviews the app first. Everything else is ready:
 
@@ -74,7 +80,7 @@ All three store versions open the same website, so they pick up updates automati
 If you'd rather skip the stores for Windows and Mac, a code-signing certificate removes the security warnings. That's roughly A$300–600/year for Windows, or the Apple Developer Program for Mac. Claude can add the signing settings once you have one.
 
 ## Making changes later with Claude
-Ask Claude for the change, for example "add a retention column to the progress claim". Claude edits `src/app.html`, runs the build and pushes to GitHub. The website, the desktop apps (if a website address is set) and the store versions all update within about a minute. New installers are only needed if the desktop shell itself changes, which is rare.
+Ask Claude for the change, for example "add a retention column to the progress claim". Claude edits `src/app.html`, runs the build and pushes to GitHub. The website, the desktop apps (if a website address is set) and the store versions all update within about a minute. New installers are only needed if the desktop shell itself changes, which is rare (version 1.1 added the Dashpivot reader, `desktop/dashpivot.js`).
 
 ## Good to know
 - The Claude version and the hosted versions use separate databases. Once you've moved over, use the hosted versions day to day.

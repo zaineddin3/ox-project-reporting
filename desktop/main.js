@@ -1,5 +1,6 @@
 // Oxford Project Reporting desktop app (Electron shell around the same app the website runs).
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const dashpivot = require('./dashpivot');
 const path = require('path');
 const fs = require('fs');
 
@@ -40,11 +41,24 @@ ipcMain.on('get-settings', e => { e.returnValue = config(); });
 ipcMain.handle('save-settings', (_e, s) => { writeSettings({ supabaseUrl: (s.supabaseUrl || '').trim(), supabaseAnonKey: (s.supabaseAnonKey || '').trim(), appUrl: (s.appUrl || '').trim() }); loadMain(); return true; });
 ipcMain.handle('open-settings', () => openSettings());
 ipcMain.handle('open-external', (_e, url) => { if (/^https:/.test(url)) shell.openExternal(url); });
+// Pull from Dashpivot (Site diary & hours): only the app's own page may ask, for a fixed set of reads (see dashpivot.js)
+function fromApp(e) {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents) return false;
+  const u = (e.senderFrame && e.senderFrame.url) || ''; const c = config();
+  if (/^file:/.test(u)) return true;
+  try { return !!c.appUrl && new URL(u).origin === new URL(c.appUrl).origin; } catch { return false; }
+}
+ipcMain.handle('dp-pull', (e, q) => {
+  if (!fromApp(e)) throw new Error('Not allowed.');
+  const sender = e.sender;
+  return dashpivot.pull(q, (p) => { try { if (!sender.isDestroyed()) sender.send('dp-progress', p); } catch { /* the app was closed */ } });
+});
+ipcMain.handle('dp-show', (e) => { if (!fromApp(e)) throw new Error('Not allowed.'); dashpivot.show(); });
 
 const isMac = process.platform === 'darwin';
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   ...(isMac ? [{ role: 'appMenu' }] : []),
-  { label: 'File', submenu: [{ label: 'Connection settings…', click: openSettings }, { type: 'separator' }, isMac ? { role: 'close' } : { role: 'quit' }] },
+  { label: 'File', submenu: [{ label: 'Connection settings…', click: openSettings }, { type: 'separator' }, { label: 'Open Dashpivot (sign in)…', click: () => dashpivot.show() }, { label: 'Sign out of Dashpivot', click: () => dashpivot.signOut() }, { type: 'separator' }, isMac ? { role: 'close' } : { role: 'quit' }] },
   { role: 'editMenu' },
   { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
   { role: 'windowMenu' }

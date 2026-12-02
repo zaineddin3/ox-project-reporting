@@ -1,6 +1,8 @@
 // Dashpivot sign in / out for Oxford Project Reporting.
-// Sign-ins come from a Flowsite "Hosted Source for Excel" flow on the Sign In or Out template: Flowsite publishes the forms as a CSV
-// file at a link protected by a username and password. This module reads that CSV and turns it into sign-in / sign-out events.
+// Sign-ins come one of two ways: read from Dashpivot on demand by the desktop app ("Pull from Dashpivot" in Site diary & hours,
+// sent here with the "push" action and kept for everyone), or from a Flowsite "Hosted Source for Excel" flow on the Sign In or Out
+// template, which publishes the forms as a CSV file at a link protected by a username and password. This module reads that CSV,
+// checks what the desktop app sends, and turns both into sign-in / sign-out events.
 // It has no outside calls of its own: the request handler gets them passed in, so it can be tested without a network or database.
 
 /* ---------- the link ---------- */
@@ -207,7 +209,7 @@ export function eventsBetween(events, from, to) {
   return res;
 }
 
-/* weekly timesheets read from Dashpivot by the daily pull: [{id, from, to, created, upd, signed, rows: [[sec, name, mon … sun, total]]}] */
+/* weekly timesheets read from Dashpivot (Pull from Dashpivot on the Timesheet tab): [{id, from, to, created, upd, signed, rows: [[sec, name, mon … sun, total]]}] */
 export function timesheetsBetween(list, from, to) {
   const res = [];
   for (const t of Array.isArray(list) ? list : []) {
@@ -219,6 +221,72 @@ export function timesheetsBetween(list, from, to) {
   }
   return res.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
 }
+
+/* ---------- sign-ins read on demand by the desktop app ("Pull from Dashpivot") ---------- */
+// The desktop app reads the job's Dashpivot register in its own Dashpivot window (signed in by the person) and sends what it read
+// here to be kept for everyone. Each sign-in is checked before it's kept: a Dashpivot form ID (24 hex characters, whose first 8 are
+// the time the form was made), a name, in or out, a time within the last 400 days, and GPS that's a real place.
+export const HEX24 = /^[0-9a-f]{24}$/;
+const DAY_MS = 86400000;
+const str = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+export function cleanEvents(list, now, from, to) {
+  const out = []; const why = {}; const no = (k) => { why[k] = (why[k] || 0) + 1; };
+  for (const e of Array.isArray(list) ? list.slice(0, 5000) : []) {
+    if (!Array.isArray(e)) { no('not a sign in'); continue; }
+    const id = String(e[0] || '').toLowerCase(); const name = str(e[1], 120); const type = e[2];
+    const at = typeof e[3] === 'number' ? e[3] : Number(e[3]);
+    if (!HEX24.test(id)) { no('no form ID'); continue; }
+    if (!name) { no('no name'); continue; }
+    if (type !== 'in' && type !== 'out') { no('no in/out'); continue; }
+    if (!isFinite(at) || at < now - 400 * DAY_MS || at > now + 2 * DAY_MS) { no('time out of range'); continue; }
+    // the form ID's own time should be close to the sign-in time (forms made offline sync later, so allow a week)
+    if (Math.abs(parseInt(id.slice(0, 8), 16) * 1000 - at) > 7 * DAY_MS) { no('form ID doesn’t match the time'); continue; }
+    const { day } = localDayTime(at);
+    if ((from && day < from) || (to && day > to)) { no('outside the days asked for'); continue; }
+    let lat = e[4] == null || e[4] === '' ? null : Number(e[4]); let lng = e[5] == null || e[5] === '' ? null : Number(e[5]);
+    if (!(isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) { lat = null; lng = null; }
+    out.push([id, name, type, Math.round(at), lat == null ? null : Math.round(lat * 1e6) / 1e6, lng == null ? null : Math.round(lng * 1e6) / 1e6, str(e[6], 12), str(e[7], 40)]);
+  }
+  return { events: out, why, dropped: Object.values(why).reduce((a, b) => a + b, 0) };
+}
+// keep what's there, add what was read; the same form read again replaces the old copy; older than 200 days is dropped
+export function mergeEvents(old, add, now) {
+  const M = new Map(); const cut = now - 200 * DAY_MS;
+  for (const e of Array.isArray(old) ? old : []) { if (!Array.isArray(e) || !(e[3] > cut)) continue; M.set(e[0] ? 'id:' + e[0] : 'x:' + e[1] + '|' + e[2] + '|' + e[3], e); }
+  for (const e of add) M.set('id:' + e[0], e);
+  return [...M.values()].sort((a, b) => a[3] - b[3]);
+}
+const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+export function cleanTimesheets(list) {
+  const out = [];
+  for (const t of Array.isArray(list) ? list.slice(0, 30) : []) {
+    if (!t || typeof t !== 'object') continue;
+    const id = String(t.id || '').toLowerCase(); const from = isoDay(t.from);
+    if (!HEX24.test(id) || !from) continue;
+    const to = isoDay(t.to) || from;
+    const rows = (Array.isArray(t.rows) ? t.rows : []).slice(0, 400).filter((r) => Array.isArray(r) && r.length >= 9)
+      .map((r) => r.slice(0, 10).map((x) => str(x, 120))).filter((r) => r[1]);
+    out.push({ id, from, to: to < from ? from : to, created: str(t.created, 40), upd: str(t.upd, 40), signed: !!t.signed, rows });
+  }
+  return out;
+}
+export function mergeTimesheets(old, add, now) {
+  const M = new Map(); const cut = localDayTime(now - 200 * DAY_MS).day;
+  for (const t of Array.isArray(old) ? old : []) if (t && t.id && String(t.from || '') >= cut) M.set(t.id, t);
+  for (const t of add) M.set(t.id, t);
+  return [...M.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+export function daysFrom(from, to) {
+  const out = []; let t = Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10)); const end = Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10));
+  while (t <= end && out.length < 400) { out.push(new Date(t).toISOString().slice(0, 10)); t += DAY_MS; }
+  return out;
+}
+// when each day was last read from Dashpivot, for the 200 days kept
+export function pullsBetween(pulls, from, to) {
+  const res = {}; for (const [d, t] of Object.entries(pulls && typeof pulls === 'object' ? pulls : {})) if ((!from || d >= from) && (!to || d <= to)) res[d] = t;
+  return res;
+}
+const appsOf = (C) => { const a = (C && C.apps) || {}; const r = {}; if (HEX24.test(a.signin || '')) r.signin = a.signin; if (HEX24.test(a.timesheet || '')) r.timesheet = a.timesheet; return r; };
 
 /* ---------- the request handler ---------- */
 // deps: getUser(jwt) -> user|null, canSee(jwt, pid) -> bool, scope(jwt) -> 'all'|'packages'|..., db.get/put/patch/del, fetchUrl(url, cred, etag) -> {status,text,etag,type}, now()
@@ -260,7 +328,7 @@ export async function handle(req, deps) {
       const row = await deps.db.get(pid);
       if (!row) return json({ linked: false });
       const source = /^https:/i.test(row.url) ? 'flowsite' : 'claude';
-      return json({ linked: true, source, host: source === 'flowsite' ? (() => { try { return new URL(row.url).hostname; } catch { return ''; } })() : '', username: row.username, filter: row.filter || '', updatedAt: row.updated_at, fetchedAt: row.fetched_at, lastError: row.last_error || '' });
+      return json({ linked: true, source, host: source === 'flowsite' ? (() => { try { return new URL(row.url).hostname; } catch { return ''; } })() : '', username: source === 'flowsite' ? row.username : '', filter: row.filter || '', updatedAt: row.updated_at, fetchedAt: row.fetched_at, lastError: row.last_error || '', apps: appsOf(row.cache) });
     }
     if (act === 'unlink') { await deps.db.del(pid); return json({ linked: false }); }
     if (act === 'save') {
@@ -286,7 +354,7 @@ export async function handle(req, deps) {
       if (!row) return json({ linked: false });
       const age = row.fetched_at ? now - Date.parse(row.fetched_at) : Infinity;
       let C = row.cache; let err = '';
-      // rows filled by the daily pull from Dashpivot (url "claude:…") have no file to read: they're used as saved
+      // rows filled by Pull from Dashpivot (url "pull:…", or "claude:…" from the old daily pull) have no file to read: they're used as saved
       const live = /^https:/i.test(row.url);
       if (live && (!C || age > FRESH_MS || (b.force && age > FORCE_MS))) {
         const got = await pull(row, deps, !!C);
@@ -300,7 +368,36 @@ export async function handle(req, deps) {
       }
       if (!C) return json({ linked: true, error: err || 'No sign-ins read yet.' });
       const from = day(b.from); const to = day(b.to);
-      return json({ linked: true, source: live ? 'flowsite' : 'claude', events: eventsBetween(C.events, from, to), timesheets: timesheetsBetween(C.timesheets, from, to), fetchedAt: row.fetched_at, error: err, columns: C.columns, detected: C.detected, total: C.total, skipped: C.skipped, why: C.why });
+      return json({ linked: true, source: live ? 'flowsite' : 'claude', events: eventsBetween(C.events, from, to), timesheets: timesheetsBetween(C.timesheets, from, to), pulls: pullsBetween(C.pulls, from, to), apps: appsOf(C), fetchedAt: row.fetched_at, error: err, columns: C.columns, detected: C.detected, total: C.total, skipped: C.skipped, why: C.why });
+    }
+    if (act === 'push') {
+      // what the desktop app just read from Dashpivot: sign-ins for some days, Weekly Timesheet forms, and the job's Dashpivot app ids
+      const from = day(b.from); const to = day(b.to) || from;
+      const hasEv = Array.isArray(b.events); const hasTs = Array.isArray(b.timesheets);
+      if (hasEv && (!from || to < from || daysFrom(from, to).length > 62)) return json({ error: 'Say which days were read (at most 62).' }, 400);
+      const row0 = await deps.db.get(pid);
+      if (row0 && /^https:/i.test(row0.url)) return json({ error: 'This job reads its sign-ins from a Flowsite file. Unlink Flowsite (Link settings) to pull from Dashpivot here instead.' }, 409);
+      const nowIso = new Date(now).toISOString();
+      const C = Object.assign({}, (row0 && row0.cache) || {});
+      const E = hasEv ? cleanEvents(b.events, now, from, to) : { events: [], why: {}, dropped: 0 };
+      if (hasEv) {
+        C.events = mergeEvents(C.events, E.events, now);
+        const today = localDayTime(now).day; const P = Object.assign({}, C.pulls || {}); const cut = localDayTime(now - 200 * DAY_MS).day;
+        for (const d of daysFrom(from, to)) if (d <= today) P[d] = nowIso;
+        for (const d of Object.keys(P)) if (d < cut) delete P[d];
+        C.pulls = P;
+      }
+      let T = [];
+      if (hasTs) { T = cleanTimesheets(b.timesheets); C.timesheets = mergeTimesheets(C.timesheets, T, now); }
+      if (b.apps && typeof b.apps === 'object') {
+        const A = Object.assign({}, C.apps || {});
+        for (const k of ['signin', 'timesheet']) { const v = String(b.apps[k] || '').toLowerCase(); if (HEX24.test(v)) A[k] = v; }
+        C.apps = A;
+      }
+      if (!Array.isArray(C.events)) C.events = [];
+      if (row0) await deps.db.patch(pid, { cache: C, fetched_at: hasEv || hasTs ? nowIso : row0.fetched_at, last_error: '', updated_by: user.id });
+      else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: hasEv || hasTs ? nowIso : null, last_error: '', updated_at: nowIso, updated_by: user.id });
+      return json({ ok: true, saved: E.events.length, dropped: E.dropped, why: E.why, timesheets: T.length, fetchedAt: nowIso, pulls: pullsBetween(C.pulls, from, to), apps: appsOf(C) });
     }
     return json({ error: 'Unknown action.' }, 400);
   } catch (e) {

@@ -1,7 +1,7 @@
 {
   "name": "ox-project-reporting",
   "productName": "OX Project Reporting",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Oxford Electrical Group project reporting",
   "author": "Oxford Electrical Group",
   "main": "main.js",
@@ -17,6 +17,7 @@
     "copyright": "Oxford Electrical Group Pty Ltd",
     "files": [
       "main.js",
+      "dashpivot.js",
       "preload.js",
       "app/**/*",
       "build/icon.png"

@@ -1,5 +1,5 @@
 // Supabase Edge Function "dashpivot": Dashpivot sign in / out for Oxford Project Reporting (Site diary & hours).
-// The Flowsite link, username and password for each job are kept in public.dp_links, which has row level security on and no
+// Sign-ins pulled by the desktop app, and any Flowsite link, username and password, for each job are kept in public.dp_links, which has row level security on and no
 // policies, so the app can't read them back; only this function (server side) can. Anyone calling it must be signed in to the
 // app and able to see the project. See dp.js for the parsing and the request handling.
 import { createClient } from 'npm:@supabase/supabase-js@2';
