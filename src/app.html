@@ -6252,9 +6252,15 @@ function stkUpdate(tw){const R=stkRows(tw);const tb=tw.__stkTb;if(!tb)return;
   let any=false;
   for(const r of R){const v=pick.get(r.tr);if(v!==undefined){any=true;if(!r.tr.classList.contains('stk'))r.tr.classList.add('stk');const px=(Math.round(v*100)/100)+'px';if(r.tr.style.getPropertyValue('--stk')!==px)r.tr.style.setProperty('--stk',px)}
     else if(r.tr.classList.contains('stk'))r.tr.classList.remove('stk')}
-  tw.__stkAny=any;pad(off/zw)}
+  tw.__stkAny=any;
+  /* typing in a held row: the clear zone stops just above it, or each key press would scroll the box to bring the caret out from under the held rows */
+  const ae=document.activeElement,hr=ae&&ae!==tw&&tw.contains(ae)?ae.closest('tr.stk'):null;
+  if(hr&&pick.has(hr)){pad(Math.max(0,pick.get(hr)*zr-1)/zw);return}
+  pad(off/zw)}
 function stkAll(){STK_GEN++;viewEl.querySelectorAll('.tw').forEach(tw=>{if(tw.scrollHeight>tw.clientHeight)try{stkUpdate(tw)}catch(e){}})}
 {let raf=0;const Q=new Set();
+  document.addEventListener('focusin',e=>{const tw=e.target&&e.target.closest&&e.target.closest('.tw');if(tw&&tw.__stk&&tw.scrollHeight>tw.clientHeight)try{stkUpdate(tw)}catch(err){}});
+  document.addEventListener('focusout',e=>{const tw=e.target&&e.target.closest&&e.target.closest('.tw');if(tw&&tw.__stk)setTimeout(()=>{try{stkUpdate(tw)}catch(err){}},0)});
   document.addEventListener('scroll',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('tw'))return;Q.add(t);if(!raf)raf=requestAnimationFrame(()=>{raf=0;for(const tw of Q)try{stkUpdate(tw)}catch(err){}Q.clear()})},true);
   window.addEventListener('resize',()=>{STK_GEN++;if(viewEl)viewEl.querySelectorAll('.tw').forEach(tw=>{try{stkUpdate(tw)}catch(e){}})})}
 function tszFull(){viewEl.querySelectorAll('.tsz-full').forEach(x=>x.classList.remove('tsz-full'));document.body.classList.toggle('tsz-full-on',!!TSZ_FULL);if(!TSZ_FULL)return;const bar=viewEl.querySelector(`[data-tszbar="${TSZ_FULL}"]`),tw=viewEl.querySelector(`[data-rsz="${TSZ_FULL}"]`);if(!bar||!tw){TSZ_FULL=null;document.body.classList.remove('tsz-full-on');return}
