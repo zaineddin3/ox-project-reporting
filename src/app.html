@@ -701,7 +701,7 @@ tr.sel td{background:var(--accent-soft)}
 .gt-sum td{background:color-mix(in srgb,var(--accent) 5%,transparent)}.gt-sum .gt-name .f{font-weight:700}.gt-ro{display:inline-block;padding:0 6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gt-selrow td{background:color-mix(in srgb,var(--series2) 12%,transparent)}.gt-pin{border-color:var(--accent)!important}.gt-warn{color:var(--bad);cursor:help;margin-left:3px}
 .gt-right{overflow-x:auto;overflow-y:hidden;min-width:0}.gt-right svg{display:block}
-.gt-ht{font-size:12px;font-weight:600;fill:var(--ink)}.gt-hd{font-size:10.5px;fill:var(--muted)}.gt-ml{stroke:var(--line);stroke-width:1}.gt-wl{stroke:var(--soft);stroke-width:1}.gt-hl{stroke:var(--line)}.gt-hl2{stroke:var(--soft)}.gt-rl{stroke:var(--soft)}.gt-nw{fill:var(--soft);opacity:.55}
+.gt-ht{font-size:12px;font-weight:600;fill:var(--ink)}.gt-hd{font-size:10.5px;fill:var(--muted)}.gt-hdw{opacity:.6}.gt-hbg{fill:var(--surface)}.gt-held .gt-hg{filter:drop-shadow(0 1px 0 var(--line))}.gt-ml{stroke:var(--line);stroke-width:1}.gt-wl{stroke:var(--soft);stroke-width:1}.gt-hl{stroke:var(--line)}.gt-hl2{stroke:var(--soft)}.gt-rl{stroke:var(--soft)}.gt-nw{fill:var(--soft);opacity:.55}
 .gt-today{stroke:var(--bad);stroke-width:1.5;stroke-dasharray:4 3}.gt-tdt{font-size:10px;fill:var(--bad)}
 .gt-bar{cursor:grab;touch-action:none}.gt-bar:active{cursor:grabbing}.gt-bb{fill:color-mix(in srgb,var(--accent) 38%,var(--surface));stroke:var(--accent);stroke-width:1}.gt-bp{fill:var(--accent);pointer-events:none}.gt-rz{fill:transparent;cursor:ew-resize}
 .gt-crit .gt-bb{fill:color-mix(in srgb,var(--bad) 30%,var(--surface));stroke:var(--bad)}.gt-crit .gt-bp{fill:var(--bad)}
@@ -6890,7 +6890,7 @@ viewEl.addEventListener('change',e=>{if(e.target.id==='llog_file'&&e.target.file
 function gtMigrate(P){for(const t of P.tasks||[]){if(t.bud===undefined&&t.hrs!=null&&t.hrs!==''&&t.src)t.bud=num(t.hrs);if(t.crew===undefined&&t.src){const m=String(t.res||'').match(/^(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)h$/);if(m){t.crew=+m[1];t.res=''}}}return P}
 function progDoc(){const P=S.prog=S.prog||{};if(!Array.isArray(P.tasks))P.tasks=[];if(!P._mig){gtMigrate(P);Object.defineProperty(P,'_mig',{value:1,enumerable:false})}if(!Array.isArray(P.days))P.days=[1,2,3,4,5];if(!Array.isArray(P.hol))P.hol=[];if(!P.start)P.start='';return P}
 function normProg(d){d=d||{};return gtMigrate({start:d.start||'',days:Array.isArray(d.days)?d.days:[1,2,3,4,5],dayHrs:d.dayHrs&&typeof d.dayHrs==='object'?d.dayHrs:{},hol:Array.isArray(d.hol)?d.hol:[],base:!!d.base,tasks:Array.isArray(d.tasks)?d.tasks:[]})}
-const GT_ZOOM={day:26,week:9,month:3};
+const GT_ZOOM={day:44,week:9,month:3};
 const gtUTC=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return NaN;const y=+m[1];if(y>=100)return Date.UTC(y,+m[2]-1,+m[3]);const d=new Date(0);d.setUTCFullYear(y,+m[2]-1,+m[3]);return d.getTime()};
 /* a date a programme can use: typing a year one digit at a time passes through years like 0002 and 0202 */
 const gtOkDate=iso=>/^\d{4}-\d{2}-\d{2}$/.test(String(iso||''))&&iso>='2000-01-01'&&iso<='2099-12-31'&&!isNaN(gtUTC(iso));
@@ -7063,14 +7063,15 @@ function gtDraw(){const host=document.getElementById('gt_chart');if(!host)return
   let c0=gtAdd(lo,-(((new Date(gtUTC(lo)).getUTCDay())+6)%7)-(z==='day'?7:7));if(z==='month')c0=lo.slice(0,8)+'01';
   let c1=gtAdd(hi,z==='day'?21:z==='week'?42:90);const nd=Math.max(gtDiff(c0,c1),14);const W=nd*ppd;
   const X=iso=>gtDiff(c0,iso)*ppd;const C=R.C;
-  const s=[];
-  /* header: months on top, then days / weeks */
+  const s=[],hd=[];
+  /* header: months on top, then days (with the weekday) / weeks. Drawn last in its own group, which is held at the top of the
+     screen as the page scrolls down (gtStick), with the column headings on the left */
   const y1=Math.round(HH/2);
   for(let d=c0;gtDiff(d,c1)>0;){const m=new Date(gtUTC(d));const nx=gtISO(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1));const x=X(d),x2=Math.min(X(nx),W);
-    s.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="gt-ml"/>`);if(x2-x>24)s.push(`<text x="${x+4}" y="${y1-6}" class="gt-ht">${m.toLocaleDateString('en-AU',{month:z==='month'?'short':'long',year:'numeric',timeZone:'UTC'})}</text>`);d=nx}
-  if(z==='day'){for(let i=0;i<nd;i++){const d=gtAdd(c0,i);const x=i*ppd;const dt=new Date(gtUTC(d));if(!C.work(d))s.push(`<rect x="${x}" y="${HH}" width="${ppd}" height="${H-HH}" class="gt-nw"/>`);s.push(`<text x="${x+ppd/2}" y="${HH-6}" class="gt-hd" text-anchor="middle">${dt.getUTCDate()}</text>`);if(dt.getUTCDay()===1)s.push(`<line x1="${x}" y1="${y1}" x2="${x}" y2="${H}" class="gt-wl"/>`)}}
-  else if(z==='week'){for(let i=0;i<nd;i++){const d=gtAdd(c0,i);const x=i*ppd;if(!C.work(d))s.push(`<rect x="${x}" y="${HH}" width="${ppd}" height="${H-HH}" class="gt-nw"/>`);if(new Date(gtUTC(d)).getUTCDay()===1){s.push(`<line x1="${x}" y1="${y1}" x2="${x}" y2="${H}" class="gt-wl"/>`);s.push(`<text x="${x+3}" y="${HH-6}" class="gt-hd">${new Date(gtUTC(d)).getUTCDate()}</text>`)}}}
-  s.push(`<line x1="0" y1="${HH-.5}" x2="${W}" y2="${HH-.5}" class="gt-hl"/><line x1="0" y1="${y1}" x2="${W}" y2="${y1}" class="gt-hl2"/>`);
+    s.push(`<line x1="${x}" y1="${HH}" x2="${x}" y2="${H}" class="gt-ml"/>`);hd.push(`<line x1="${x}" y1="0" x2="${x}" y2="${HH}" class="gt-ml"/>`);if(x2-x>24)hd.push(`<text x="${x+4}" y="${y1-6}" class="gt-ht">${m.toLocaleDateString('en-AU',{month:z==='month'?'short':'long',year:'numeric',timeZone:'UTC'})}</text>`);d=nx}
+  if(z==='day'){for(let i=0;i<nd;i++){const d=gtAdd(c0,i);const x=i*ppd;const dt=new Date(gtUTC(d));if(!C.work(d))s.push(`<rect x="${x}" y="${HH}" width="${ppd}" height="${H-HH}" class="gt-nw"/>`);hd.push(`<text x="${x+ppd/2}" y="${HH-6}" class="gt-hd${C.work(d)?'':' gt-hdw'}" text-anchor="middle">${dt.toLocaleDateString('en-AU',{weekday:'short',timeZone:'UTC'})} ${dt.getUTCDate()}<title>${dt.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}</title></text>`);if(dt.getUTCDay()===1){s.push(`<line x1="${x}" y1="${HH}" x2="${x}" y2="${H}" class="gt-wl"/>`);hd.push(`<line x1="${x}" y1="${y1}" x2="${x}" y2="${HH}" class="gt-wl"/>`)}}}
+  else if(z==='week'){for(let i=0;i<nd;i++){const d=gtAdd(c0,i);const x=i*ppd;if(!C.work(d))s.push(`<rect x="${x}" y="${HH}" width="${ppd}" height="${H-HH}" class="gt-nw"/>`);if(new Date(gtUTC(d)).getUTCDay()===1){s.push(`<line x1="${x}" y1="${HH}" x2="${x}" y2="${H}" class="gt-wl"/>`);hd.push(`<line x1="${x}" y1="${y1}" x2="${x}" y2="${HH}" class="gt-wl"/>`);hd.push(`<text x="${x+3}" y="${HH-6}" class="gt-hd">${new Date(gtUTC(d)).getUTCDate()}</text>`)}}}
+  hd.push(`<line x1="0" y1="${HH-.5}" x2="${W}" y2="${HH-.5}" class="gt-hl"/><line x1="0" y1="${y1}" x2="${W}" y2="${y1}" class="gt-hl2"/>`);
   vis.forEach(r=>{const [y,h]=rowY[r.t.id]||[0,0];s.push(`<line x1="0" y1="${y+h-.5}" x2="${W}" y2="${y+h-.5}" class="gt-rl"/>`)});
   const tx=X(td)+ppd/2;if(tx>=0&&tx<=W)s.push(`<line x1="${tx}" y1="${HH}" x2="${tx}" y2="${H}" class="gt-today"/><text x="${tx+3}" y="${HH+11}" class="gt-tdt">Today</text>`);
   const pos={};const bars={};
@@ -7088,12 +7089,25 @@ function gtDraw(){const host=document.getElementById('gt_chart');if(!host)return
     else if(!toEnd)d=`M${sx} ${a.cy}H${sx+6}V${b.cy-dn*12}H${ex-10}V${b.cy}H${ex-1}`;
     else d=`M${sx} ${a.cy}H${Math.max(sx,ex)+10}V${b.cy}H${ex+1}`;
     const pi=gtPos(P.tasks)[p.id];const cr=crit&&pi&&R.rows[pi-1]?.crit&&r.crit;s.push(`<path d="${d}" class="gt-lk${cr?' gt-lkc':''}" marker-end="url(#gtarr${cr?'c':''})"/>`)}}
-  host.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gantt chart from ${gtFmt(c0)}"><defs><marker id="gtarr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="gt-ah"/></marker><marker id="gtarrc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="gt-ahc"/></marker></defs>${s.join('')}</svg>`;
-  host.dataset.c0=c0;host.dataset.ppd=ppd;
+  host.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gantt chart from ${gtFmt(c0)}"><defs><marker id="gtarr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="gt-ah"/></marker><marker id="gtarrc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="gt-ahc"/></marker></defs>${s.join('')}<g class="gt-hg"><rect x="0" y="0" width="${W}" height="${HH}" class="gt-hbg"/>${hd.join('')}</g></svg>`;
+  host.dataset.c0=c0;host.dataset.ppd=ppd;gtStick();
   if(UI.gtScrollToday){UI.gtScrollToday=false;host.scrollLeft=Math.max(0,tx-host.clientWidth/3)}
   else if(UI.gtScroll!=null){host.scrollLeft=UI.gtScroll}
   else{host.scrollLeft=Math.max(0,X(R.start)-30)}
   host.onscroll=()=>{UI.gtScroll=host.scrollLeft}}
+
+/* the programme's headings (column names on the left, months and days on the chart) stay at the top of the screen while the page
+   scrolls down through the tasks, below any bar fixed at the top of the screen */
+function gtStick(){const wrap=viewEl&&viewEl.querySelector('.gt-wrap');if(!wrap)return;const tbl=wrap.querySelector('.gt-tbl'),g=wrap.querySelector('.gt-hg');
+  const r=wrap.getBoundingClientRect();let line=0;
+  for(const el of document.elementsFromPoint(Math.max(1,r.left+Math.min(r.width/2,200)),1)){if(wrap.contains(el))continue;let e=el;
+    while(e&&e!==document.body){const ps=getComputedStyle(e).position;if((ps==='fixed'||ps==='sticky')&&!e.classList.contains('rail')){line=Math.max(line,e.getBoundingClientRect().bottom);break}e=e.parentElement}}
+  const hh=tbl&&tbl.tHead?tbl.tHead.getBoundingClientRect().height:0;
+  const off=Math.round(Math.max(0,Math.min(line-r.top,r.height-hh-36)));
+  if(tbl&&tbl.tHead)for(const th of tbl.tHead.querySelectorAll('th')){th.style.transform=off?`translateY(${off}px)`:'';th.style.zIndex=off?'4':''}
+  if(g)g.setAttribute('transform',`translate(0,${off})`);wrap.classList.toggle('gt-held',off>0)}
+let gtStickRaf=0;document.addEventListener('scroll',()=>{if(gtStickRaf)return;gtStickRaf=requestAnimationFrame(()=>{gtStickRaf=0;if(UI.view==='programme')gtStick()})},true);
+window.addEventListener('resize',()=>{if(UI.view==='programme')gtStick()});
 
 /* ---- editing ---- */
 const gtResList=t=>String((t&&t.res)||'').split(/\s*,\s*/).map(x=>x.trim()).filter(Boolean);
