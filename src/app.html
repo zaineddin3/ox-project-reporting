@@ -578,7 +578,62 @@ span.po-attl{display:inline-flex;width:auto}
   .nb-ed{min-height:300px}
   .nb-q{flex:1 1 160px}
 }
-@media print{.nb-tool,.nb-pages,.nb-tabs,.nb-top,.nb-back,.nb-foot{display:none!important}.nb-body{display:block;border:0}}
+@media print{.nb-tool,.nb-pages,.nb-tabs,.nb-top,.nb-back,.nb-foot,.td-panel .btn{display:none!important}.nb-body{display:block;border:0}}
+/* Notes: to-do list panel */
+.nb-todob.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.nb-todon{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.td-panel{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:14px 16px 10px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.td-head{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.td-title{font-family:var(--f-display);font-size:19px;font-weight:600}
+.td-count{font-size:12.5px;color:var(--muted);align-self:center;margin-right:4px}
+.td-group{margin:12px 0 6px}
+.td-gh{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.td-gn{font-size:11.5px;font-weight:500;color:var(--muted)}
+.td-wrap{overflow-x:auto}
+.td-t{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;min-width:760px}
+.td-t th:nth-child(1){width:56px}.td-t th:nth-child(2){width:31%}.td-t th:nth-child(3){width:140px}.td-t th:nth-child(4){width:175px}.td-t th:nth-child(6){width:44px}
+.td-t th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--line);background:var(--soft)}
+.td-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.td-t .td-c{width:44px;text-align:center}
+.td-chk{width:18px;height:18px;accent-color:var(--good);cursor:pointer;margin-top:1px}
+.td-task{min-width:220px;width:30%}
+.td-when{white-space:nowrap;width:120px}
+.td-where{width:160px}
+.td-why{color:var(--muted);min-width:220px}
+.td-rep{color:var(--muted);font-size:12px;cursor:help}
+.td-by{font-size:11px;color:var(--muted);margin-top:2px}
+.td-done .td-tt{text-decoration:line-through;color:var(--muted)}
+.td-done td{background:color-mix(in srgb,var(--good) 6%,var(--surface))}
+.td-in{width:100%;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);margin:1px 0}
+textarea.td-in{resize:vertical}
+.td-gin{font-weight:600;font-size:13.5px;max-width:320px}
+.td-titin{max-width:420px;display:inline-block}
+.td-add{margin-top:6px;font-size:12.5px}
+@media (max-width:760px){
+  .td-t{min-width:0;table-layout:auto}.td-t thead{display:none}.td-t,.td-t tbody,.td-t tr,.td-t td{display:block;width:auto}
+  .td-t tr{position:relative;padding:8px 8px 8px 40px;border-bottom:1px solid var(--line)}
+  .td-t td{border:0;padding:1px 0}.td-t td.td-c{position:absolute;left:8px;top:9px;width:auto}
+  .td-when{white-space:normal}.td-task,.td-why{min-width:0}
+  .td-edrow td{padding:3px 0}
+}
+/* Notes: drawing */
+.nb-edwrap{position:relative;flex:1;display:flex;flex-direction:column}
+.nb-ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;color:var(--ink);z-index:2}
+.nb-ink .nb-hlp{mix-blend-mode:multiply}
+:root[data-theme="dark"] .nb-ink .nb-hlp{mix-blend-mode:normal}
+.nb-edwrap.drawing .nb-ink{pointer-events:auto;touch-action:none;cursor:crosshair}
+.nb-edwrap.drawing{outline:2px dashed color-mix(in srgb,var(--nbc) 45%,transparent);outline-offset:6px;border-radius:4px}
+.nb-edwrap.drawing .nb-ed{user-select:none;cursor:crosshair}
+.nb-drawt{gap:3px}
+.nb-dlab{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0 6px}
+.nb-pen{width:30px;height:30px;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.nb-pen span{width:18px;height:18px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.15)}
+.nb-pen.on{border-color:var(--nbc)}
+.nb-pen[data-nbc="hl"] span{border-radius:3px;width:20px;height:12px;opacity:.75}
+.nb-wb span{display:block;width:20px;background:var(--ink);border-radius:4px}
+.nb-tb.on{background:color-mix(in srgb,var(--nbc) 22%,var(--surface));border-color:color-mix(in srgb,var(--nbc) 50%,var(--line))}
+.nb-drawb{font-weight:600}
+
 .pohist{width:100%;border-left:2px solid var(--line);padding-left:8px;margin-top:4px;display:flex;flex-direction:column;gap:6px;font-size:11.5px}
 .pdfv{position:fixed;inset:0;z-index:120;background:rgba(20,28,36,.72);display:flex;flex-direction:column}
 .pdfv-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line)}
@@ -3366,7 +3421,8 @@ const dpWhen=iso=>{const d=new Date(iso);if(isNaN(d))return '';const t=d.toLocal
   return day===todayISO()?'today '+t:d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+', '+t};
 /* when a day (or the latest day of a week) was last pulled */
 /* a day pulled while it was still going (that day, before 8 pm) is missing the sign-outs after the pull */
-function dpEarly(date){if(!date||date>=todayISO())return '';const at=dpPulledAt(date);if(!at)return '';const d=new Date(at);if(isNaN(d))return '';
+function dpEarly(date){return dpEarlyAt(date,dpPulledAt(date))}
+function dpEarlyAt(date,at){if(!date||date>=todayISO()||!at)return '';const d=new Date(at);if(isNaN(d))return '';
   const loc=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return loc<date||(loc===date&&d.getHours()<20)?at:''}
 function dpPulledAt(from,to){const c=DP.ev[PID];const P=(c&&(c.pulls||(c.prev&&c.prev.pulls)))||{};let best='';for(let d=from;d&&d<=(to||from);d=isoAddDays(d,1))if(P[d]&&P[d]>best)best=P[d];return best}
 function dpProgText(st){const s=st.step;
@@ -3401,6 +3457,38 @@ async function dpPull(kind,key){const B=dpBridge();const pid=PID;if(!B||DP.pulli
     delete DP.ev[pid]}
   catch(e){st.err=dpErrMsg(e)}
   finally{st.busy=false;if(off)try{off()}catch(e){}DP.pulling=null;if(pid===PID){if(!st.err)dpEvents(kind==='week'?isoAddDays(key,6):key,true);render()}}}
+
+/* ---------- pulling by itself (desktop app) ----------
+   While the desktop app is open on any computer, it pulls sign-ins from Dashpivot by itself for every job you can see, one job at a
+   time in the background: any of the last 14 days that were never pulled, or were pulled while the day was still going (so the
+   sign-outs are missing), and today about every hour from 7 am to 8 pm. It checks every 5 minutes and stands aside while you pull by
+   hand. If Dashpivot needs you to sign in, its window asks once; if that isn't done, it tries again 2 hours later. */
+const DP_AUTO={running:false,at:0,wait:0,last:{},err:{},timer:null,now:null};
+const DP_AUTO_DAYS=14,DP_AUTO_TODAY_MS=60*60e3;
+function dpAutoJob(pid){const m=String(PROJ[pid]?.name||(pid===PID?(S.info&&(S.info.job||S.info.name)):'')||'').toUpperCase().match(/\bOX[-\s]?(\d{2,3})\b/);return m?'OX'+m[1]:''}
+/* the days a job still needs, from what the server says was pulled when */
+function dpAutoNeed(pulls,now){const today=todayISO();const hr=new Date(now).getHours();const need=[];
+  for(let i=DP_AUTO_DAYS-1;i>=0;i--){const day=isoAddDays(today,-i);const at=pulls&&pulls[day];
+    if(day===today){if(hr<7)continue;const last=at?Date.parse(at):0;if(!last||now-last>DP_AUTO_TODAY_MS)need.push(day)}
+    else if(!at||dpEarlyAt(day,at))need.push(day)}
+  return need}
+async function dpAutoRun(){const B=dpBridge();if(!B||!dpOk()||DP_AUTO.running||DP.pulling)return;const now=DP_AUTO.now?DP_AUTO.now():Date.now();if(now<DP_AUTO.wait)return;
+  DP_AUTO.running=true;DP_AUTO.at=now;
+  try{const today=todayISO();
+    for(const pid of Object.keys(PROJ)){const job=dpAutoJob(pid);if(!job)continue;if(DP.pulling)break;
+      let d;try{d=await dpCall({action:'events',from:isoAddDays(today,-(DP_AUTO_DAYS-1)),to:today},pid)}catch(e){DP_AUTO.err[pid]=dpErrMsg(e);continue}
+      if(d&&(d.source==='flowsite'))continue;
+      const need=dpAutoNeed((d&&d.pulls)||{},now);if(!need.length)continue;
+      let A=Object.assign({},DP_APPS[job]||{},(d&&d.apps)||{},DP.appSet[pid]||{});
+      if(!A.signin){const f=await B.pull({kind:'find',job});const got=(f&&f.apps)||{};if(!got.signin)continue;A=Object.assign(A,got);DP.appSet[pid]=Object.assign({},DP.appSet[pid]||{},got)}
+      const from=need[0],to=need[need.length-1];
+      const r=await B.pull({kind:'signins',app:A.signin,from,to});if(DP.pulling)break;
+      await dpCall({action:'push',from,to,events:(r&&r.events)||[],apps:{signin:A.signin}},pid);
+      DP_AUTO.last[pid]=Date.now();delete DP_AUTO.err[pid];delete DP.ev[pid];
+      if(pid===PID&&(UI.view==='site'))render()}}
+  catch(e){const m=dpErrMsg(e);DP_AUTO.err._=m;if(/sign(ed)? in|window/i.test(m))DP_AUTO.wait=now+2*3600e3;console.warn('Dashpivot auto pull:',m)}
+  finally{DP_AUTO.running=false}}
+function dpAutoStart(){if(DP_AUTO.timer||!dpBridge())return;DP_AUTO.timer=setInterval(()=>{dpAutoRun()},5*60e3);setTimeout(()=>{dpAutoRun()},30e3)}
 /* paste a Dashpivot register link (…/apps/<id>/…) when the job couldn't be found */
 async function dpSaveLinks(){const pid=PID;const get=id=>{const v=(document.getElementById(id)||{}).value||'';const m=String(v).match(/\/apps\/([0-9a-f]{24})/i);return {v:v.trim(),id:m?m[1].toLowerCase():''}};
   const a=get('dp_app_si'),b=get('dp_app_ts');const st=DP.pull[pid]=DP.pull[pid]||{};st.msg='';st.err='';
@@ -3420,8 +3508,8 @@ function dpPullBox(kind,key){const s=DP.st[PID]||{};const B=dpBridge();const flo
   const btn=flow?`<button class="btn" data-act="dp-refresh" data-v="${esc(kind==='week'?isoAddDays(key,6):key)}" ${c&&c.loading?'disabled':''}>${c&&c.loading?'Reading…':'↻ Refresh from Flowsite'}</button>`
     :B?`<button class="btn primary dp-pullb" data-act="${kind==='week'?'dp-pull-week':'dp-pull'}" data-v="${esc(key)}" ${DP.pulling||future?'disabled':''}>${mine&&mine.busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`
     :`<button class="btn" disabled title="Works in the desktop app">⤓ Pull from Dashpivot</button>`;
-  const note=flow||B?'':window.oxDesktop?`Update the desktop app to pull from Dashpivot here: <a href="${DP_INSTALL}" target="_blank" rel="noopener">get the new version</a>.`
-    :`Pulling from Dashpivot works in the OX Project Reporting desktop app on a computer (<a href="${DP_INSTALL}" target="_blank" rel="noopener">get it here</a>). Here you see what was last pulled.`;
+  const note=flow?'':B?'Pulls by itself while this desktop app is open: today about every hour, and any day in the last 2 weeks that’s missing.':window.oxDesktop?`Update the desktop app to pull from Dashpivot here: <a href="${DP_INSTALL}" target="_blank" rel="noopener">get the new version</a>.`
+    :`Sign-ins are pulled from Dashpivot by the OX Project Reporting desktop app, by itself, whenever it’s open on any computer (<a href="${DP_INSTALL}" target="_blank" rel="noopener">get it here</a>). Here you see what was last pulled.`;
   const extra=(mine&&mine.busy?`<p class="dp-prog hint" role="status" aria-live="polite">${esc(dpProgText(mine))}</p>`:'')+(mine&&mine.msg?`<p class="dp-msg">${esc(mine.msg)}</p>`:'')+(mine&&mine.err?`<p class="dp-err" role="alert">${esc(mine.err)}</p>`:'')
     +(B&&!flow&&((mine&&mine.needLink)||DP.linkOpen===kind+key)?dpLinkForm(kind==='week'):'')+(note?`<p class="hint" style="margin:6px 0 0">${note}</p>`:'');
   return {btn,extra,mine}}
@@ -6485,7 +6573,7 @@ function render(){
   if(isDateBox(document.activeElement)){DATE_HOLD=true;return}
   if(isTypeBox(document.activeElement)){TYPE_HOLD=true;return}
   TYPE_HOLD=false;
-  if(nbIn(document.activeElement)){NB_HOLD=true;return}try{nbSaveNow()}catch(e){}
+  if(nbIn(document.activeElement)||window.__nbInking){NB_HOLD=true;return}try{nbSaveNow()}catch(e){}
   syncTasks();
   if(UI.view==='labour'||UI.view==='progress')try{syncNodeColl()}catch(e){console.error(e)}
   if(!canView(UI.view)){const f=firstView();if(f){UI.view=f;try{history.replaceState(null,'','#'+f)}catch(e){}}}
@@ -6521,7 +6609,7 @@ function saveColW(){try{localStorage.setItem('ox_colw',JSON.stringify(COLW))}cat
 function colKey(tbl,ti){const hr=tbl.tHead&&tbl.tHead.rows[tbl.tHead.rows.length-1];const sig=hr?[...hr.cells].map(c=>(c.textContent||'').trim().slice(0,14)).join('|'):'';return UI.view+'#'+ti+'#'+sig}
 function setColW(th,w){th.style.width=w+'px';th.style.minWidth=w+'px';th.style.maxWidth=w+'px'}
 function applyColWidths(){
-  const tbls=[...viewEl.querySelectorAll('table')].filter(t=>t.tHead&&t.tHead.rows.length);
+  const tbls=[...viewEl.querySelectorAll('table')].filter(t=>t.tHead&&t.tHead.rows.length&&!t.closest('.nb-ed'));
   tbls.forEach((tbl,ti)=>{const key=colKey(tbl,ti);const W=COLW[key]||{};const hr=tbl.tHead.rows[tbl.tHead.rows.length-1];
     [...hr.cells].forEach((th,i)=>{if(!th.querySelector(':scope > .colrz')){const h=document.createElement('span');h.className='colrz';h.title='Drag to resize · double-click to reset';h.dataset.ci=i;th.appendChild(h)}
       if(W[i])setColW(th,W[i])});
@@ -8999,7 +9087,7 @@ function nbAttrs(el){const tag=el.tagName;const keep=new Set(['style']);
 function nbWalk(node){for(const c of [...node.childNodes]){
     if(c.nodeType===3)continue;if(c.nodeType!==1){c.remove();continue}
     let el=c;const tag=el.tagName.toUpperCase();
-    if(NB_DROP.has(tag)||el.hasAttribute('data-up')){el.remove();continue}
+    if(NB_DROP.has(tag)||el.hasAttribute('data-up')||el.classList.contains('colrz')){el.remove();continue}
     if(tag==='IMG'&&!NB_ID.test(el.getAttribute('data-file')||'')){el.remove();continue}
     if(/^H[4-6]$/.test(tag)||tag==='FONT'){const n=document.createElement(tag==='FONT'?'span':'h3');
       if(tag==='FONT'){const col=el.getAttribute('color');if(col&&NB_COLRE.test(col))n.setAttribute('style','color:'+col)}else if(el.getAttribute('style'))n.setAttribute('style',el.getAttribute('style'));
@@ -9026,17 +9114,17 @@ function nbTool(){const sw=(L,k)=>L.map(([c,n])=>`<button type="button" class="n
     <div class="nb-dd" data-nbdd="link"><button type="button" class="nb-tb" data-nbopen="link" title="Link (Ctrl+K)" aria-label="Link">🔗</button><div class="nb-popv nb-linkp"><input type="url" class="nb-linki" id="nb_link" placeholder="https://…" aria-label="Web address"><div class="nb-lrow"><button type="button" class="btn primary" data-nbc="link">Apply</button><button type="button" class="btn" data-nbc="unlink">Remove link</button></div></div></div>
     ${b('imgs','S','Small picture','nb-imgb')}${b('imgm','M','Medium picture','nb-imgb')}${b('imgl','L','Full-width picture','nb-imgb')}${b('imgopen','Open','Open the picture','nb-imgb')}
     <span class="nb-sep"></span>${b('date','🕒','Insert the date and time (Alt+Shift+D)')}${b('hr','―','Insert a line')}${b('clear','<s>A</s>ₓ','Clear formatting')}
-    <span class="nb-sep"></span>${b('undo','↶','Undo (Ctrl+Z)')}${b('redo','↷','Redo (Ctrl+Y)')}
+    <span class="nb-sep"></span>${b('undo','↶','Undo (Ctrl+Z)')}${b('redo','↷','Redo (Ctrl+Y)')}<span class="nb-sep"></span>${b('draw','✏️ Draw','Draw on the page with a pen or highlighter','nb-drawb')}
     <input type="file" id="nb_pic" accept="image/*" multiple hidden><input type="file" id="nb_file" accept="application/pdf,.pdf,image/*" multiple hidden></div>`}
 function nbMenuHtml(kind,id){const ro=roView('notes');if(ro)return '';
   if(kind==='sec'){const s=S.notes[id];return `<div class="nb-menu" role="menu"><button type="button" data-nb="secren" data-id="${id}">Rename section</button><div class="nb-mh">Colour</div><div class="nb-sws nb-msw">${NB_COLORS.map(([c,n])=>`<button type="button" class="nb-sw${s.color===c?' on':''}" data-nb="seccol" data-id="${id}" data-v="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join('')}</div><button type="button" data-nb="secdel" data-id="${id}" class="nb-danger">Delete section</button></div>`}
   const p=S.notes[id];const others=nbSecs().filter(([sid])=>sid!==p.sec);
   return `<div class="nb-menu" role="menu"><button type="button" data-nb="pagelvl" data-id="${id}">${p.lvl?'Promote subpage':'Make subpage'}</button><button type="button" data-nb="pagedup" data-id="${id}">Copy page</button>${others.length?`<div class="nb-mh">Move to</div>${others.map(([sid,s])=>`<button type="button" data-nb="pagemove" data-id="${id}" data-v="${sid}"><span class="nb-dot" style="background:${nbColor(sid)}"></span>${esc(s.name||'Untitled section')}</button>`).join('')}`:''}<button type="button" data-nb="pagedel" data-id="${id}" class="nb-danger">Delete page</button></div>`}
-V.notes=()=>{if(!S.notes)S.notes={};nbSaveNow();nbPick();const ro=roView('notes');const secs=nbSecs();const sid=UI.nbSec,pid=UI.nbPage;const col=sid?nbColor(sid):NB_COLORS[0][0];
+V.notes=()=>{if(!S.notes)S.notes={};nbSaveNow();nbPick();if(UI.nbTodo===undefined){try{UI.nbTodo=localStorage.getItem('ox_nb_todo')==='1'}catch(e){UI.nbTodo=false}}const ro=roView('notes');const secs=nbSecs();const sid=UI.nbSec,pid=UI.nbPage;const col=sid?nbColor(sid):NB_COLORS[0][0];
   const binN=nbSecs(true).length+Object.values(S.notes).filter(d=>d&&d.kind==='page'&&d.del&&!(S.notes[d.sec]&&S.notes[d.sec].del)).length;
   const q=String(UI.nbQ||'').trim().toLowerCase();
   const top=`<div class="nb-top"><h2 class="nb-h">Notes</h2><span class="hint">${esc(PROJ[PID]?.name||S.info.name||'Project')} notebook</span><span style="flex:1"></span>
-    <input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`;
+    <button type="button" class="btn nb-todob${UI.nbTodo?' on':''}" data-nb="todo" aria-pressed="${!!UI.nbTodo}" title="${UI.nbTodo?'Hide':'Show'} the to-do list">☑ To-do list${tdDoc()&&tdLeft()?` <span class="nb-todon">${tdLeft()}</span>`:''}</button><input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`+(UI.nbTodo?tdHtml(ro):'');
   const tabs=`<div class="nb-tabs" role="tablist">${secs.map(([id,s])=>{const on=id===sid&&!UI.nbBin;const c=nbColor(id);
       return `<div class="nb-tab${on?' on':''}" style="--tc:${c}" data-nbtab="${id}"${ro?'':' draggable="true"'}>${UI.nbRen===id&&!ro?`<input class="nb-ren" id="nb_ren" data-id="${id}" value="${esc(s.name||'')}" aria-label="Section name">`:`<button type="button" class="nb-tabb" role="tab" aria-selected="${on}" data-nb="sec" data-id="${id}" title="${esc(s.name||'Untitled section')}">${esc(s.name||'Untitled section')}</button>`}${on&&!ro&&UI.nbRen!==id?`<button type="button" class="nb-more" data-nb="menu" data-v="sec:${id}" aria-label="Section options" title="Section options">⋯</button>`:''}${UI.nbMenu==='sec:'+id?nbMenuHtml('sec',id):''}</div>`}).join('')}${ro?'':`<button type="button" class="nb-tab nb-tadd" data-nb="secadd" title="Add a section" aria-label="Add a section">+</button>`}</div>`;
   if(UI.nbBin)return `<div class="nb" style="--nbc:#6b7a8a">${top}${tabs}<div class="nb-body nb-binb">${nbBinHtml(ro)}</div></div>`;
@@ -9052,8 +9140,8 @@ V.notes=()=>{if(!S.notes)S.notes={};nbSaveNow();nbPick();const ro=roView('notes'
   const p=pid&&S.notes[pid];
   const page=!p?`<div class="nb-empty"><b>No page open</b>${ro?'':'<p><button type="button" class="btn primary" data-nb="pageadd">+ Add page</button></p>'}</div>`:
     `<div class="nb-pagehead"><button type="button" class="btn nb-back" data-nb="list">‹ Pages</button><input class="nb-title" id="nb_title" data-id="${pid}" placeholder="Page title" value="${esc(p.title||'')}" aria-label="Page title"${ro?' readonly':''}>
-      <div class="nb-when">${nbWhen(p.created)}${p.by?' · '+esc(p.by):''}</div></div>${ro?'':nbTool()}
-     <div class="nb-ed" id="nb_ed" data-id="${pid}" contenteditable="${ro?'false':'true'}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Page" data-ph="${ro?'':'Click here and start typing…'}">${nbClean(p.html)}</div>
+      <div class="nb-when">${nbWhen(p.created)}${p.by?' · '+esc(p.by):''}</div></div>${ro?'':UI.nbDraw?nbDrawTool():nbTool()}
+     <div class="nb-edwrap${UI.nbDraw&&!ro?' drawing':''}" id="nb_wrap" data-id="${pid}"><div class="nb-ed" id="nb_ed" data-id="${pid}" contenteditable="${ro||UI.nbDraw?'false':'true'}" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Page" data-ph="${ro||UI.nbDraw?'':'Click here and start typing…'}">${nbClean(p.html)}</div><svg class="nb-ink" id="nb_ink" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${nbInkSvg(p)}</svg></div>
      <div class="nb-foot hint" id="nb_foot">${nbFoot(p)}</div>`;
   return `<div class="nb" style="--nbc:${col}">${top}${tabs}<div class="nb-body${UI.nbList||!p?' list-open':''}"><aside class="nb-pages" aria-label="Pages">${list}</aside><section class="nb-page">${page}</section></div></div>`};
 const nbFoot=p=>p.updated&&p.updated-(p.created||0)>60000?`Last changed ${nbWhen(p.updated)}${p.editedBy?' by '+esc(p.editedBy):''}`:'';
@@ -9094,7 +9182,7 @@ function nbStick(){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;co
   for(const el of document.elementsFromPoint(Math.max(1,r.left+Math.min(r.width/2,200)),1)){if(nb.contains(el))continue;let e=el;
     while(e&&e!==document.body){const ps=getComputedStyle(e).position;if((ps==='fixed'||ps==='sticky')&&!e.classList.contains('rail')){line=Math.max(line,e.getBoundingClientRect().bottom);break}e=e.parentElement}}
   nb.style.setProperty('--nbtop',Math.max(0,Math.round(line))+'px')}
-function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();NB_IMGSEL=null;
+function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();NB_IMGSEL=null;nbInkSize();
   if(UI.nbRen){const r=document.getElementById('nb_ren');if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(UI.nbFocus){const f=UI.nbFocus;UI.nbFocus=null;const el=document.getElementById(f);if(el){el.focus();if(f==='nb_title')el.select()}}
   /* the section menu sits over the page (the row of tabs scrolls sideways, which would cut it off) */
@@ -9109,7 +9197,7 @@ function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=n
   S.notes[id]={kind:'page',sec,title:'',html:'',order,lvl:0,created:now,updated:now,by:me,editedBy:me};persist('notes/'+id);return id}
 function nbNewSec(name){const L=nbSecs();const id=uid('ns');const used=new Set(L.map(([,s])=>s.color));const c=(NB_COLORS.find(([x])=>!used.has(x))||NB_COLORS[L.length%NB_COLORS.length])[0];
   S.notes[id]={kind:'sec',name:name||'New section',color:c,order:L.length?num(L[L.length-1][1].order)+1:1,created:Date.now(),by:nbMe()};persist('notes/'+id);return id}
-function nbDo(act,id,v,btn){const N=S.notes;const ro=roView('notes');
+function nbDo(act,id,v,btn){if(act==='todo'||/^td/.test(act))return tdDo(act,id,v);const N=S.notes;const ro=roView('notes');
   if(act==='bin'){UI.nbBin=!UI.nbBin;UI.nbMenu=null;UI.nbSure=null;return nbGo()}
   if(act==='qclear'){UI.nbQ='';return nbGo()}
   if(act==='sec'){if(UI.nbSec===id&&!UI.nbBin&&!UI.nbQ)return;UI.nbBin=false;UI.nbQ='';UI.nbSec=id;UI.nbPage=null;UI.nbMenu=null;nbMem(true);return nbGo()}
@@ -9124,7 +9212,7 @@ function nbDo(act,id,v,btn){const N=S.notes;const ro=roView('notes');
   if(act==='secdel'){const s=N[id];if(!s)return;s.del=Date.now();s.delBy=nbMe();persist('notes/'+id);UI.nbMenu=null;UI.nbSec=null;UI.nbPage=null;return nbGo()}
   if(act==='pagelvl'){const p=N[id];if(!p)return;p.lvl=p.lvl?0:1;persist('notes/'+id);UI.nbMenu=null;return nbGo()}
   if(act==='pagemove'){const p=N[id];if(!p||!N[v])return;const P=nbPages(v);p.sec=v;p.lvl=0;p.order=P.length?num(P[P.length-1][1].order)+1:1;persist('notes/'+id);UI.nbMenu=null;UI.nbSec=v;UI.nbPage=id;nbMem(true);return nbGo()}
-  if(act==='pagedup'){nbSaveNow();const p=N[id];if(!p)return;const n=nbNewPage(p.sec,id);Object.assign(N[n],{title:(p.title||'Untitled page')+' (copy)',html:p.html||'',lvl:p.lvl||0});persist('notes/'+n);UI.nbMenu=null;UI.nbPage=n;nbMem(true);return nbGo()}
+  if(act==='pagedup'){nbSaveNow();const p=N[id];if(!p)return;const n=nbNewPage(p.sec,id);Object.assign(N[n],{title:(p.title||'Untitled page')+' (copy)',html:p.html||'',lvl:p.lvl||0,ink:Array.isArray(p.ink)?JSON.parse(JSON.stringify(p.ink)):[]});persist('notes/'+n);UI.nbMenu=null;UI.nbPage=n;nbMem(true);return nbGo()}
   if(act==='pagedel'){const p=N[id];if(!p)return;nbSaveNow();const P=nbPages(p.sec);const i=P.findIndex(([x])=>x===id);p.del=Date.now();p.delBy=nbMe();persist('notes/'+id);UI.nbMenu=null;const nx=P[i+1]||P[i-1];UI.nbPage=nx?nx[0]:null;nbMem(true);return nbGo()}
   if(act==='restore'){const d=N[id];if(!d)return;delete d.del;delete d.delBy;
     if(d.kind==='page'){const s=N[d.sec];if(s&&s.kind==='sec'&&s.del){delete s.del;delete s.delBy;persist('notes/'+d.sec)}else if(!s||s.kind!=='sec'){const L=nbSecs();d.sec=L.length?L[0][0]:nbNewSec('Restored pages')}UI.nbSec=d.sec;UI.nbPage=id}else UI.nbSec=id;
@@ -9151,7 +9239,7 @@ function nbTable(op){const cell=nbAt('td,th');if(op==='new'){nbRestore();const r
 function nbLink(url){const ed=nbRestore();if(!ed)return;let u=String(url||'').trim();if(!u)return;if(!/^(https?:|mailto:|tel:)/i.test(u))u=(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)?'mailto:':'https://')+u;
   const s=getSelection();const a=nbAt('a[href]');if(a){a.setAttribute('href',u);return}
   if(s.rangeCount&&!s.getRangeAt(0).collapsed)document.execCommand('createLink',false,u);else document.execCommand('insertHTML',false,`<a href="${esc(u)}">${esc(u)}</a>&nbsp;`)}
-function nbCmd(c,v){const ed=nbEd();if(!ed||ed.contentEditable!=='true')return;document.querySelectorAll('.nb-dd.open').forEach(d=>d.classList.remove('open'));
+function nbCmd(c,v){if(/^(draw|pen|hl|thick|erase|inkundo|inkredo|inkclear)$/.test(c))return nbInkCmd(c,v);const ed=nbEd();if(!ed||ed.contentEditable!=='true')return;document.querySelectorAll('.nb-dd.open').forEach(d=>d.classList.remove('open'));
   if(c==='pic'||c==='file'){nbRestore();document.getElementById(c==='pic'?'nb_pic':'nb_file')?.click();return}
   if(/^img[sml]$/.test(c)||c==='imgopen'){const im=NB_IMGSEL;if(!im||!im.isConnected)return;if(c==='imgopen'){pdfView(im.dataset.file,im.alt||'Picture');return}im.dataset.w=c.slice(3);nbChanged();return}
   if(c==='rowadd'||c==='coladd'||c==='rowdel'||c==='coldel'){nbRestore();nbTable(c);nbChanged();nbToolState();return}
@@ -9246,6 +9334,130 @@ document.addEventListener('dragend',()=>{if(!NB_DRAG)return;NB_DRAG=null;documen
 document.addEventListener('change',e=>{if(e.target.id==='nb_pic'||e.target.id==='nb_file'){const f=[...e.target.files];e.target.value='';nbAddFiles(f)}});
 document.addEventListener('focusout',e=>{if(e.target.id==='nb_ren')setTimeout(()=>{if(UI.nbRen===e.target.dataset.id)nbRenCommit(e.target)},120)},true);
 
+
+/* ---- the to-do list: a button in Notes that shows it and hides it again ----
+   One list per project (kept as the "todo" record in the project's notes). Tasks sit in groups (Weekly, Fortnightly and monthly,
+   One-off, As they come up, Later). A weekly task's tick clears at the start of each week (Monday), a fortnightly one after 14 days
+   and a monthly one at the start of each month, with when it was last done shown under it. "Where in the app" opens that tab. */
+const TD_FREQ=[['','One-off / as needed'],['week','Weekly'],['fortnight','Fortnightly'],['month','Monthly']];
+const TD_GROUPS=[{id:'w',name:'Weekly'},{id:'fm',name:'Fortnightly and monthly'},{id:'o',name:'One-off'},{id:'a',name:'As they come up'},{id:'l',name:'Later'}];
+function tdDoc(){const d=S.notes&&S.notes.todo;return d&&d.kind==='todo'?d:null}
+function tdWeekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+function tdDone(it,now){const d=it&&it.done;if(!d||!d.at)return false;now=now||Date.now();
+  if(it.freq==='week')return d.at>=tdWeekStart(now);
+  if(it.freq==='fortnight')return now-d.at<14*864e5;
+  if(it.freq==='month'){const a=new Date(d.at),b=new Date(now);return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()}
+  return true}
+const tdLeft=()=>{const d=tdDoc();return d?(d.items||[]).filter(it=>!tdDone(it)).length:0};
+const tdTab=v=>VIEWS_LIST.some(([k])=>k===v)?v:'';
+function tdSave(){const d=tdDoc();if(!d)return;d.updated=Date.now();const me=nbMe();if(me)d.editedBy=me;persist('notes/todo')}
+function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
+  if(!d)return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><b class="td-title">To-do list</b><span style="flex:1"></span><button type="button" class="btn" data-nb="todo">Hide</button></div><p class="hint">No to-do list for this project yet.</p>${ro?'':'<p><button type="button" class="btn primary" data-nb="tdnew">Start a to-do list</button></p>'}</section>`;
+  const its=Array.isArray(d.items)?d.items:[];const G=Array.isArray(d.groups)&&d.groups.length?d.groups:TD_GROUPS;const n=its.filter(it=>tdDone(it)).length;
+  const tabOpts=v=>`<option value="">(no link)</option>`+VIEWS_LIST.filter(([k])=>k!=='notes').map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
+  const row=it=>{const id=esc(it.id);const done=tdDone(it);const at=it.done&&it.done.at;const fq=TD_FREQ.find(([k])=>k===(it.freq||''));
+    if(ed)return `<tr class="td-edrow"><td class="td-c"></td><td><textarea class="td-in" id="td_${id}_task" data-td="${id}|task" rows="2" aria-label="Task">${esc(it.task||'')}</textarea></td>
+      <td><input class="td-in" id="td_${id}_when" data-td="${id}|when" value="${esc(it.when||'')}" aria-label="When"><select class="td-in" id="td_${id}_freq" data-td="${id}|freq" aria-label="Tick clears">${TD_FREQ.map(([k,l])=>`<option value="${k}"${k===(it.freq||'')?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td><input class="td-in" id="td_${id}_where" data-td="${id}|where" value="${esc(it.where||'')}" aria-label="Where in the app"><select class="td-in" id="td_${id}_go" data-td="${id}|go" aria-label="Opens tab">${tabOpts(tdTab(it.go))}</select></td>
+      <td><textarea class="td-in" id="td_${id}_why" data-td="${id}|why" rows="2" aria-label="Why it helps">${esc(it.why||'')}</textarea></td>
+      <td class="td-c"><button type="button" class="nb-more" data-nb="tddel" data-id="${id}" title="Delete this task" aria-label="Delete this task">✕</button></td></tr>`;
+    return `<tr class="${done?'td-done':''}"><td class="td-c"><input type="checkbox" class="td-chk" data-tdchk="${id}"${done?' checked':''}${ro?' disabled':''} aria-label="Done: ${esc(it.task||'')}"></td>
+      <td class="td-task"><span class="td-tt">${esc(it.task||'')}</span>${at?`<div class="td-by">${done?'Done':'Last done'} ${nbShort(at)}${it.done.by?' · '+esc(it.done.by):''}</div>`:''}</td>
+      <td class="td-when">${esc(it.when||'')}${it.freq?` <span class="td-rep" title="The tick clears each ${({week:'week',fortnight:'fortnight',month:'month'})[it.freq]||'time'} so it’s ready to do again">↻</span>`:''}</td>
+      <td class="td-where">${tdTab(it.go)?`<button type="button" class="rowlink" data-nb="tdgo" data-v="${tdTab(it.go)}" title="Open ${esc(VIEWS_LIST.find(([k])=>k===it.go)[1])}">${esc(it.where||VIEWS_LIST.find(([k])=>k===it.go)[1])} ›</button>`:esc(it.where||'')}</td>
+      <td class="td-why">${esc(it.why||'')}</td></tr>`};
+  const head=`<thead><tr><th class="td-c">Done</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
+  const groups=G.map(g=>{const R=its.filter(it=>it.g===g.id);if(!R.length&&!ed)return '';const left=R.filter(it=>!tdDone(it)).length;
+    return `<div class="td-group"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name">`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
+      ${R.length?`<div class="td-wrap"><table class="td-t">${head}<tbody>${R.map(row).join('')}</tbody></table></div>`:''}${ed?`<button type="button" class="btn td-add" data-nb="tdadd" data-v="${esc(g.id)}">+ Add a task to ${esc(g.name||'this group')}</button>`:''}</div>`}).join('');
+  return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b>${d.sub?`<div class="hint">${esc(d.sub)}</div>`:''}</div><span style="flex:1"></span>
+    <span class="td-count">${n} of ${its.length} done</span>${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>
+    ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
+    ${groups||'<p class="hint">No tasks yet.</p>'}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
+function tdDo(act,id,v){const d=tdDoc();
+  if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
+  if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
+  if(roView('notes'))return;
+  if(act==='tdnew'){S.notes.todo={kind:'todo',title:'To-do list',sub:'',groups:TD_GROUPS.map(g=>({...g})),items:[],created:Date.now(),by:nbMe()};UI.tdEdit=true;tdSave();return nbGo()}
+  if(!d)return;
+  if(act==='tdedit'){UI.tdEdit=!UI.tdEdit;return nbGo()}
+  if(act==='tdadd'){const it={id:uid('t'),g:v,task:'',when:'',freq:'',where:'',go:'',why:'',done:null};(d.items=d.items||[]).push(it);tdSave();UI.nbFocus='td_'+it.id+'_task';return nbGo()}
+  if(act==='tddel'){d.items=(d.items||[]).filter(it=>it.id!==id);tdSave();return nbGo()}
+  if(act==='tdgadd'){if(!Array.isArray(d.groups)||!d.groups.length)d.groups=TD_GROUPS.map(g=>({...g}));const g={id:uid('g'),name:'New group'};d.groups.push(g);tdSave();UI.nbFocus='tdg_'+g.id;return nbGo()}}
+document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='notes')return;
+  if(t.dataset&&t.dataset.tdchk){const d=tdDoc();if(!d||roView('notes'))return;const it=(d.items||[]).find(x=>x.id===t.dataset.tdchk);if(!it)return;
+    it.done=t.checked?{at:Date.now(),by:nbMe()}:null;tdSave();render()}
+  if(t.dataset&&t.dataset.td&&t.tagName==='SELECT')tdField(t)});
+function tdField(t){const d=tdDoc();if(!d||roView('notes'))return;const [id,k]=t.dataset.td.split('|');const it=(d.items||[]).find(x=>x.id===id);if(!it||!['task','when','freq','where','go','why'].includes(k))return;
+  it[k]=t.value;if(k==='go'&&t.value&&!String(it.where||'').trim()){it.where=(VIEWS_LIST.find(([x])=>x===t.value)||[])[1]||'';const w=document.getElementById('td_'+id+'_where');if(w)w.value=it.where}tdSave()}
+document.addEventListener('input',e=>{const t=e.target;if(!t||UI.view!=='notes'||!t.dataset)return;
+  if(t.dataset.td&&t.tagName!=='SELECT')return tdField(t);
+  const d=tdDoc();if(!d||roView('notes'))return;
+  if(t.dataset.tdg){const g=(d.groups||[]).find(x=>x.id===t.dataset.tdg);if(g){g.name=t.value;tdSave()}}
+  if(t.dataset.tdt==='title'||t.dataset.tdt==='sub'){d[t.dataset.tdt]=t.value;tdSave()}});
+
+/* ---- drawing on a page (like OneNote's Draw tab) ----
+   Pens, a highlighter and an eraser draw on a clear layer over the page; the strokes are kept with the page (page.ink: colour,
+   width, highlighter or not, and the points in screen pixels from the page's top left). Works with a mouse, a finger or a pen. */
+const NB_PENS=[['ink','Black'],['#1565c0','Blue'],['#c62828','Red'],['#2e7d32','Green'],['#e65100','Orange'],['#6a1b9a','Purple']];
+const NB_HLS=[['#ffe600','Yellow highlighter'],['#4cd964','Green highlighter'],['#ff6ec7','Pink highlighter']];
+const NB_WS=[[2,'Fine'],[4,'Medium'],[8,'Thick']];
+let NB_INK=null,NB_INKU=[],NB_INKR=[],NB_INKPG=null;
+function nbPen(){let P=UI.nbPen;if(!P){try{P=JSON.parse(localStorage.getItem('ox_nb_pen')||'null')}catch(e){}}if(!P||!/^(pen|hl|erase)$/.test(P.m))P={m:'pen',c:'ink',w:4};UI.nbPen=P;return P}
+function nbPenSet(P){UI.nbPen=P;try{localStorage.setItem('ox_nb_pen',JSON.stringify(P))}catch(e){}}
+const nbInkOk=k=>k&&(k.c==='ink'||/^#[0-9a-f]{6}$/i.test(k.c||''))&&Array.isArray(k.p)&&k.p.length>=2;
+function nbInkD(p){if(p.length<=4)return `M${p[0]} ${p[1]}L${p[2]??p[0]} ${p[3]??p[1]}`;let d=`M${p[0]} ${p[1]}`;
+  for(let i=2;i<p.length-2;i+=2){const mx=(p[i]+p[i+2])/2,my=(p[i+1]+p[i+3])/2;d+=`Q${p[i]} ${p[i+1]} ${mx} ${my}`}return d+`L${p[p.length-2]} ${p[p.length-1]}`}
+function nbInkPath(k,i){const p=k.p.slice(0,8000).map(n=>Math.round(+n||0));const w=Math.max(1,Math.min(40,+k.w||3));
+  return `<path data-i="${i}" d="${nbInkD(p)}" stroke="${k.c==='ink'?'currentColor':k.c}" stroke-width="${w}"${k.h?' stroke-opacity="0.4" class="nb-hlp"':''} fill="none" stroke-linecap="round" stroke-linejoin="round"/>`}
+function nbInkSvg(p){const K=(Array.isArray(p.ink)?p.ink:[]).slice(0,3000);return K.map((k,i)=>nbInkOk(k)?nbInkPath(k,i):'').join('')}
+function nbInkMaxY(p){let m=0;for(const k of (Array.isArray(p.ink)?p.ink:[]))if(nbInkOk(k))for(let i=1;i<k.p.length;i+=2)m=Math.max(m,+k.p[i]||0);return m}
+function nbDrawTool(){const P=nbPen();const sw=(L,m)=>L.map(([c,n])=>`<button type="button" class="nb-pen${P.m===m&&P.c===c?' on':''}" data-nbc="${m}" data-v="${c}" title="${n}" aria-label="${n}" aria-pressed="${P.m===m&&P.c===c}"><span style="background:${c==='ink'?'var(--ink)':c}"></span></button>`).join('');
+  return `<div class="nb-tool nb-drawt" role="toolbar" aria-label="Drawing"><span class="nb-dlab">Draw</span>${sw(NB_PENS,'pen')}<span class="nb-sep"></span>${sw(NB_HLS,'hl')}<span class="nb-sep"></span>
+    ${NB_WS.map(([w,n])=>`<button type="button" class="nb-tb nb-wb${P.w===w&&P.m==='pen'?' on':''}" data-nbc="thick" data-v="${w}" title="${n} pen" aria-label="${n} pen" aria-pressed="${P.w===w&&P.m==='pen'}"><span style="height:${w}px"></span></button>`).join('')}
+    <span class="nb-sep"></span><button type="button" class="nb-tb${P.m==='erase'?' on':''}" data-nbc="erase" title="Eraser: drag over a stroke to rub it out" aria-pressed="${P.m==='erase'}">⌫ Eraser</button>
+    <button type="button" class="nb-tb" data-nbc="inkundo" title="Undo the last stroke">↶</button><button type="button" class="nb-tb" data-nbc="inkredo" title="Redo">↷</button>
+    <button type="button" class="nb-tb" data-nbc="inkclear" title="Rub out all the drawing on this page">${UI.nbInkSure?'Click again to clear':'Clear drawing'}</button>
+    <span style="flex:1"></span><button type="button" class="btn primary" data-nbc="draw">Done drawing</button></div>`}
+function nbInkPage(){const w=document.getElementById('nb_wrap');return w&&S.notes[w.dataset.id]?[w,S.notes[w.dataset.id],w.dataset.id]:null}
+function nbInkSave(p,id){nbTouch(p);persist('notes/'+id);const f=document.getElementById('nb_foot');if(f)f.innerHTML=nbFoot(p)}
+function nbInkSize(){const W=nbInkPage();if(!W)return;const [w,p]=W;const ed=nbEd();const my=nbInkMaxY(p);w.style.minHeight=Math.round(Math.max(UI.nbDraw?(ed?ed.offsetHeight:0)+260:0,my+(UI.nbDraw?260:40)))+'px'}
+function nbInkCmd(c,v){const P=Object.assign({},nbPen());const W=nbInkPage();
+  if(c==='draw'){UI.nbDraw=!UI.nbDraw;UI.nbInkSure=false;nbSaveNow();return nbGo()}
+  if(c==='pen'){nbPenSet({m:'pen',c:v,w:P.m==='pen'?P.w:4})}
+  else if(c==='hl'){nbPenSet({m:'hl',c:v,w:16})}
+  else if(c==='thick'){nbPenSet({m:'pen',c:P.m==='pen'?P.c:'ink',w:+v||4})}
+  else if(c==='erase'){nbPenSet({m:'erase',c:P.c,w:P.w})}
+  else if(W){const [,p,id]=W;if(NB_INKPG!==id){NB_INKU=[];NB_INKR=[];NB_INKPG=id}
+    if(c==='inkundo'){const u=NB_INKU.pop();if(u){p.ink=Array.isArray(p.ink)?p.ink:[];if(u.op==='add')p.ink.splice(u.i,1);else p.ink=u.before;NB_INKR.push(u);nbInkSave(p,id)}}
+    else if(c==='inkredo'){const u=NB_INKR.pop();if(u){p.ink=Array.isArray(p.ink)?p.ink:[];if(u.op==='add')p.ink.splice(u.i,0,u.k);else p.ink=u.after;NB_INKU.push(u);nbInkSave(p,id)}}
+    else if(c==='inkclear'){if(!UI.nbInkSure){UI.nbInkSure=true;return nbGo()}UI.nbInkSure=false;const before=(p.ink||[]).slice();if(before.length){p.ink=[];NB_INKU.push({op:'set',before,after:[]});NB_INKR=[];nbInkSave(p,id)}}}
+  UI.nbInkSure=false;nbGo()}
+function nbInkPt(e,w){const r=w.getBoundingClientRect();return [Math.round((e.clientX-r.left)*2)/2,Math.round((e.clientY-r.top)*2)/2]}
+function nbInkHit(k,x,y,rad){const p=k.p;const r=rad+(+k.w||3)/2;for(let i=0;i<p.length;i+=2){const x1=p[i],y1=p[i+1],x2=p[i+2]??x1,y2=p[i+3]??y1;const dx=x2-x1,dy=y2-y1;const L=dx*dx+dy*dy;
+    let t=L?((x-x1)*dx+(y-y1)*dy)/L:0;t=Math.max(0,Math.min(1,t));const qx=x1+t*dx-x,qy=y1+t*dy-y;if(qx*qx+qy*qy<=r*r)return true}return false}
+document.addEventListener('pointerdown',e=>{if(UI.view!=='notes'||!UI.nbDraw||roView('notes'))return;const svg=e.target.closest&&e.target.closest('#nb_ink');if(!svg)return;const W=nbInkPage();if(!W)return;const [w,p,id]=W;
+  if(e.button>0)return;e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(x){}if(NB_INKPG!==id){NB_INKU=[];NB_INKR=[];NB_INKPG=id}
+  const P=nbPen();const [x,y]=nbInkPt(e,w);window.__nbInking=true;
+  if(P.m==='erase'){NB_INK={erase:true,id,before:(p.ink||[]).slice(),hit:false,pid:e.pointerId};nbErase(x,y);return}
+  const k={c:P.c,w:P.w,p:[x,y]};if(P.m==='hl')k.h=1;
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('fill','none');path.setAttribute('stroke',k.c==='ink'?'currentColor':k.c);path.setAttribute('stroke-width',k.w);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+  if(k.h){path.setAttribute('stroke-opacity','0.4');path.setAttribute('class','nb-hlp')}path.setAttribute('d',nbInkD([x,y,x,y]));svg.appendChild(path);NB_INK={k,path,id,pid:e.pointerId,raf:0}});
+function nbErase(x,y){const W=nbInkPage();if(!W||!NB_INK)return;const [,p]=W;const K=Array.isArray(p.ink)?p.ink:[];const keep=K.filter(k=>!(nbInkOk(k)&&nbInkHit(k,x,y,8)));
+  if(keep.length!==K.length){p.ink=keep;NB_INK.hit=true;const svg=document.getElementById('nb_ink');if(svg)svg.innerHTML=nbInkSvg(p)}}
+document.addEventListener('pointermove',e=>{if(!NB_INK||e.pointerId!==NB_INK.pid)return;const W=nbInkPage();if(!W)return;const [w]=W;e.preventDefault();
+  const E=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():[e];
+  for(const ev of (E.length?E:[e])){const [x,y]=nbInkPt(ev,w);if(NB_INK.erase){nbErase(x,y);continue}const p=NB_INK.k.p;const lx=p[p.length-2],ly=p[p.length-1];if((x-lx)**2+(y-ly)**2>=2.25&&p.length<8000)p.push(x,y)}
+  if(!NB_INK.erase&&!NB_INK.raf)NB_INK.raf=requestAnimationFrame(()=>{if(!NB_INK||NB_INK.erase)return;NB_INK.raf=0;const p=NB_INK.k.p;NB_INK.path.setAttribute('d',nbInkD(p.length>2?p:[p[0],p[1],p[0],p[1]]))})},{passive:false});
+function nbInkEnd(e){if(!NB_INK||(e&&e.pointerId!==NB_INK.pid))return;const D=NB_INK;NB_INK=null;window.__nbInking=false;const W=nbInkPage();
+  if(W&&W[2]===D.id){const [,p,id]=W;
+    if(D.erase){if(D.hit){NB_INKU.push({op:'set',before:D.before,after:(p.ink||[]).slice()});NB_INKR=[];nbInkSave(p,id)}}
+    else{const k=D.k;if(k.p.length===2)k.p.push(k.p[0]+0.5,k.p[1]);p.ink=Array.isArray(p.ink)?p.ink:[];p.ink.push(k);NB_INKU.push({op:'add',i:p.ink.length-1,k});NB_INKR=[];nbInkSave(p,id)}
+    nbInkSize()}
+  if(NB_HOLD&&!nbIn(document.activeElement)){NB_HOLD=false;render()}}
+document.addEventListener('pointerup',nbInkEnd);document.addEventListener('pointercancel',nbInkEnd);
+
+setTimeout(()=>{try{dpAutoStart()}catch(e){}},2000);
 (function(){
   let h=(location.hash||'').slice(1);if(h==='apartments')h='subcontractors';if(VIEWS_LIST.some(v=>v[0]===h))UI.view=h;
   render();setSave('saving');document.getElementById('savepill').textContent='Connecting';
