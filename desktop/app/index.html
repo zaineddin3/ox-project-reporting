@@ -194,7 +194,8 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .ts-nav{margin:4px 0 10px;align-items:center;gap:8px}.ts-nav b{min-width:180px;text-align:center}
 .dp-tbl td{vertical-align:top}.dp-tbl tr.dp-bad td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.dp-tbl tr.dp-warn td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
 .dp-map{text-decoration:none;font-size:12px}.dp-err{color:var(--bad);margin:0 0 8px;font-weight:600}.dp-msg{color:var(--good);margin:0 0 8px;font-weight:600}
-.dp-steps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.dp-tile{padding-top:12px;padding-bottom:12px}.dp-tile-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.dp-tile-txt{min-width:0;flex:1 1 240px}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
+.dp-steps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.dp-tile{padding-top:12px;padding-bottom:12px}.dp-tile-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.dp-tile-txt{min-width:0;flex:1 1 240px}
+.dp-early{color:var(--warn,#a33a2a);font-weight:500}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
 .site-time.dp-nosign{box-shadow:inset 3px 0 0 var(--bad);border-radius:6px}
 /* on a phone each person is a small card instead of a wide table */
 @media (max-width:640px){.dp-card .tw{overflow:visible;max-height:none}.dp-tbl thead{display:none}.dp-tbl,.dp-tbl tbody{display:block;width:100%}
@@ -3257,6 +3258,9 @@ const dpWhen=iso=>{const d=new Date(iso);if(isNaN(d))return '';const t=d.toLocal
   const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return day===todayISO()?'today '+t:d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+', '+t};
 /* when a day (or the latest day of a week) was last pulled */
+/* a day pulled while it was still going (that day, before 8 pm) is missing the sign-outs after the pull */
+function dpEarly(date){if(!date||date>=todayISO())return '';const at=dpPulledAt(date);if(!at)return '';const d=new Date(at);if(isNaN(d))return '';
+  const loc=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return loc<date||(loc===date&&d.getHours()<20)?at:''}
 function dpPulledAt(from,to){const c=DP.ev[PID];const P=(c&&(c.pulls||(c.prev&&c.prev.pulls)))||{};let best='';for(let d=from;d&&d<=(to||from);d=isoAddDays(d,1))if(P[d]&&P[d]>best)best=P[d];return best}
 function dpProgText(st){const s=st.step;
   return s==='finding'?'Finding this job in Dashpivot…':s==='signin'?'Dashpivot needs you to sign in: use the Dashpivot window that just opened. The pull carries on once you’re in.'
@@ -3318,7 +3322,7 @@ function dpPullBox(kind,key){const s=DP.st[PID]||{};const B=dpBridge();const flo
 function dpTile(date){if(!dpOk())return '';const s=dpStatus();if(!s||s.loading||s.err)return '';
   const flow=s.linked&&s.source==='flowsite';const at=flow?'':dpPulledAt(date);const c=DP.ev[PID];const D=s.linked&&c&&!c.loading?dpDay(date):null;
   const n=D?D.ppl.length:0;const P=dpPullBox('day',date);
-  const line=flow?`From Dashpivot via Flowsite${c&&c.fetchedAt?`, read ${esc(dpWhen(c.fetchedAt))}`:''}`:date>todayISO()?'This day hasn’t happened yet':at?`Pulled ${esc(dpWhen(at))}`:(n?'Pulled before':'Not pulled for this day yet');
+  const line=flow?`From Dashpivot via Flowsite${c&&c.fetchedAt?`, read ${esc(dpWhen(c.fetchedAt))}`:''}`:date>todayISO()?'This day hasn’t happened yet':at&&dpEarly(date)?`<span class="dp-early">Pulled ${esc(dpWhen(at))}, while the day was still going, so sign-outs after then aren’t in. Pull again to get them.</span>`:at?`Pulled ${esc(dpWhen(at))}`:(n?'Pulled before':'Not pulled for this day yet');
   return `<div class="panel site-card dp-tile"><div class="dp-tile-row"><div class="dp-tile-txt"><b>Dashpivot sign-ins</b><div class="hint">${line}${n?` · ${n} signed in`:''}${dpBridge()&&!flow?` · <button class="rowlink" data-act="dp-applink" data-v="day${esc(date)}">Dashpivot link</button>`:''}</div></div>${P.btn}</div>${P.extra}</div>`}
 const dpKey=s=>String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z' -]/g,' ').replace(/[' -]+/g,' ').trim();
 /* "John Smith" matches "john smith", "John S", "J Smith", and "John" when only one John signed in that day */
@@ -3353,9 +3357,10 @@ function dpDay(date){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.e
     if(m.length===1){m[0][0].entered+=h.hrs;m[0][0].rows.push(h.name);h.ids.forEach(i=>nameOf[i]=m[0][0].name)}else{h.unsure=m.length>1;none.push(h);h.ids.forEach(i=>nameOf[i]='')}}
   /* today, before anyone's sign-in has come through from Dashpivot, the hours aren't flagged yet */
   const wait=!ppl.length&&date>=todayISO();if(wait)for(const k in nameOf)delete nameOf[k];
-  return {wait,ppl:ppl.sort((a,b)=>(a.first?a.first.at:'z')<(b.first?b.first.at:'z')?-1:1),none,nameOf,today:date===todayISO()}}
+  return {wait,ppl:ppl.sort((a,b)=>(a.first?a.first.at:'z')<(b.first?b.first.at:'z')?-1:1),none,nameOf,today:date===todayISO(),early:!!dpEarly(date)}}
 function dpCheck(p,D){
   if(p.noIn&&!p.first)return ['warn','Signed out, no sign in'];
+  if(p.stillIn&&D.early)return ['','Sign out not pulled yet'];
   if(p.stillIn&&!D.today)return ['warn','No sign out'];
   if(p.stillIn&&D.today&&!p.onsite)return ['','On site'];
   if(p.entered>p.onsite+0.25&&p.onsite>0)return ['bad',dpH(p.entered-p.onsite)+' h more entered than on site'];
@@ -3396,7 +3401,7 @@ function dpPanel(date){
     body=`<p class="dp-sum"><b>${D.ppl.length}</b> signed in · <b>${dpH(tin)} h</b> on site · <b>${dpH(ten)} h</b> entered</p>
     <div class="tw"><table class="dp-tbl"><thead><tr><th>Worker</th><th>In</th><th>Out</th><th class="n">On site</th><th class="n">Entered</th><th>Check</th></tr></thead><tbody>
     ${D.ppl.map(p=>{const [k,t]=dpCheck(p,D);return `<tr class="dp-${k||'none'}"><td><b>${esc(p.name)}</b>${p.rows.length&&p.rows.some(r=>dpKey(r)!==dpKey(p.name))?`<div class="hint" style="font-size:11px">Hours entered as ${esc(p.rows.join(', '))}</div>`:''}</td>
-      <td data-l="In">${p.first?esc(dpT(p.first.time))+map(p.first):'—'}</td><td data-l="Out">${p.last?esc(dpT(p.last.time))+map(p.last):(p.stillIn&&D.today?'<span class="hint">On site</span>':'—')}</td>
+      <td data-l="In">${p.first?esc(dpT(p.first.time))+map(p.first):'—'}</td><td data-l="Out">${p.last?esc(dpT(p.last.time))+map(p.last):(p.stillIn&&D.today?'<span class="hint">On site</span>':p.stillIn&&D.early?'<span class="hint">Not pulled yet</span>':'—')}</td>
       <td class="n" data-l="On site">${p.onsite?dpH(p.onsite)+' h':'—'}</td><td class="n" data-l="Entered">${p.entered?dpH(p.entered)+' h':'—'}</td><td>${k?`<span class="tag ${k}">${esc(t)}</span>`:`<span class="hint">${esc(t)}</span>`}</td></tr>`}).join('')}
     ${D.none.map(h=>`<tr class="dp-bad"><td><b>${esc(h.name)}</b></td><td data-l="In">—</td><td data-l="Out">—</td><td class="n" data-l="On site">—</td><td class="n" data-l="Entered">${dpH(h.hrs)} h</td><td><span class="tag bad">${h.unsure?'Hours entered: name matches more than one sign-in':'Hours entered, no Dashpivot sign in'}</span></td></tr>`).join('')}
     </tbody></table></div>`}
@@ -3440,6 +3445,7 @@ function tsBuild(mon){const c=DP.ev[PID];const all=c?(c.events||(c.prev&&c.prev.
       else if(T&&h&&!signed){k='bad';msg='On the timesheet, no sign in'}
       else if(T&&h!=null&&signed&&s.on>0&&h>s.on+0.25){k='bad';msg=`${dpH(h-s.on)} h more than on site`}
       else if(T&&signed&&!h){k='warn';msg=txt?`Signed in, timesheet says “${txt}”`:(R.t?'Signed in, no hours on the timesheet':'Signed in, not on the timesheet')}
+      else if(signed&&s.open&&!s.on&&dpEarly(d)){k='';msg='Sign out not pulled yet'}
       else if(signed&&s.open&&!s.on){k='warn';msg='No sign out'}
       else if(signed&&s.noIn&&!s.first){k='warn';msg='Signed out, no sign in'}
       else if(T&&h!=null&&signed&&s.on-h>1.5){k='note';msg=`${dpH(s.on-h)} h on site not on the timesheet`}
