@@ -39,3 +39,9 @@ create table if not exists public.dp_api (
 );
 alter table public.dp_api enable row level security;
 revoke all on table public.dp_api from anon, authenticated;
+
+-- Pulling by itself (server): the key the scheduler sends to the dashpivot function, and the schedule (every 30 minutes).
+-- create extension if not exists pg_cron; create extension if not exists pg_net;
+-- create table public.dp_cron (id int primary key default 1 check (id = 1), key text not null);  (RLS on, no policies)
+-- select cron.schedule('dashpivot-auto-pull', '7,37 * * * *', $$select net.http_post(url := 'https://<project>.supabase.co/functions/v1/dashpivot',
+--   headers := jsonb_build_object('Content-Type','application/json','x-cron-key',(select key from public.dp_cron where id = 1)), body := '{}'::jsonb, timeout_milliseconds := 150000)$$);

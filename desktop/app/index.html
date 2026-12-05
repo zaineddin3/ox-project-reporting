@@ -3472,6 +3472,9 @@ async function dpcCall(body,pid){const act=String(body.action||'');const now=Dat
     else await window.__dpSql(`insert into public.dp_links (project_id, url, username, password, filter, etag, cache, fetched_at, last_error, updated_at) values (${dpcLit(pid)}, 'pull:dashpivot', '', '', '', '', ${cj}, ${fa||'null'}, '', now()) on conflict (project_id) do update set cache = excluded.cache, fetched_at = coalesce(excluded.fetched_at, public.dp_links.fetched_at), last_error = '' returning project_id`);
     const pulls={};for(const [d,t] of Object.entries(C.pulls||{}))if(d>=from&&d<=to)pulls[d]=t;
     const dropped=Object.values(why).reduce((a,b)=>a+b,0);return {ok:true,saved,dropped,why,timesheets:nts,fetchedAt:nowIso,pulls,apps:dpcApps(C)}}
+  if(act==='regget'){const row=await dpcRow(pid);const C=(row&&row.cache)||{};const from=body.from||'',to=body.to||'';const regs={};
+    for(const r of C.regsel||[]){const R=(C.regs||{})[r.id]||{name:r.name,cols:[],forms:[]};regs[r.id]={name:R.name||r.name,cols:R.cols||[],forms:(R.forms||[]).filter(f=>{const d=dpcDay(f.at);return(!from||d>=from)&&(!to||d<=to)}),pulls:R.pulls||{}}}
+    return {sel:C.regsel||[],regs,auto:C.auto||null}}
   if(act==='unlink'){await window.__dpSql(`delete from public.dp_links where project_id = ${dpcLit(pid)} returning project_id`);return {linked:false}}
   throw new Error(act==='save'?'Flowsite links are set up on the website or desktop app.':'Unknown action.')}
 
@@ -3643,6 +3646,42 @@ async function dpApiSave(){const v=id=>String((document.getElementById(id)||{}).
   catch(e){DP.apiErr=dpErrMsg(e)}finally{DP.apiBusy=false;render()}}
 async function dpApiClear(){if(!DP.apiArm){DP.apiArm=true;render();setTimeout(()=>{DP.apiArm=false;render()},4000);return}DP.apiArm=false;
   try{await dpCall({action:'apiclear'});DP.api={configured:false,at:Date.now(),admin:true};DP.apiOpen=false;DP.apiMsg='Dashpivot disconnected for the website.'}catch(e){DP.apiErr=dpErrMsg(e)}render()}
+/* ---------- any Dashpivot register, per job (Timesheet tab) ----------
+   Pick registers from the job's Dashpivot folder (Subcontractor Sign In or Out, Project Manager Timesheet, Daily Pre-Start…); their
+   forms for the week are pulled by the server (button, and by itself about every hour), kept for everyone, and shown as a table. */
+DP.reg={};DP.regList={};
+function dpRegGet(mon,force){const pid=PID;const end=isoAddDays(mon,6);const c=DP.reg[pid];
+  if(c&&!force&&(c.loading||(c.mon===mon&&Date.now()-(c.at||0)<5*60e3)))return c;
+  const seq=(DP.regSeq=(DP.regSeq||0)+1);const cur=DP.reg[pid]=Object.assign(c&&c.mon===mon?c:{},{loading:1,mon,seq});
+  /* only the newest answer is used, and it updates the same object, so a pull's message and table aren't lost */
+  dpCall({action:'regget',from:mon,to:end},pid).then(d=>{const x=DP.reg[pid];if(!x||x.seq!==seq)return;Object.assign(x,{sel:(d&&d.sel)||[],regs:(d&&d.regs)||{},auto:d&&d.auto,at:Date.now(),loading:0});if(pid===PID)render()})
+    .catch(e=>{const x=DP.reg[pid];if(!x||x.seq!==seq)return;Object.assign(x,{err:dpErrMsg(e),at:Date.now(),loading:0});if(pid===PID)render()});
+  return cur}
+const dpRegCan=()=>!window.__mcpMode&&dpOk()&&!!(DP.api&&DP.api.configured);
+function dpRegListLoad(){const pid=PID;const L=DP.regList[pid];if(L&&(L.loading||L.items))return;DP.regList[pid]={loading:1};render();
+  dpCall({action:'registers',job:dpJob()||(PROJ[pid]&&PROJ[pid].name)||''},pid).then(d=>{DP.regList[pid]={items:(d&&d.registers)||[],folder:(d&&d.folder)||''};render()}).catch(e=>{DP.regList[pid]={err:dpErrMsg(e)};render()})}
+async function dpRegSel(sel){const pid=PID;try{const d=await dpCall({action:'regsel',sel},pid);const c=DP.reg[pid]||{};c.sel=d.sel||sel;DP.reg[pid]=c;dpRegGet(UI.tsWeek||tsLastWeek(),true)}catch(e){(DP.reg[pid]=DP.reg[pid]||{}).err=dpErrMsg(e)}render()}
+async function dpRegPull(app){const pid=PID;const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6)<todayISO()?isoAddDays(mon,6):todayISO();const c=DP.reg[pid]=DP.reg[pid]||{};const r=(c.sel||[]).find(x=>x.id===app)||{};
+  c.busy=app;c.msg='';c.err='';render();
+  try{const d=await dpCall({action:'regpull',app,name:r.name,from:mon,to:end},pid);const n=((d.reg&&d.reg.forms)||[]).length;c.msg=`Pulled ${r.name||'the register'}: ${n} form${n===1?'':'s'} this week.`;c.seq=(DP.regSeq=(DP.regSeq||0)+1);c.loading=0;c.regs=Object.assign({},c.regs||{},{[app]:d.reg})}
+  catch(e){c.err=dpErrMsg(e)}finally{c.busy='';render()}}
+function dpRegCsv(app){const c=DP.reg[PID]||{};const R=(c.regs||{})[app];if(!R)return;const q=v=>{const t=String(v??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const head=['Date','Time','By','Form number','Step',...R.cols];const rows=R.forms.map(f=>{const d=new Date(f.at);return [d.toLocaleDateString('en-AU'),d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}),f.by,f.num,f.step,...f.v]});
+  const csv='﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');const name=`${(dpJob()||'job')} ${R.name||'register'} ${c.mon||''}.csv`.replace(/[^\w .-]+/g,'');
+  const b=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function dpRegPanel(){if(!dpOk())return '';const mon=UI.tsWeek||tsLastWeek();dpApiStatus();const c=dpRegGet(mon);const can=dpRegCan();const admin=!!(window.__me&&window.__me.role==='admin');
+  const sel=(c&&c.sel)||[];const L=DP.regList[PID];
+  const head=`<div class="dp-head"><div><h3 style="margin:0">Dashpivot registers</h3><p class="hint" style="margin:2px 0 0">Any other register from this job’s Dashpivot folder, for the week above. Pulled by the server about every hour, or now with Pull.</p></div></div>`;
+  if(window.__mcpMode&&!sel.length)return '';
+  if(!can&&!sel.length)return DP.api&&!DP.api.configured&&!window.__mcpMode?`<div class="panel site-card dp-card">${head}<p class="hint" style="margin:0">${admin?'Connect Dashpivot first (Site diary & hours → Today → Connect Dashpivot).':'Ask an admin to connect Dashpivot for the website first.'}</p></div>`:'';
+  const pick=can?(DP.regOpen?(L&&L.loading?'<p class="hint">Reading this job’s Dashpivot folder…</p>':L&&L.err?`<p class="dp-err" role="alert">${esc(L.err)}</p>`:L&&L.items?(L.items.length?`<div class="toolbar" style="flex-wrap:wrap"><select class="f" id="dp_reg_pick" aria-label="Register">${L.items.filter(r=>!sel.some(s=>s.id===r.id)).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${r.folder?` (${esc(r.folder)})`:''}</option>`).join('')}</select><button class="btn primary" data-act="dp-reg-add">Add</button><button class="btn ghost" data-act="dp-reg-open">Cancel</button></div>`:`<p class="hint">No registers found${L.folder?` in ${esc(L.folder)}`:' — this job’s Dashpivot folder wasn’t found by its job number'}.</p>`):''):`<button class="btn" data-act="dp-reg-open">+ Add a register</button>`):'';
+  const msg=(c&&c.msg?`<p class="dp-msg">${esc(c.msg)}</p>`:'')+(c&&c.err?`<p class="dp-err" role="alert">${esc(c.err)}</p>`:'');
+  const blocks=sel.map(r=>{const R=((c&&c.regs)||{})[r.id]||{cols:[],forms:[]};const P=R.pulls||{};const last=Object.values(P).sort().pop();
+    const cols=R.cols||[];const show=cols.map((k,i)=>[k,i]).filter(([,i])=>R.forms.some(f=>String(f.v[i]||'').trim())).slice(0,12);
+    const t=R.forms.length?`<div class="tw"><table class="ts-tbl"><thead><tr><th>When</th><th>By</th>${R.forms.some(f=>f.step)?'<th>Step</th>':''}${show.map(([k])=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${R.forms.map(f=>{const d=new Date(f.at);return `<tr><td style="white-space:nowrap">${esc(d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}))} ${esc(d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}))}</td><td>${esc(f.by)}</td>${R.forms.some(x=>x.step)?`<td>${esc(f.step)}</td>`:''}${show.map(([,i])=>`<td>${esc(f.v[i]||'')}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`:`<p class="hint" style="margin:0">${last?'No forms in this register this week.':'Not pulled for this week yet.'}</p>`;
+    return `<div class="dp-reg"><div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div><b>${esc(r.name)}</b>${r.folder?` <span class="hint">${esc(r.folder)}</span>`:''}<div class="hint">${R.forms.length} form${R.forms.length===1?'':'s'} this week${last?` · pulled ${esc(dpWhen(last))}`:''}</div></div>
+      <div class="toolbar">${can?`<button class="btn primary" data-act="dp-reg-pull" data-v="${esc(r.id)}" ${c&&c.busy||mon>todayISO()?'disabled':''}>${c&&c.busy===r.id?'Pulling…':'⤓ Pull'}</button>`:''}<button class="btn" data-act="dp-reg-csv" data-v="${esc(r.id)}" ${R.forms.length?'':'disabled'}>Download CSV</button>${can?`<button class="btn ghost" data-act="dp-reg-del" data-v="${esc(r.id)}" aria-label="Remove ${esc(r.name)}">Remove</button>`:''}</div></div>${t}</div>`}).join('');
+  return `<div class="panel site-card dp-card">${head}${msg}${blocks}${pick?`<div style="margin-top:8px">${pick}</div>`:''}${window.__mcpMode?'<p class="hint" style="margin:6px 0 0">Pull these on the website, phones or desktop app; the server also pulls them about every hour.</p>':''}</div>`}
 const DP_AUTO={running:false,at:0,wait:0,last:{},err:{},timer:null,now:null};
 const DP_AUTO_DAYS=14,DP_AUTO_TODAY_MS=60*60e3;
 function dpAutoJob(pid){const m=String(PROJ[pid]?.name||(pid===PID?(S.info&&(S.info.job||S.info.name)):'')||'').toUpperCase().match(/\bOX[-\s]?(\d{2,3})\b/);return m?'OX'+m[1]:''}
@@ -3930,7 +3969,7 @@ V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
   <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
-  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel():siteDayHtml(date)}</div>`};
+  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
    list (and so their boxes keep their ids): a row moves into place when you leave its date, and you stay in the box you were in. */
@@ -8088,6 +8127,11 @@ document.addEventListener('click',async e=>{
   if(act==='dp-appsave'){dpSaveLinks();return}
   if(act==='dp-api-open'){DP.apiOpen=!DP.apiOpen;if(!DP.apiOpen)DP.apiDraft={};DP.apiErr='';DP.apiArm=false;render();setTimeout(()=>document.getElementById('dp_api_id')?.focus(),30);return}
   if(act==='dp-api-save'){dpApiSave();return}
+  if(act==='dp-reg-open'){DP.regOpen=!DP.regOpen;if(DP.regOpen)dpRegListLoad();render();return}
+  if(act==='dp-reg-add'){const id=(document.getElementById('dp_reg_pick')||{}).value;const L=DP.regList[PID]||{};const r=(L.items||[]).find(x=>x.id===id);if(!r)return;const sel=((DP.reg[PID]||{}).sel||[]).concat([{id:r.id,name:r.name,folder:r.folder}]);DP.regOpen=false;dpRegSel(sel).then(()=>dpRegPull(r.id));return}
+  if(act==='dp-reg-del'){const id=btn.dataset.v;const sel=((DP.reg[PID]||{}).sel||[]).filter(x=>x.id!==id);dpRegSel(sel);return}
+  if(act==='dp-reg-pull'){dpRegPull(btn.dataset.v);return}
+  if(act==='dp-reg-csv'){dpRegCsv(btn.dataset.v);return}
   if(act==='dp-api-clear'){dpApiClear();return}
   if(act==='dp-refresh'){DP.err='';DP.msg='';dpEvents(btn.dataset.v||UI.siteDate||todayISO(),true);render();return}
   if(act==='dp-save'){const dv=id=>{const e=document.getElementById(id);return e?e.value:undefined};const f=Object.assign({},DP.form||{},{url:dv('dp_url')??(DP.form||{}).url,user:dv('dp_user')??(DP.form||{}).user,pass:dv('dp_pass')||(DP.form||{}).pass||'',filter:dv('dp_filter')??(DP.form||{}).filter});const st=DP.st[PID]||{};if(!st.linked&&(!String(f.url||'').trim()||!String(f.user||'').trim()||!f.pass)){DP.err='Enter the Flowsite link, username and password.';render();return}
