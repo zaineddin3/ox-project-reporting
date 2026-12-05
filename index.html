@@ -3438,6 +3438,7 @@ const DP_APPS={OX57:{signin:'6a5854dd6f23cbdec074c250',timesheet:'6a9dfbe1f98a67
   OX60:{signin:'6a5854dd6f23cbdec074c279',timesheet:'6a9dfbe1f98a67c631f03a1e'},OX63:{signin:'6a45c23a2960ee895a8b17a0',timesheet:'6a9db87682d56b11b8f77c65'},
   OX64:{signin:'6a4709f6ad6e4ad5fd350668',timesheet:'6a9dfbe1f98a67c631f03a6c'},OX65:{signin:'6a47044c4baebf43209b8345',timesheet:'6a9dfbf67c5572fa05d411ec'}};
 const DP_INSTALL='https://zaineddin3.github.io/ox-project-reporting/install.html';
+const DP_WINEXE='https://zaineddin3.github.io/ox-project-reporting/downloads/OX-Project-Reporting-Setup-1.2.0.exe';
 const dpBridge=()=>{const d=window.oxDesktop&&window.oxDesktop.dashpivot;return d&&typeof d.pull==='function'?d:null};
 const dpJob=()=>String((S.info&&S.info.job)||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function dpAppIds(pid){pid=pid||PID;const s=DP.st[pid]||{},c=DP.ev[pid]||{};return Object.assign({},pid===PID?DP_APPS[dpJob()]||{}:{},c.apps||{},s.apps||{},DP.appSet[pid]||{})}
@@ -3493,18 +3494,18 @@ const DP_AUTO={running:false,at:0,wait:0,last:{},err:{},timer:null,now:null};
 const DP_AUTO_DAYS=14,DP_AUTO_TODAY_MS=60*60e3;
 function dpAutoJob(pid){const m=String(PROJ[pid]?.name||(pid===PID?(S.info&&(S.info.job||S.info.name)):'')||'').toUpperCase().match(/\bOX[-\s]?(\d{2,3})\b/);return m?'OX'+m[1]:''}
 /* the days a job still needs, from what the server says was pulled when */
-function dpAutoNeed(pulls,now){const today=todayISO();const hr=new Date(now).getHours();const need=[];
+function dpAutoNeed(pulls,now,force){const today=todayISO();const hr=new Date(now).getHours();const need=[];
   for(let i=DP_AUTO_DAYS-1;i>=0;i--){const day=isoAddDays(today,-i);const at=pulls&&pulls[day];
-    if(day===today){if(hr<7)continue;const last=at?Date.parse(at):0;if(!last||now-last>DP_AUTO_TODAY_MS)need.push(day)}
+    if(day===today){if(force){need.push(day);continue}if(hr<7)continue;const last=at?Date.parse(at):0;if(!last||now-last>DP_AUTO_TODAY_MS)need.push(day)}
     else if(!at||dpEarlyAt(day,at))need.push(day)}
   return need}
 async function dpAutoRun(){const B=dpBridge();if(!B||!dpOk()||DP_AUTO.running||DP.pulling)return;const now=DP_AUTO.now?DP_AUTO.now():Date.now();if(now<DP_AUTO.wait)return;
-  DP_AUTO.running=true;DP_AUTO.at=now;
+  DP_AUTO.running=true;DP_AUTO.at=now;const force=!!DP_AUTO.force;DP_AUTO.force=false;
   try{const today=todayISO();
     for(const pid of Object.keys(PROJ)){const job=dpAutoJob(pid);if(!job)continue;if(DP.pulling)break;
       let d;try{d=await dpCall({action:'events',from:isoAddDays(today,-(DP_AUTO_DAYS-1)),to:today},pid)}catch(e){DP_AUTO.err[pid]=dpErrMsg(e);continue}
       if(d&&(d.source==='flowsite'))continue;
-      const need=dpAutoNeed((d&&d.pulls)||{},now);if(!need.length)continue;
+      const need=dpAutoNeed((d&&d.pulls)||{},now,force);if(!need.length)continue;
       let A=Object.assign({},DP_APPS[job]||{},(d&&d.apps)||{},DP.appSet[pid]||{});
       if(!A.signin){const f=await B.pull({kind:'find',job});const got=(f&&f.apps)||{};if(!got.signin)continue;A=Object.assign(A,got);DP.appSet[pid]=Object.assign({},DP.appSet[pid]||{},got)}
       const from=need[0],to=need[need.length-1];
@@ -3515,6 +3516,12 @@ async function dpAutoRun(){const B=dpBridge();if(!B||!dpOk()||DP_AUTO.running||D
   catch(e){const m=dpErrMsg(e);DP_AUTO.err._=m;if(/sign(ed)? in|window/i.test(m))DP_AUTO.wait=now+2*3600e3;console.warn('Dashpivot auto pull:',m)}
   finally{DP_AUTO.running=false}}
 function dpAutoStart(){if(DP_AUTO.timer||!dpBridge())return;DP_AUTO.timer=setInterval(()=>{dpAutoRun()},5*60e3);setTimeout(()=>{dpAutoRun()},30e3)}
+/* the website (or the website installed on a phone or from a browser) can't read Dashpivot: say what does, and on a computer how to get it */
+function dpWebNote(){const ua=navigator.userAgent||'';const phone=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+  const win=/Windows/i.test(ua);const inst=(()=>{try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches}catch(e){return false}})();
+  const base='Sign-ins are pulled from Dashpivot by the OX Project Reporting desktop app, by itself, whenever it’s running on a computer that’s on. Here you see what was last pulled.';
+  if(phone)return base;
+  return base+` This ${inst?'app was installed from the browser, so it':'is the website, which'} can’t read Dashpivot itself. To pull from this computer, ${win?`install the desktop app: <a class="btn primary dp-dl" href="${DP_WINEXE}" download>Download for Windows</a> <a href="${DP_INSTALL}" target="_blank" rel="noopener">install help</a>`:`install the desktop app (<a href="${DP_INSTALL}" target="_blank" rel="noopener">get it here</a>)`}.`}
 /* paste a Dashpivot register link (…/apps/<id>/…) when the job couldn't be found */
 async function dpSaveLinks(){const pid=PID;const get=id=>{const v=(document.getElementById(id)||{}).value||'';const m=String(v).match(/\/apps\/([0-9a-f]{24})/i);return {v:v.trim(),id:m?m[1].toLowerCase():''}};
   const a=get('dp_app_si'),b=get('dp_app_ts');const st=DP.pull[pid]=DP.pull[pid]||{};st.msg='';st.err='';
@@ -3535,7 +3542,7 @@ function dpPullBox(kind,key){const s=DP.st[PID]||{};const B=dpBridge();const flo
     :B?`<button class="btn primary dp-pullb" data-act="${kind==='week'?'dp-pull-week':'dp-pull'}" data-v="${esc(key)}" ${DP.pulling||future?'disabled':''}>${mine&&mine.busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`
     :`<button class="btn" disabled title="Works in the desktop app">⤓ Pull from Dashpivot</button>`;
   const note=flow?'':B?'Pulls by itself while this desktop app is open: today about every hour, and any day in the last 2 weeks that’s missing.':window.oxDesktop?`Update the desktop app to pull from Dashpivot here: <a href="${DP_INSTALL}" target="_blank" rel="noopener">get the new version</a>.`
-    :`Sign-ins are pulled from Dashpivot by the OX Project Reporting desktop app, by itself, whenever it’s open on any computer (<a href="${DP_INSTALL}" target="_blank" rel="noopener">get it here</a>). Here you see what was last pulled.`;
+    :dpWebNote();
   const extra=(mine&&mine.busy?`<p class="dp-prog hint" role="status" aria-live="polite">${esc(dpProgText(mine))}</p>`:'')+(mine&&mine.msg?`<p class="dp-msg">${esc(mine.msg)}</p>`:'')+(mine&&mine.err?`<p class="dp-err" role="alert">${esc(mine.err)}</p>`:'')
     +(B&&!flow&&((mine&&mine.needLink)||DP.linkOpen===kind+key)?dpLinkForm(kind==='week'):'')+(note?`<p class="hint" style="margin:6px 0 0">${note}</p>`:'');
   return {btn,extra,mine}}

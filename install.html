@@ -58,10 +58,10 @@ code{display:block;background:var(--code);border-radius:8px;padding:10px 12px;fo
 
   <section class="card" id="c-win">
     <h2>Windows PC</h2>
-    <div class="btns"><a class="btn primary" href="downloads/OX-Project-Reporting-Setup-1.1.0.exe">Download for Windows</a><button class="btn pwa-alt" hidden>Or install from the browser</button></div>
-    <ol><li>Run the downloaded <b>OX-Project-Reporting-Setup</b> file.</li><li>If Windows shows “Windows protected your PC”, click <b>More info</b> then <b>Run anyway</b>. (This shows because the app isn't code-signed yet.)</li><li>Open <b>OX Project Reporting</b> from the Start menu and sign in.</li></ol>
-    <p class="hint small">Can't run installers on your work PC? Open the app in Edge or Chrome and choose <b>Install</b> from the address bar or the ⋯ menu instead.</p>
-    <p class="hint small"><b>Version 1.1</b> adds <b>Pull from Dashpivot</b> in Site diary &amp; hours. Already have the app? Run this setup file over it.</p>
+    <div class="btns"><a class="btn primary" href="downloads/OX-Project-Reporting-Setup-1.2.0.exe">Download for Windows</a><button class="btn pwa-alt" hidden>Or install from the browser (no Dashpivot pulls)</button></div>
+    <ol><li>Run the downloaded <b>OX-Project-Reporting-Setup</b> file.</li><li>If Windows shows “Windows protected your PC”, click <b>More info</b> then <b>Run anyway</b>. (This shows because the app isn't code-signed yet.)</li><li>Open <b>OX Project Reporting</b> from the Start menu and sign in. The first time it pulls from Dashpivot, a Dashpivot window asks you to sign in to Dashpivot once.</li></ol>
+    <p class="hint small"><b>Only this download pulls sign-ins from Dashpivot.</b> Version 1.2 keeps running by the clock and starts with Windows, so it pulls everyone's sign-ins and sign-outs by itself whenever the computer is on (turn that off in its File menu). Already have it? Run this setup file over it.</p>
+    <p class="hint small">Can't run installers on your work PC? You can open the app in Edge or Chrome and choose <b>Install</b> from the address bar or the ⋯ menu, but that version <b>can't pull sign-ins from Dashpivot</b>.</p>
   </section>
 
   <section class="card" id="c-mac">
@@ -74,7 +74,7 @@ code{display:block;background:var(--code);border-radius:8px;padding:10px 12px;fo
   </section>
 
   <p class="open"><a class="btn" href="./">Just open it in the browser</a></p>
-  <p class="hint small" style="text-align:center">The installed app always opens the latest version, so you only reinstall when the app itself changes (version 1.1 added Pull from Dashpivot).</p>
+  <p class="hint small" style="text-align:center">The installed app always opens the latest version, so you only reinstall when the app itself changes (version 1.2: pulls Dashpivot sign-ins by itself in the background).</p>
 </main>
 <script>
 (function(){
