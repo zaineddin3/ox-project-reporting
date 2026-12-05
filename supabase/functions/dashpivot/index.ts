@@ -60,8 +60,9 @@ async function newToken(clientId: string, clientSecret: string): Promise<{ token
   const r = await fetch('https://auth.sitemate.com/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + b64(`${clientId}:${clientSecret}`), 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(20000) });
   const t = await r.text(); let j: any = {}; try { j = JSON.parse(t); } catch { /* not json */ }
   if (!r.ok || !j.access_token) {
-    if (r.status === 400 || r.status === 401) throw new Error('Sitemate didn’t accept the client ID and secret. Check them in Flowsite → Settings → Developer (generating new ones replaces the old secret).');
-    throw new Error(`Sitemate sign-in failed (${r.status}).`);
+    const why = String(j.error_description || j.error || '').slice(0, 160);
+    if (r.status === 400 || r.status === 401) throw new Error('Sitemate didn’t accept the client ID and secret' + (why ? ` (Sitemate says: ${why})` : '') + '. Check them in Flowsite → Settings → Developer (generating new ones replaces the old secret).');
+    throw new Error(`Sitemate sign-in failed (${r.status})` + (why ? `: ${why}` : '') + '.');
   }
   return { token: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 3600) - 120) * 1000 };
 }
