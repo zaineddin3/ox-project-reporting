@@ -3613,7 +3613,8 @@ async function dpPull(kind,key){const B=dpBridge();const pid=PID;if(!B||DP.pulli
 /* ---------- Dashpivot on the website and phones (Sitemate Open API, read by the server) ----------
    Once an admin connects the Flowsite developer credentials, the "dashpivot" server function reads the job's Sign In or Out and
    Weekly Timesheet forms itself, so Pull from Dashpivot works here without the desktop app. */
-DP.api=null;
+DP.api=null;DP.apiDraft={};
+document.addEventListener('input',e=>{const t=e.target;if(t&&/^dp_api_(id|secret|sub)$/.test(t.id||''))DP.apiDraft[t.id]=t.value},true);
 function dpApiStatus(force){if(!dpOk()||window.__mcpMode)return null;const a=DP.api;if(!force&&a&&(a.loading||Date.now()-(a.at||0)<5*60e3))return a;
   DP.api=Object.assign({},a||{},{loading:1});dpCall({action:'apistatus'}).then(d=>{DP.api=Object.assign({at:Date.now()},d||{});render()}).catch(e=>{DP.api={at:Date.now(),err:dpErrMsg(e)};render()});return DP.api}
 const DPW_BRIDGE={web:true,_cb:null,onProgress(f){this._cb=f;return ()=>{if(this._cb===f)this._cb=null}},
@@ -3624,9 +3625,9 @@ const DPW_BRIDGE={web:true,_cb:null,onProgress(f){this._cb=f;return ()=>{if(this
     throw new Error('Unknown Dashpivot request.')}};
 function dpApiForm(){const a=DP.api||{};
   return `<div class="form dp-linkf"><p class="hint" style="margin:0 0 6px">In <b>Flowsite</b>, open <b>Settings → Developer</b> and copy the client ID and client secret (if you generate new ones, the old secret stops working). These are kept on the server; nobody can read them back from the app.</p>
-    <label class="wide">Client ID<input class="f" id="dp_api_id" autocomplete="off" spellcheck="false"></label>
-    <label class="wide">Client secret<input class="f" id="dp_api_secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="${a.configured?'Leave blank to keep the saved one':''}"></label>
-    <label class="wide">Flowsite subdomain (optional)<input class="f" id="dp_api_sub" autocomplete="off" spellcheck="false" placeholder="Blank if your Flowsite address is just flowsite.com" value="${esc(a.subdomain||'')}"></label></div>
+    <label class="wide">Client ID<input class="f" id="dp_api_id" autocomplete="off" spellcheck="false" value="${esc(DP.apiDraft.dp_api_id||'')}"></label>
+    <label class="wide">Client secret<input class="f" id="dp_api_secret" type="password" autocomplete="new-password" spellcheck="false" value="${esc(DP.apiDraft.dp_api_secret||'')}" placeholder="${a.configured?'Leave blank to keep the saved one':''}"></label>
+    <label class="wide">Flowsite subdomain (optional)<input class="f" id="dp_api_sub" autocomplete="off" spellcheck="false" placeholder="Blank if your Flowsite address is just flowsite.com" value="${esc(DP.apiDraft.dp_api_sub??a.subdomain??'')}"></label></div>
     <div class="toolbar" style="margin-top:6px"><button class="btn primary" data-act="dp-api-save" ${DP.apiBusy?'disabled':''}>${DP.apiBusy?'Checking…':'Save and test'}</button><button class="btn ghost" data-act="dp-api-open">Cancel</button>${a.configured?`<button class="btn ghost" data-act="dp-api-clear">${DP.apiArm?'Click again to disconnect':'Disconnect'}</button>`:''}</div>
     ${DP.apiErr?`<p class="dp-err" role="alert">${esc(DP.apiErr)}</p>`:''}`}
 /* what the website shows under Pull from Dashpivot: connected, or how to connect */
@@ -3636,8 +3637,9 @@ function dpApiNote(){const a=dpApiStatus();if(!a||a.loading&&!('configured' in a
   if(a.configured)return `Reads Dashpivot from the server with the Sitemate API, so it works here on the website and on phones, and saves it for everyone.${admin?` <button class="rowlink" data-act="dp-api-open">Dashpivot connection</button>`:''}${a.lastError?` <span class="dp-early">Last problem: ${esc(a.lastError)}</span>`:''}${msg}${DP.apiOpen?dpApiForm():''}`;
   if(admin)return `To pull from Dashpivot here on the website and on phones, connect it once with your Flowsite developer credentials. <button class="btn" data-act="dp-api-open">Connect Dashpivot</button>${msg}${DP.apiOpen?dpApiForm():''}`;
   return 'To pull from Dashpivot here on the website, ask an admin to connect Dashpivot (Site diary & hours → Connect Dashpivot).'}
-async function dpApiSave(){const v=id=>((document.getElementById(id)||{}).value||'').trim();DP.apiErr='';DP.apiMsg='';DP.apiBusy=true;render();
-  try{const d=await dpCall({action:'apisave',clientId:v('dp_api_id'),clientSecret:v('dp_api_secret'),subdomain:v('dp_api_sub')});DP.apiOpen=false;DP.apiMsg='Dashpivot is connected. Click Pull from Dashpivot.';DP.api=Object.assign({},DP.api||{},{configured:!!d.configured,subdomain:d.subdomain||'',lastError:'',at:Date.now()})}
+async function dpApiSave(){const v=id=>String((document.getElementById(id)||{}).value||DP.apiDraft[id]||'').trim();const body={action:'apisave',clientId:v('dp_api_id'),clientSecret:v('dp_api_secret'),subdomain:v('dp_api_sub')};
+  DP.apiErr='';DP.apiMsg='';DP.apiBusy=true;render();
+  try{const d=await dpCall(body);DP.apiDraft={};DP.apiOpen=false;DP.apiMsg='Dashpivot is connected. Click Pull from Dashpivot.';DP.api=Object.assign({},DP.api||{},{configured:!!d.configured,subdomain:d.subdomain||'',lastError:'',at:Date.now()})}
   catch(e){DP.apiErr=dpErrMsg(e)}finally{DP.apiBusy=false;render()}}
 async function dpApiClear(){if(!DP.apiArm){DP.apiArm=true;render();setTimeout(()=>{DP.apiArm=false;render()},4000);return}DP.apiArm=false;
   try{await dpCall({action:'apiclear'});DP.api={configured:false,at:Date.now(),admin:true};DP.apiOpen=false;DP.apiMsg='Dashpivot disconnected for the website.'}catch(e){DP.apiErr=dpErrMsg(e)}render()}
@@ -8084,7 +8086,7 @@ document.addEventListener('click',async e=>{
   if(act==='dp-pull-week'){dpPull('week',btn.dataset.v||UI.tsWeek||tsLastWeek());return}
   if(act==='dp-applink'){const k=btn.dataset.v||'';const st=DP.pull[PID];if(st)st.needLink=false;DP.linkOpen=k&&DP.linkOpen!==k?k:false;render();setTimeout(()=>document.getElementById('dp_app_si')?.focus(),30);return}
   if(act==='dp-appsave'){dpSaveLinks();return}
-  if(act==='dp-api-open'){DP.apiOpen=!DP.apiOpen;DP.apiErr='';DP.apiArm=false;render();setTimeout(()=>document.getElementById('dp_api_id')?.focus(),30);return}
+  if(act==='dp-api-open'){DP.apiOpen=!DP.apiOpen;if(!DP.apiOpen)DP.apiDraft={};DP.apiErr='';DP.apiArm=false;render();setTimeout(()=>document.getElementById('dp_api_id')?.focus(),30);return}
   if(act==='dp-api-save'){dpApiSave();return}
   if(act==='dp-api-clear'){dpApiClear();return}
   if(act==='dp-refresh'){DP.err='';DP.msg='';dpEvents(btn.dataset.v||UI.siteDate||todayISO(),true);render();return}
