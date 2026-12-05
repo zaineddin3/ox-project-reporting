@@ -586,6 +586,15 @@ span.po-attl{display:inline-flex;width:auto}
 /* Notes: to-do list panel */
 .nb-todob.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
 .nb-todon{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.td-archt{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--ink);cursor:pointer;font:inherit;text-align:left}
+.td-archt:hover{border-color:var(--accent)}
+.td-archt.on{background:var(--accent-soft);border-color:var(--accent)}
+.td-archi{font-size:18px;line-height:1}
+.td-archl{display:flex;flex-direction:column;line-height:1.15}.td-archl b{font-size:13px}.td-archl small{font-size:11px;color:var(--muted)}
+.td-msg{margin:6px 0 2px;padding:7px 10px;border-radius:7px;background:color-mix(in srgb,var(--good) 12%,var(--surface));font-size:13px}
+.td-t.td-arch th:nth-child(1){width:40%}.td-t.td-arch th:nth-child(2){width:15%}.td-t.td-arch th:nth-child(3){width:18%}.td-t.td-arch th:nth-child(4){width:13%}.td-t.td-arch th:nth-child(5){width:14%}
+.td-acts{white-space:nowrap;text-align:right}.td-acts .btn{font-size:12px;padding:3px 8px;margin-left:4px}
+.td-alldone{padding:10px 0}
 .td-panel{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:14px 16px 10px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
 .td-head{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .td-title{font-family:var(--f-display);font-size:19px;font-weight:600}
@@ -9387,6 +9396,10 @@ function tdDone(it,now){const d=it&&it.done;if(!d||!d.at)return false;now=now||D
   if(it.freq==='fortnight')return now-d.at<14*864e5;
   if(it.freq==='month'){const a=new Date(d.at),b=new Date(now);return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()}
   return true}
+/* ticked tasks are archived: they leave the list for the Archived tile. A repeating task comes back by itself when it's due again */
+function tdBack(it){const d=it&&it.done;if(!d||!d.at||!it.freq)return null;
+  if(it.freq==='week')return tdWeekStart(d.at)+7*864e5;if(it.freq==='fortnight')return d.at+14*864e5;
+  if(it.freq==='month'){const a=new Date(d.at);return new Date(a.getFullYear(),a.getMonth()+1,1).getTime()}return null}
 const tdLeft=()=>{const d=tdDoc();return d?(d.items||[]).filter(it=>!tdDone(it)).length:0};
 const tdTab=v=>VIEWS_LIST.some(([k])=>k===v)?v:'';
 function tdSave(){const d=tdDoc();if(!d)return;d.updated=Date.now();const me=nbMe();if(me)d.editedBy=me;persist('notes/todo')}
@@ -9406,26 +9419,38 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
       <td class="td-where">${tdTab(it.go)?`<button type="button" class="rowlink" data-nb="tdgo" data-v="${tdTab(it.go)}" title="Open ${esc(VIEWS_LIST.find(([k])=>k===it.go)[1])}">${esc(it.where||VIEWS_LIST.find(([k])=>k===it.go)[1])} ›</button>`:esc(it.where||'')}</td>
       <td class="td-why">${esc(it.why||'')}</td></tr>`};
   const head=`<thead><tr><th class="td-c">Done</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
-  const groups=G.map(g=>{const R=its.filter(it=>it.g===g.id);if(!R.length&&!ed)return '';const left=R.filter(it=>!tdDone(it)).length;
+  const nArch=its.filter(it=>tdDone(it)).length;const left0=its.length-nArch;const arch=!!UI.tdArch&&!ed;
+  const archTile=`<button type="button" class="td-archt${arch?' on':''}" data-nb="tdarch" aria-pressed="${arch}" title="${arch?'Back to the to-do list':'Ticked tasks are archived here'}"><span class="td-archi" aria-hidden="true">🗄</span><span class="td-archl"><b>Archived</b><small>${nArch} completed</small></span></button>`;
+  const msg=UI.tdMsg&&its.some(it=>it.id===UI.tdMsg.id)?`<div class="td-msg" role="status">${esc(UI.tdMsg.t)} <button type="button" class="rowlink" data-nb="tdundo" data-id="${esc(UI.tdMsg.id)}">Undo</button></div>`:'';
+  if(arch){const A=its.filter(it=>tdDone(it)).sort((a,b)=>(b.done.at||0)-(a.done.at||0));const gname=id=>(G.find(g=>g.id===id)||{}).name||'';
+    const body=A.length?`<div class="td-wrap"><table class="td-t td-arch"><thead><tr><th>Task</th><th>Group</th><th>Completed</th><th>Comes back</th><th class="td-acts"></th></tr></thead><tbody>${A.map(it=>{const id=esc(it.id);const bk=tdBack(it);
+      return `<tr><td class="td-task"><span class="td-tt">${esc(it.task||'')}</span>${it.why?`<div class="td-by">${esc(it.why)}</div>`:''}</td><td>${esc(gname(it.g))}</td><td>${nbWhen(it.done.at)}${it.done.by?`<div class="td-by">${esc(it.done.by)}</div>`:''}</td><td>${bk?esc(new Date(bk).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}))+'<div class="td-by">when it’s due again</div>':'<span class="hint">stays here</span>'}</td>
+        <td class="td-acts">${ro?'':`<button type="button" class="btn" data-nb="tdback" data-id="${id}" title="Untick it and put it back on the list">Put back</button><button type="button" class="btn nb-danger" data-nb="tdpurge" data-id="${id}">${UI.tdSure===it.id?'Click again to delete':'Delete'}</button>`}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="hint">Nothing archived yet. Tick a task when it’s done and it moves here.</p>';
+    return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b><div class="hint">Archived: completed tasks, newest first. Weekly, fortnightly and monthly tasks go back on the list when they’re due again.</div></div><span style="flex:1"></span>${archTile}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}${body}</section>`}
+  const groups=G.map(g=>{const R=its.filter(it=>it.g===g.id&&(ed||!tdDone(it)));if(!R.length&&!ed)return '';const left=R.filter(it=>!tdDone(it)).length;
     return `<div class="td-group"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name">`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
       ${R.length?`<div class="td-wrap"><table class="td-t">${head}<tbody>${R.map(row).join('')}</tbody></table></div>`:''}${ed?`<button type="button" class="btn td-add" data-nb="tdadd" data-v="${esc(g.id)}">+ Add a task to ${esc(g.name||'this group')}</button>`:''}</div>`}).join('');
   return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b>${d.sub?`<div class="hint">${esc(d.sub)}</div>`:''}</div><span style="flex:1"></span>
-    <span class="td-count">${n} of ${its.length} done</span>${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>
+    <span class="td-count">${left0} to do</span>${ed?'':archTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
     ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
-    ${groups||'<p class="hint">No tasks yet.</p>'}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
+    ${groups||(its.length&&!ed?'<p class="hint td-alldone">Everything’s done. Completed tasks are in Archived.</p>':'<p class="hint">No tasks yet.</p>')}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
   if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
   if(roView('notes'))return;
   if(act==='tdnew'){S.notes.todo={kind:'todo',title:'To-do list',sub:'',groups:TD_GROUPS.map(g=>({...g})),items:[],created:Date.now(),by:nbMe()};UI.tdEdit=true;tdSave();return nbGo()}
   if(!d)return;
-  if(act==='tdedit'){UI.tdEdit=!UI.tdEdit;return nbGo()}
+  if(act==='tdarch'){UI.tdArch=!UI.tdArch;UI.tdSure=null;UI.tdMsg=null;return nbGo()}
+  if(act==='tdundo'||act==='tdback'){const it=(d.items||[]).find(x=>x.id===id);if(it){it.done=null;tdSave()}UI.tdMsg=null;return nbGo()}
+  if(act==='tdpurge'){if(UI.tdSure!==id){UI.tdSure=id;return nbGo()}UI.tdSure=null;d.items=(d.items||[]).filter(it=>it.id!==id);tdSave();return nbGo()}
+  if(act==='tdedit'){UI.tdEdit=!UI.tdEdit;UI.tdArch=false;return nbGo()}
   if(act==='tdadd'){const it={id:uid('t'),g:v,task:'',when:'',freq:'',where:'',go:'',why:'',done:null};(d.items=d.items||[]).push(it);tdSave();UI.nbFocus='td_'+it.id+'_task';return nbGo()}
   if(act==='tddel'){d.items=(d.items||[]).filter(it=>it.id!==id);tdSave();return nbGo()}
   if(act==='tdgadd'){if(!Array.isArray(d.groups)||!d.groups.length)d.groups=TD_GROUPS.map(g=>({...g}));const g={id:uid('g'),name:'New group'};d.groups.push(g);tdSave();UI.nbFocus='tdg_'+g.id;return nbGo()}}
 document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='notes')return;
   if(t.dataset&&t.dataset.tdchk){const d=tdDoc();if(!d||roView('notes'))return;const it=(d.items||[]).find(x=>x.id===t.dataset.tdchk);if(!it)return;
-    it.done=t.checked?{at:Date.now(),by:nbMe()}:null;tdSave();render()}
+    it.done=t.checked?{at:Date.now(),by:nbMe()}:null;
+    UI.tdMsg=t.checked?{id:it.id,t:`“${String(it.task||'Task').slice(0,80)}” is done and archived.`}:null;tdSave();render()}
   if(t.dataset&&t.dataset.td&&t.tagName==='SELECT')tdField(t)});
 function tdField(t){const d=tdDoc();if(!d||roView('notes'))return;const [id,k]=t.dataset.td.split('|');const it=(d.items||[]).find(x=>x.id===id);if(!it||!['task','when','freq','where','go','why'].includes(k))return;
   it[k]=t.value;if(k==='go'&&t.value&&!String(it.where||'').trim()){it.where=(VIEWS_LIST.find(([x])=>x===t.value)||[])[1]||'';const w=document.getElementById('td_'+id+'_where');if(w)w.value=it.where}tdSave()}
