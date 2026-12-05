@@ -342,8 +342,8 @@ export function apiTimesheets(forms, from, to) {
     const its = itemsOf(f);
     const dt = its.find((i) => /^date/.test(i.kind || ''));
     const pick = (o, ks) => { for (const k of ks) if (o && o[k]) return o[k]; return ''; };
-    const s = Date.parse(pick(dt, ['startDate', 'start', 'date', 'value', 'from']) || pick(dt && dt.value, ['startDate', 'start', 'date']));
-    const e = Date.parse(pick(dt, ['endDate', 'end', 'to']) || pick(dt && dt.value, ['endDate', 'end']) || '');
+    const s = Date.parse(pick(dt, ['startDate', 'start', 'date', 'value', 'from']) || pick(dt && dt.value, ['startDate', 'start', 'date']) || (pick(dt && dt.data, ['startDate', 'date']) ? pick(dt && dt.data, ['startDate', 'date']) + 'T00:00:00+11:00' : ''));
+    const e = Date.parse(pick(dt, ['endDate', 'end', 'to']) || pick(dt && dt.value, ['endDate', 'end']) || (pick(dt && dt.data, ['endDate']) ? pick(dt && dt.data, ['endDate']) + 'T00:00:00+11:00' : ''));
     if (!isFinite(s)) continue;
     const fd = localDayTime(s).day; const td = isFinite(e) ? localDayTime(e).day : fd;
     if ((to && fd > to) || (from && td < from)) continue;
@@ -368,9 +368,16 @@ export function apiTimesheets(forms, from, to) {
 const dayTime = (ms) => { if (!isFinite(ms)) return ''; const q = localDayTime(ms); return q.time === '00:00' ? q.day : `${q.day} ${q.time}`; };
 function itemText(i) {
   const k = String(i.kind || '');
-  if (/^(singleLineInput|multiLineInput|preFilledText|prefilledText)$/.test(k)) return txt(i.content ?? i.value);
+  if (/^(singleLineInput|multiLineInput)$/.test(k)) return plainText(txt(i.content ?? i.value ?? i.data));
   if (k === 'category') return txt(i.selectedItems);
-  if (/^date/.test(k)) { const a = Date.parse(i.startDate || i.date || ''); const b = Date.parse(i.endDate || ''); return [dayTime(a), isFinite(b) && b !== a ? dayTime(b) : ''].filter(Boolean).join(' – '); }
+  if (/^date/.test(k)) {
+    const d = (i.data && typeof i.data === 'object') ? i.data : {};
+    const plain = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+    const a1 = plain(d.date || d.startDate) || dayTime(Date.parse(i.startDate || i.date || d.date || d.startDate || ''));
+    const b1 = plain(d.endDate) || dayTime(Date.parse(i.endDate || d.endDate || ''));
+    const tm = d.time ? ` ${String(d.time).slice(0, 5)}` : '';
+    return [a1 + (a1 ? tm : ''), b1 && b1 !== a1 ? b1 : ''].filter(Boolean).join(' – ');
+  }
   if (k === 'yesNoCheckbox') return txt(i.checked);
   if (k === 'location') { const d = Array.isArray(i.data) ? i.data[0] : i.data; const g = (d && d.location) || {}; return g.latitude != null ? `${(+g.latitude).toFixed(5)}, ${(+g.longitude).toFixed(5)}` : ''; }
   if (k === 'signature') return i.signatureUrl ? 'Signed' : '';
@@ -378,9 +385,11 @@ function itemText(i) {
   if (k === 'photo' || k === 'sketch') { const n = (Array.isArray(i.photos) ? i.photos : Array.isArray(i.data) ? i.data : []).length; return n ? `${n} photo${n === 1 ? '' : 's'}` : ''; }
   if (k === 'table' || k === 'prefilledTable' || k === 'signonTable') { const n = (Array.isArray(i.rows) ? i.rows : []).length; return n ? `${n} row${n === 1 ? '' : 's'}` : ''; }
   if (k === 'actions') { const n = (Array.isArray(i.actions) ? i.actions : Array.isArray(i.data) ? i.data : []).length; return n ? `${n} action${n === 1 ? '' : 's'}` : ''; }
-  return txt(i.value ?? i.content ?? i.data);
+  return plainText(txt(i.value ?? i.content ?? i.data));
 }
-const SKIP_KIND = /^(pageBreak|repeatingGroup)$/;
+// rich text from Dashpivot as plain text
+const plainText = (t) => String(t || '').replace(/<br\s*\/?>|<\/p>|<\/li>|<\/h\d>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const SKIP_KIND = /^(pageBreak|repeatingGroup|preFilledText|prefilledText)$/;
 export function apiGeneric(forms) {
   const cols = []; const at = new Map(); const out = [];
   for (const f of forms || []) {
