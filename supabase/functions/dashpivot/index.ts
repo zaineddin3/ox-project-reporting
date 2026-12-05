@@ -2,6 +2,7 @@
 // Sign-ins pulled by the desktop app, and any Flowsite link, username and password, for each job are kept in public.dp_links, which has row level security on and no
 // policies, so the app can't read them back; only this function (server side) can. Anyone calling it must be signed in to the
 // app and able to see the project. See dp.js for the parsing and the request handling.
+// Dashpivot can also be read by this function itself through the Sitemate Open API, with credentials kept in public.dp_api.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { handle } from './dp.js';
 
@@ -48,9 +49,72 @@ async function fetchUrl(url: string, cred: { username: string; password: string 
   return { status: r.status, text, etag: r.headers.get('etag') ?? '', type: r.headers.get('content-type') ?? '' };
 }
 
+
+/* ---------- Sitemate Open API (server-side reading of Dashpivot) ----------
+   The Flowsite developer credentials (client ID and secret) are kept in public.dp_api (one row, RLS on, no policies), so only
+   this function can read them. Access tokens last an hour and are kept there too. */
+const DASHPIVOT_ENTITY = '63067314-10ed-4e4f-b122-5dfbf75a33d2';
+const apiRow = async () => { const { data, error } = await server.from('dp_api').select('*').eq('id', 1).maybeSingle(); if (error) throw error; return data; };
+async function newToken(clientId: string, clientSecret: string): Promise<{ token: string; exp: number }> {
+  const body = new URLSearchParams({ grant_type: 'client_credentials', scope: `target-entity:${DASHPIVOT_ENTITY}` });
+  const r = await fetch('https://auth.sitemate.com/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + b64(`${clientId}:${clientSecret}`), 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(20000) });
+  const t = await r.text(); let j: any = {}; try { j = JSON.parse(t); } catch { /* not json */ }
+  if (!r.ok || !j.access_token) {
+    if (r.status === 400 || r.status === 401) throw new Error('Sitemate didn’t accept the client ID and secret. Check them in Flowsite → Settings → Developer (generating new ones replaces the old secret).');
+    throw new Error(`Sitemate sign-in failed (${r.status}).`);
+  }
+  return { token: j.access_token, exp: Date.now() + Math.max(60, (+j.expires_in || 3600) - 120) * 1000 };
+}
+const apiBase = (sub: string) => (sub ? `https://${sub}-api.sitemate.com` : 'https://api.sitemate.com') + '/openapi/dashpivot/v1';
+async function apiToken(force = false): Promise<{ token: string; base: string }> {
+  const row = await apiRow(); if (!row) throw new Error('Dashpivot isn’t connected for the website yet.');
+  if (!force && row.token && row.token_exp && Date.parse(row.token_exp) > Date.now()) return { token: row.token, base: apiBase(row.subdomain) };
+  const t = await newToken(row.client_id, row.client_secret);
+  await server.from('dp_api').update({ token: t.token, token_exp: new Date(t.exp).toISOString() }).eq('id', 1);
+  return { token: t.token, base: apiBase(row.subdomain) };
+}
+// every form of an app created between two instants, oldest first, following the "next" links (only to Sitemate's own API hosts)
+async function apiForms(app: string, start: number, end: number) {
+  let { token, base } = await apiToken();
+  const q = new URLSearchParams({ createdAt: JSON.stringify({ startDate: Math.round(start), endDate: Math.round(end) }), order: 'asc', pageSize: '100' });
+  let url = `${base}/apps/${app}/forms?${q}`; const forms: any[] = []; let retried = false;
+  for (let i = 0; i < 25; i++) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+    if (r.status === 401 && !retried) { retried = true; ({ token } = await apiToken(true)); i--; continue; }
+    if (r.status === 403) throw new Error('Sitemate says the API credentials can’t see this register. Check the Flowsite workspace is the Oxford one and has access to Dashpivot.');
+    if (r.status === 404) throw new Error('Sitemate couldn’t find that Dashpivot register. Check the link pasted for this job.');
+    if (r.status === 429) throw new Error('Sitemate is limiting requests right now. Try again in a minute.');
+    if (!r.ok) throw new Error(`Sitemate answered with an error (${r.status}).`);
+    const j: any = await r.json();
+    const page = Array.isArray(j.data) ? j.data : [];
+    forms.push(...page);
+    if (!sampled && page[0]) { sampled = true; await server.from('dp_api').update({ sample: { at: new Date().toISOString(), app, form: page[0] } }).eq('id', 1); }
+    const next = j.links && j.links.next;
+    if (!next || !page.length) return { forms, complete: true };
+    const n = new URL(next); if (!/(^|\.)sitemate\.com$/i.test(n.hostname) || n.protocol !== 'https:') return { forms, complete: false };
+    url = n.toString();
+  }
+  return { forms, complete: false };
+}
+let sampled = false;
+const api = {
+  status: async () => { const r = await apiRow(); return r ? { configured: !!(r.client_id && r.client_secret), subdomain: r.subdomain || '', updatedAt: r.updated_at, lastError: r.last_error || '' } : { configured: false }; },
+  save: async (c: { clientId: string; clientSecret: string; subdomain: string; by: string }) => {
+    const prev = await apiRow(); const secret = c.clientSecret || (prev && prev.client_secret) || '';
+    const t = await newToken(c.clientId, secret); // check the credentials before keeping them
+    const { error } = await server.from('dp_api').upsert({ id: 1, client_id: c.clientId, client_secret: secret, subdomain: c.subdomain, token: t.token, token_exp: new Date(t.exp).toISOString(), last_error: '', updated_at: new Date().toISOString(), updated_by: c.by });
+    if (error) throw error;
+  },
+  clear: async () => { const { error } = await server.from('dp_api').delete().eq('id', 1); if (error) throw error; },
+  forms: apiForms,
+  error: async (m: string) => { await server.from('dp_api').update({ last_error: m }).eq('id', 1); },
+};
+
 Deno.serve((req: Request) => handle(req, {
   getUser: async (jwt: string) => { const { data, error } = await server.auth.getUser(jwt); return error ? null : data.user; },
   canSee: async (jwt: string, pid: string) => { const { data, error } = await asUser(jwt).rpc('can_see_project', { pid }); return !error && data === true; },
+  isAdmin: async (jwt: string) => { const { data, error } = await asUser(jwt).rpc('is_admin'); return !error && data === true; },
+  api,
   scope: async (jwt: string) => { const { data } = await asUser(jwt).rpc('my_scope'); return (data as string) ?? ''; },
   db: {
     get: async (pid: string) => { const { data, error } = await server.from('dp_links').select('*').eq('project_id', pid).maybeSingle(); if (error) throw error; return data; },

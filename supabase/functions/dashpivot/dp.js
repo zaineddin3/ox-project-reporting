@@ -288,6 +288,80 @@ export function pullsBetween(pulls, from, to) {
 }
 const appsOf = (C) => { const a = (C && C.apps) || {}; const r = {}; if (HEX24.test(a.signin || '')) r.signin = a.signin; if (HEX24.test(a.timesheet || '')) r.timesheet = a.timesheet; return r; };
 
+
+/* ---------- Sitemate Open API forms -> sign-ins and weekly timesheets ----------
+   API forms carry items[] (each with kind and description). Field values are read defensively, since a value can sit under
+   different keys for different field kinds. */
+const txt = (v) => {
+  if (v == null) return '';
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(txt).filter(Boolean).join(', ');
+  if (typeof v === 'object') {
+    for (const k of ['value', 'text', 'content', 'displayValue', 'label', 'name', 'title', 'formattedValue']) if (v[k] != null && typeof v[k] !== 'object') return String(v[k]);
+    for (const k of ['selectedItems', 'listItems', 'items', 'value', 'data']) if (v[k] != null) { const t = txt(v[k]); if (t) return t; }
+  }
+  return '';
+};
+const itemsOf = (f) => (Array.isArray(f && f.items) ? f.items : []);
+const nameOf = (f) => { const c = (f && f.createdBy) || {}; return [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || String(c.name || ''); };
+export function apiSignins(forms, from, to) {
+  const out = [];
+  for (const f of forms || []) {
+    const id = String((f && f.id) || '').toLowerCase(); if (!HEX24.test(id)) continue;
+    const its = itemsOf(f);
+    const cat = its.find((i) => i.kind === 'category' && /sign/i.test(i.description || '')) || its.find((i) => i.kind === 'category');
+    const type = kindOf(txt(cat && (cat.selectedItems || cat.value)));
+    if (!type) continue;
+    const loc = its.find((i) => i.kind === 'location');
+    const L = loc && (Array.isArray(loc.data) ? loc.data[0] : loc.data || loc.value || loc);
+    const at = Date.parse((L && L.capturedAt) || f.createdAt || '');
+    if (!isFinite(at)) continue;
+    const d = localDayTime(at).day; if ((from && d < from) || (to && d > to)) continue;
+    const g = (L && L.location) || {};
+    const lat = g.latitude ?? g.lat ?? null; const lng = g.longitude ?? g.lng ?? g.lon ?? null;
+    const u = (L && L.user) || {};
+    const name = nameOf(f) || [u.firstName, u.lastName].filter(Boolean).join(' ');
+    if (!name) continue;
+    out.push([id, name, type, at, lat, lng, String(f.formVersion ?? ''), String(f.updatedAt || '').slice(0, 10)]);
+  }
+  return out.sort((a, b) => a[3] - b[3]);
+}
+const stamp = (ms) => { const d = new Date(ms); if (isNaN(d)) return ''; return d.toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/,(?= \d{1,2}:)/, ''); };
+function cellsOf(row, cols) {
+  const C = Array.isArray(row) ? row : Array.isArray(row && row.columns) ? row.columns : Array.isArray(row && row.cells) ? row.cells : [];
+  // cells can be matched to columns by id; otherwise they're in column order
+  if (cols.length && C.some((c) => c && (c.columnId || c.headerColumnId || c.id) && cols.some((k) => k.id && k.id === (c.columnId || c.headerColumnId || c.id)))) {
+    return cols.map((k) => txt(C.find((c) => c && (c.columnId || c.headerColumnId || c.id) === k.id)));
+  }
+  return C.map(txt);
+}
+export function apiTimesheets(forms, from, to) {
+  const out = [];
+  for (const f of forms || []) {
+    const id = String((f && f.id) || '').toLowerCase(); if (!HEX24.test(id)) continue;
+    const its = itemsOf(f);
+    const dt = its.find((i) => /^date/.test(i.kind || ''));
+    const pick = (o, ks) => { for (const k of ks) if (o && o[k]) return o[k]; return ''; };
+    const s = Date.parse(pick(dt, ['startDate', 'start', 'date', 'value', 'from']) || pick(dt && dt.value, ['startDate', 'start', 'date']));
+    const e = Date.parse(pick(dt, ['endDate', 'end', 'to']) || pick(dt && dt.value, ['endDate', 'end']) || '');
+    if (!isFinite(s)) continue;
+    const fd = localDayTime(s).day; const td = isFinite(e) ? localDayTime(e).day : fd;
+    if ((to && fd > to) || (from && td < from)) continue;
+    const rows = [];
+    for (const t of its.filter((i) => i.kind === 'table')) {
+      const sec = /labou?r\s*hire|hire/i.test(t.description || '') ? 'hire' : 'ox';
+      const cols = Array.isArray(t.columns) ? t.columns : [];
+      for (const r of Array.isArray(t.rows) ? t.rows : []) {
+        const v = cellsOf(r, cols).slice(0, 9); while (v.length < 9) v.push('');
+        if (String(v[0]).trim()) rows.push([sec, ...v.map((x) => String(x).slice(0, 120))]);
+      }
+    }
+    const signed = its.some((i) => /signature/i.test(i.kind || '') && (i.signatureUrl || (Array.isArray(i.signatures) && i.signatures.length) || (Array.isArray(i.data) && i.data.length) || i.isSigned || i.signedAt));
+    out.push({ id, from: fd, to: td < fd ? fd : td, created: stamp(Date.parse(f.createdAt)), upd: String(f.updatedAt || '').slice(0, 10), signed, rows });
+  }
+  return out;
+}
+
 /* ---------- the request handler ---------- */
 // deps: getUser(jwt) -> user|null, canSee(jwt, pid) -> bool, scope(jwt) -> 'all'|'packages'|..., db.get/put/patch/del, fetchUrl(url, cred, etag) -> {status,text,etag,type}, now()
 export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -398,6 +472,51 @@ export async function handle(req, deps) {
       if (row0) await deps.db.patch(pid, { cache: C, fetched_at: hasEv || hasTs ? nowIso : row0.fetched_at, last_error: '', updated_by: user.id });
       else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: hasEv || hasTs ? nowIso : null, last_error: '', updated_at: nowIso, updated_by: user.id });
       return json({ ok: true, saved: E.events.length, dropped: E.dropped, why: E.why, timesheets: T.length, fetchedAt: nowIso, pulls: pullsBetween(C.pulls, from, to), apps: appsOf(C) });
+    }
+    /* ---------- reading Dashpivot from the server (Sitemate Open API) ----------
+       So "Pull from Dashpivot" works on the website and phones too: an admin saves the Flowsite developer credentials
+       (client ID and secret) once; the server reads the forms with them and gives back the same shape the desktop app's
+       Dashpivot window gives, and the page then saves them with "push" as usual. */
+    if (act === 'apistatus') {
+      const a = deps.api ? await deps.api.status() : null;
+      return json({ configured: !!(a && a.configured), subdomain: (a && a.subdomain) || '', updatedAt: (a && a.updatedAt) || '', lastError: (a && a.lastError) || '', admin: deps.isAdmin ? await deps.isAdmin(jwt).catch(() => false) : false });
+    }
+    if (act === 'apisave' || act === 'apiclear') {
+      if (!deps.isAdmin || !(await deps.isAdmin(jwt).catch(() => false))) return json({ error: 'Only an admin can change the Dashpivot connection.' }, 403);
+      if (act === 'apiclear') { await deps.api.clear(); return json({ configured: false }); }
+      const clientId = String(b.clientId || '').trim(); const clientSecret = String(b.clientSecret || '').trim();
+      const subdomain = String(b.subdomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\.flowsite\.com.*$/, '').replace(/\/.*$/, '');
+      if (subdomain && !/^[a-z0-9-]{1,63}$/.test(subdomain)) return json({ error: 'The Flowsite subdomain is the part before .flowsite.com in your Flowsite address (leave it blank if there isn’t one).' }, 400);
+      const keep = !clientSecret ? await deps.api.status() : null;
+      if (!clientId || (!clientSecret && !(keep && keep.configured))) return json({ error: 'Enter the client ID and client secret from Flowsite → Settings → Developer.' }, 400);
+      try { await deps.api.save({ clientId: clientId.slice(0, 300), clientSecret: clientSecret.slice(0, 500), subdomain, by: user.id }); }
+      catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 400); }
+      return json({ configured: true, subdomain });
+    }
+    if (act === 'apiread') {
+      if (!deps.api) return json({ error: 'Reading Dashpivot from the server isn’t set up.' }, 400);
+      const st = await deps.api.status();
+      if (!st || !st.configured) return json({ error: 'Dashpivot isn’t connected for the website yet. An admin can connect it with the Flowsite developer credentials.', notConfigured: true }, 400);
+      const kind = String(b.kind || '');
+      if (kind === 'find') return json({ apps: {} });
+      const app = String(b.app || '').toLowerCase(); const from = day(b.from); const to = day(b.to) || from;
+      if (!HEX24.test(app)) return json({ error: 'No Dashpivot register for this job yet. Paste its link.' }, 400);
+      if (!from || to < from || daysFrom(from, to).length > 62) return json({ error: 'Say which days to read (at most 62).' }, 400);
+      try {
+        if (kind === 'signins') {
+          const start = instantOf({ y: +from.slice(0, 4), m: +from.slice(5, 7), d: +from.slice(8, 10), h: 0, mi: 0, s: 0, off: null }) - DAY_MS;
+          const end = instantOf({ y: +to.slice(0, 4), m: +to.slice(5, 7), d: +to.slice(8, 10), h: 0, mi: 0, s: 0, off: null }) + 2 * DAY_MS;
+          const R = await deps.api.forms(app, start, Math.min(end, now + DAY_MS));
+          return json({ events: apiSignins(R.forms, from, to), complete: R.complete, read: R.forms.length });
+        }
+        if (kind === 'timesheets') {
+          const start = instantOf({ y: +from.slice(0, 4), m: +from.slice(5, 7), d: +from.slice(8, 10), h: 0, mi: 0, s: 0, off: null }) - 14 * DAY_MS;
+          const end = instantOf({ y: +to.slice(0, 4), m: +to.slice(5, 7), d: +to.slice(8, 10), h: 0, mi: 0, s: 0, off: null }) + 35 * DAY_MS;
+          const R = await deps.api.forms(app, start, Math.min(end, now + DAY_MS));
+          return json({ timesheets: apiTimesheets(R.forms, from, to), read: R.forms.length });
+        }
+      } catch (e) { const m = String((e && e.message) || e).slice(0, 300); await deps.api.error(m).catch(() => {}); return json({ error: m }, 502); }
+      return json({ error: 'Unknown read.' }, 400);
     }
     return json({ error: 'Unknown action.' }, 400);
   } catch (e) {
