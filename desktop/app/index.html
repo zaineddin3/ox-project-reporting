@@ -476,6 +476,7 @@ tr.revrow td{background:color-mix(in srgb,var(--soft) 50%,transparent);font-size
 .po-attl{width:100%;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:12px}
 span.po-attl{display:inline-flex;width:auto}
 .po-attl-h{color:var(--muted);font-weight:600}
+.ms-conv{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-left:1px solid var(--line);border-right:1px solid var(--line);margin:0 2px}
 /* Notes (OneNote-style notebook) */
 .nb{--nbc:#4f7fd1;--nbtop:0px;display:flex;flex-direction:column}
 .nb-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -4548,6 +4549,29 @@ function msShowEnd(id,m){const C=msCollSet(id);const A=m.items;A.forEach((x,i)=>
 function msHasHead(m){return m.items.some(x=>x.head)}
 function msCollBtns(id,m){if(!msHasHead(m))return '';return `<button class="btn" data-act="ms-coll-all" data-v="1" title="Minimise every heading">Minimise all</button><button class="btn" data-act="ms-coll-all" data-v="0" title="Expand every heading">Expand all</button>`}
 function msSel(id){UI.msSel=UI.msSel||{};return UI.msSel[id]=UI.msSel[id]||new Set()}
+/* change ticked rows into headings, sub-headings or lines (every MOSD type).
+   - Ticking a heading ticks its block too: when the whole block is ticked only the heading itself changes.
+   - A line made into a heading keeps its own details (quantities, take off, prices) out of sight, and gets them back if it's made a line
+     again; a heading has no quantity or price, so totals don't count them meanwhile. A line with deliveries recorded stays a line.
+   - A line with no description takes its heading wording from its details (e.g. a submain's cable, from and to). */
+function msConvSel(id,to){const m=S.msods[id];if(!m||!/^(head|sub|line)$/.test(to))return;const A=m.items;const S_=msSel(id);
+  const pick=[];for(let i=0;i<A.length;i++){if(!S_.has(A[i].id))continue;pick.push(i);
+    if(A[i].head){const e=msBlkEnd(A,i);let all=e>i+1;for(let j=i+1;j<e&&all;j++)if(!S_.has(A[j].id))all=false;if(all)i=e-1}}
+  const C=msCollSet(id);const tf=msTxtF(m);const delivered=it=>(m.dockets||[]).some(d=>num(d.q&&d.q[it.id]));
+  let n=0,kept=0,hid=0,done=false;
+  for(const i of pick){const it=A[i];const cur=it.head?(it.sub?'sub':'head'):'line';if(cur===to)continue;
+    if(!done){try{undoRecord()}catch(e){}done=true}
+    if(to==='line'){delete it.head;delete it.sub;C.delete(it.id);if(tf!=='desc'&&!String(it[tf]??'').trim()&&String(it.desc||'').trim())it[tf]=it.desc;n++;continue}
+    if(!it.head){if(delivered(it)){kept++;continue}
+      if(!String(it.desc||'').trim())it.desc=msDesc(m,it)||'';
+      if(msQty(m,it).qty||(it.r||[]).some(r=>String(r??'').trim()!==''))hid++}
+    it.head=true;if(to==='sub')it.sub=true;else delete it.sub;n++}
+  if(n)persist('msod/'+id);
+  const w={head:'heading',sub:'sub-heading',line:'line'}[to];
+  UI.msSelMsg=(n?`Changed ${n} row${n===1?'':'s'} to ${n===1?'a '+w:w+'s'}.`:`Nothing to change: ${pick.length===1?'that row is':'those rows are'} already ${to==='line'?'lines':w+'s'}.`)
+    +(hid?` The quantities and prices on ${hid===1?'that line are':'those lines are'} kept and come back if ${hid===1?'it’s':'they’re'} made a line again.`:'')
+    +(kept?` ${kept} line${kept===1?' has':'s have'} deliveries recorded, so ${kept===1?'it stays a line':'they stay lines'}.`:'');
+  return n}
 function msSelItems(id,m){const S_=msSel(id);for(const k of [...S_])if(!m.items.some(it=>it.id===k))S_.delete(k);return m.items.filter(it=>S_.has(it.id))}
 function msClipTsv(m,items){const cols=MS_COLS[m.type]||MS_COLS.general;const qty=m.type!=='submain';const si=m.suppliers.map((s,i)=>i).filter(i=>String(m.suppliers[i]||'').trim());
   const clean=v=>String(v??'').replace(/[\t\r\n]+/g,' ');
@@ -4635,7 +4659,7 @@ function msItems(id,m,C){
       ${keys.length?`<div class="ms-bytype-wrap"><table class="kv ms-bytype-t${TX.length?' tx':''}"><thead><tr><th>${esc(BFL)}</th><th class="n">Lines</th>${TXO.map(f=>`<th>${esc(lab(f))}</th>`).join('')}<th class="n">${esc(msSupName(m,fsi))} rate now</th><th class="n">New rate</th></tr></thead><tbody>${keys.map((k,ki)=>`<tr><td>${TX.includes(BF)?box(k,G[k],BF):(k?esc(k):'<span class="hint">(blank)</span>')}</td><td class="n">${G[k].length}</td>${TXO.map(f=>`<td>${box(k,G[k],f)}</td>`).join('')}<td class="n money">${cur(G[k])}</td><td class="n"><div class="cur"><input class="f num" id="mstr_${id}_${ki}" data-mstr="${esc(k)}" inputmode="decimal" value="${esc(UI.msTR[k]??'')}" placeholder="Rate" aria-label="Rate for ${esc(k||'blank')}" style="width:110px"></div></td></tr>`).join('')}</tbody></table></div>${dls}
       <div class="toolbar" style="margin-top:8px"><button class="btn primary" data-act="ms-bytype-apply">Apply rates to ${esc(msSupName(m,fsi))}</button><span class="hint">${UI.msFillE?'Only lines with no rate yet are filled (untick above to overwrite).':'Existing rates are overwritten (tick “only lines with no rate yet” to keep them).'}</span>${UI.msTRMsg?`<span class="hint" role="status"><b>${esc(UI.msTRMsg)}</b></span>`:''}</div>`:'<p class="hint">No lines to group.</p>'}</div>`})():'';
   const SEL=msSel(id);const nSel=msSelItems(id,m).length;
-  const selBar=`<div class="toolbar ms-selbar${nSel?' on':''}">${nSel?`<b>${nSel} row${nSel===1?'':'s'} selected</b><button class="btn" data-act="ms-sel-copy" title="Ctrl+C">Copy</button><button class="btn" data-act="ms-sel-cut" title="Ctrl+X">Cut</button><button class="btn" data-act="ms-sel-dup">Duplicate</button>${UI.msClip?`<button class="btn" data-act="ms-sel-paste" title="Ctrl+V">Paste ${UI.msClip.items.length} below</button>`:''}${(()=>{const hs=msSelItems(id,m).filter(x=>x.head);return hs.length?`<button class="btn" data-act="ms-sel-coll" data-v="1" title="Minimise the selected headings">Minimise ${hs.length} heading${hs.length===1?'':'s'}</button><button class="btn" data-act="ms-sel-coll" data-v="0">Expand</button>`:''})()}<button class="btn danger-t" data-act="ms-sel-del" title="Delete key">Delete</button><button class="btn ghost" data-act="ms-sel-none" title="Esc">Clear selection</button>`:`<span class="hint">Tick rows (Shift-click for a range, Ctrl/⌘-click to add) to copy, cut, paste, duplicate, minimise or delete them. Ticking a heading ticks everything under it. Ctrl+C, Ctrl+X, Ctrl+V and Delete work too.</span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste">Paste ${UI.msClip.items.length} row${UI.msClip.items.length===1?'':'s'} at the end</button>`:''}`}${UI.msSelMsg?`<span class="hint" role="status">${esc(UI.msSelMsg)}</span>`:''}</div>`;
+  const selBar=`<div class="toolbar ms-selbar${nSel?' on':''}">${nSel?`<b>${nSel} row${nSel===1?'':'s'} selected</b><button class="btn" data-act="ms-sel-copy" title="Ctrl+C">Copy</button><button class="btn" data-act="ms-sel-cut" title="Ctrl+X">Cut</button><button class="btn" data-act="ms-sel-dup">Duplicate</button><span class="ms-conv" role="group" aria-label="Change the ticked rows to"><span class="hint">Make</span><button class="btn" data-act="ms-sel-conv" data-v="head" title="Change the ticked rows into headings">Heading</button><button class="btn" data-act="ms-sel-conv" data-v="sub" title="Change the ticked rows into sub-headings">Sub-heading</button><button class="btn" data-act="ms-sel-conv" data-v="line" title="Change the ticked rows into lines">Line</button></span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste" title="Ctrl+V">Paste ${UI.msClip.items.length} below</button>`:''}${(()=>{const hs=msSelItems(id,m).filter(x=>x.head);return hs.length?`<button class="btn" data-act="ms-sel-coll" data-v="1" title="Minimise the selected headings">Minimise ${hs.length} heading${hs.length===1?'':'s'}</button><button class="btn" data-act="ms-sel-coll" data-v="0">Expand</button>`:''})()}<button class="btn danger-t" data-act="ms-sel-del" title="Delete key">Delete</button><button class="btn ghost" data-act="ms-sel-none" title="Esc">Clear selection</button>`:`<span class="hint">Tick rows (Shift-click for a range, Ctrl/⌘-click to add) to copy, cut, paste, duplicate, change into headings, sub-headings or lines, minimise or delete them. Ticking a heading ticks everything under it. Ctrl+C, Ctrl+X, Ctrl+V and Delete work too.</span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste">Paste ${UI.msClip.items.length} row${UI.msClip.items.length===1?'':'s'} at the end</button>`:''}`}${UI.msSelMsg?`<span class="hint" role="status">${esc(UI.msSelMsg)}</span>`:''}</div>`;
   const fill=`<div class="toolbar ms-fill"><b>Fill rate</b><span class="hint">Put one rate on every ${fOn?'line shown by the filter':'line'} for</span>${`<select class="f" id="ms_fill_s" data-ui="msFillS" aria-label="Supplier to fill" style="width:auto;min-width:170px;flex:0 0 auto">${m.suppliers.map((s,si)=>`<option value="${si}" ${si===fsi?'selected':''}>${esc(msSupName(m,si))}${si===ch?' (chosen)':''}</option>`).join('')}</select>`}
     <div class="cur"><input class="f num" id="ms_fill_v" data-ui="msFillV" inputmode="decimal" value="${esc(UI.msFillV||'')}" placeholder="Rate" aria-label="Rate to fill" style="width:110px"></div>
     <label class="hint"><input type="checkbox" data-ui-check="msFillE" ${UI.msFillE?'checked':''}> only lines with no rate yet</label>
@@ -7933,6 +7957,7 @@ document.addEventListener('click',async e=>{
     if(act==='ms-sel-paste'){msPasteClip(id);render();return}
     if(act==='ms-sel-dup'){const keep=UI.msClip;msCopySel(id,false);msPasteClip(id);const n=UI.msClip.items.length;UI.msClip=keep;UI.msSelMsg=`Duplicated ${n} row${n===1?'':'s'}.`;render();return}
     if(act==='ms-sel-coll'){const C=msCollSet(id);const hs=msSelItems(id,m).filter(x=>x.head);hs.forEach(x=>btn.dataset.v==='1'?C.add(x.id):C.delete(x.id));UI.msSelMsg=`${btn.dataset.v==='1'?'Minimised':'Expanded'} ${hs.length} heading${hs.length===1?'':'s'}.`;render();return}
+    if(act==='ms-sel-conv'){msConvSel(id,btn.dataset.v);render();return}
     if(act==='ms-sel-del'){msDelSel(id);render();return}
     if(act==='ms-sel-none'){msSel(id).clear();UI.msSelMsg='';render();return}
     if(act==='ms-bytype'){const f=btn.dataset.v==='desc'?'desc':'type';if(UI.msByType&&(UI.msByF||'type')===f)UI.msByType=false;else{if((UI.msByF||'type')!==f)UI.msTR={};UI.msByType=true;UI.msByF=f}UI.msTRMsg='';UI.msGX={};render();return}
