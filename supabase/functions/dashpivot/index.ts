@@ -85,17 +85,58 @@ async function apiForms(app: string, start: number, end: number) {
     if (r.status === 403) throw new Error('Sitemate says the API credentials can’t see this register. Check the Flowsite workspace is the Oxford one and has access to Dashpivot.');
     if (r.status === 404) throw new Error('Sitemate couldn’t find that Dashpivot register. Check the link pasted for this job.');
     if (r.status === 429) throw new Error('Sitemate is limiting requests right now. Try again in a minute.');
-    if (!r.ok) throw new Error(`Sitemate answered with an error (${r.status}).`);
+    if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); throw new Error(`Sitemate answered with an error (${r.status})` + (t ? `: ${t}` : '.')); }
     const j: any = await r.json();
     const page = Array.isArray(j.data) ? j.data : [];
     forms.push(...page);
     if (!sampled && page[0]) { sampled = true; await server.from('dp_api').update({ sample: { at: new Date().toISOString(), app, form: page[0] } }).eq('id', 1); }
     const next = j.links && j.links.next;
     if (!next || !page.length) return { forms, complete: true };
-    const n = new URL(next); if (!/(^|\.)sitemate\.com$/i.test(n.hostname) || n.protocol !== 'https:') return { forms, complete: false };
-    url = n.toString();
+    // Sitemate's own next link garbles the date filter (and is refused), so only its page cursor is used
+    const cur = (() => { try { return new URL(next).searchParams.get('pageCursor') || ''; } catch { return ''; } })();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(cur)) return { forms, complete: false };
+    q.set('pageCursor', cur); url = `${base}/apps/${app}/forms?${q}`;
   }
   return { forms, complete: false };
+}
+
+// a GET under the Dashpivot API, as JSON
+async function apiGet(path: string) {
+  let { token, base } = await apiToken(); let r = await fetch(base + path, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+  if (r.status === 401) { ({ token } = await apiToken(true)); r = await fetch(base + path, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }); }
+  if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); throw new Error(`Sitemate answered with an error (${r.status})` + (t ? `: ${t}` : '.')); }
+  return await r.json();
+}
+async function apiAll(path: string) {
+  const out: any[] = []; let cur = '';
+  for (let i = 0; i < 20; i++) {
+    const j: any = await apiGet(path + (path.includes('?') ? '&' : '?') + 'pageSize=100' + (cur ? `&pageCursor=${encodeURIComponent(cur)}` : ''));
+    const d = Array.isArray(j.data) ? j.data : []; out.push(...d);
+    const next = j.links && j.links.next; if (!next || !d.length) break;
+    try { cur = new URL(next).searchParams.get('pageCursor') || ''; } catch { cur = ''; } if (!cur) break;
+  }
+  return out;
+}
+// the job's Dashpivot folder (found by its job number, e.g. "OX64 - Mentmore"), the registers in its team folders, and which are
+// the Sign In or Out and Weekly Timesheet ones
+const regCache = new Map<string, { at: number; v: any }>();
+async function apiRegisters(job: string) {
+  const hit = regCache.get(job); if (hit && Date.now() - hit.at < 10 * 60000) return hit.v;
+  const num = job.replace(/^OX/, ''); const re = new RegExp(`\\bOX[-\\s]?0*${num}\\b`, 'i');
+  const roots = await apiAll('/folders'); let jobF: any = null;
+  for (const r of roots) { if (re.test(r.name || '') && r.state === 'active') { jobF = r; break; } const kids = await apiAll(`/folders/${r.id}/children`); jobF = kids.find((k: any) => re.test(k.name || '') && k.state === 'active'); if (jobF) break; }
+  if (!jobF) { const v = { job, folder: '', registers: [], apps: {} }; regCache.set(job, { at: Date.now(), v }); return v; }
+  const teams = (await apiAll(`/folders/${jobF.id}/children`)).filter((t: any) => t.state === 'active');
+  const registers: any[] = [];
+  for (const t of [jobF, ...teams]) {
+    let list: any[] = []; try { list = await apiAll(`/folders/${t.id}/apps`); } catch { continue; }
+    for (const a of list) if (a && a.state === 'active' && a.kind !== 'action' && /^[0-9a-f]{24}$/.test(a.id || '')) registers.push({ id: a.id, name: String(a.name || '').trim(), folder: t === jobF ? '' : String(t.name || '') });
+  }
+  const pick = (f: (n: string) => boolean) => (registers.find((r) => f(r.name)) || {}).id;
+  const apps: Record<string, string> = {};
+  const si = pick((n) => /^sign\s*in\s*(or|\/|&)?\s*(sign\s*)?out$/i.test(n)) || pick((n) => /sign\s*in.*out/i.test(n) && !/sub.?contract|labou?r|hire|induction/i.test(n));
+  const ts = pick((n) => /weekly\s*timesheet/i.test(n)); if (si) apps.signin = si; if (ts) apps.timesheet = ts;
+  const v = { job, folder: String(jobF.name || ''), registers, apps }; regCache.set(job, { at: Date.now(), v }); return v;
 }
 let sampled = false;
 const api = {
@@ -108,6 +149,7 @@ const api = {
   },
   clear: async () => { const { error } = await server.from('dp_api').delete().eq('id', 1); if (error) throw error; },
   forms: apiForms,
+  registers: apiRegisters,
   error: async (m: string) => { await server.from('dp_api').update({ last_error: m }).eq('id', 1); },
 };
 
@@ -116,6 +158,11 @@ Deno.serve((req: Request) => handle(req, {
   canSee: async (jwt: string, pid: string) => { const { data, error } = await asUser(jwt).rpc('can_see_project', { pid }); return !error && data === true; },
   isAdmin: async (jwt: string) => { const { data, error } = await asUser(jwt).rpc('is_admin'); return !error && data === true; },
   api,
+  cronKey: async () => { const { data } = await server.from('dp_cron').select('key').eq('id', 1).maybeSingle(); return (data && data.key) || ''; },
+  projects: async () => {
+    const { data, error } = await server.from('docs').select('path, data').eq('coll', 'projects'); if (error) throw error;
+    return (data || []).filter((r: any) => r.data && !r.data.removed).map((r: any) => ({ id: String(r.path).split('/').pop(), name: String(r.data.name || ''), job: String(r.data.job || '') }));
+  },
   scope: async (jwt: string) => { const { data } = await asUser(jwt).rpc('my_scope'); return (data as string) ?? ''; },
   db: {
     get: async (pid: string) => { const { data, error } = await server.from('dp_links').select('*').eq('project_id', pid).maybeSingle(); if (error) throw error; return data; },

@@ -362,6 +362,142 @@ export function apiTimesheets(forms, from, to) {
   return out;
 }
 
+
+/* ---------- any Dashpivot register -> a simple table (Pull a register, Timesheet tab) ----------
+   Each form becomes { id, num, at (created, ms), by, step, v: [one text per column] }; columns are the template's field names. */
+const dayTime = (ms) => { if (!isFinite(ms)) return ''; const q = localDayTime(ms); return q.time === '00:00' ? q.day : `${q.day} ${q.time}`; };
+function itemText(i) {
+  const k = String(i.kind || '');
+  if (/^(singleLineInput|multiLineInput|preFilledText|prefilledText)$/.test(k)) return txt(i.content ?? i.value);
+  if (k === 'category') return txt(i.selectedItems);
+  if (/^date/.test(k)) { const a = Date.parse(i.startDate || i.date || ''); const b = Date.parse(i.endDate || ''); return [dayTime(a), isFinite(b) && b !== a ? dayTime(b) : ''].filter(Boolean).join(' – '); }
+  if (k === 'yesNoCheckbox') return txt(i.checked);
+  if (k === 'location') { const d = Array.isArray(i.data) ? i.data[0] : i.data; const g = (d && d.location) || {}; return g.latitude != null ? `${(+g.latitude).toFixed(5)}, ${(+g.longitude).toFixed(5)}` : ''; }
+  if (k === 'signature') return i.signatureUrl ? 'Signed' : '';
+  if (k === 'signatureArray') { const n = (Array.isArray(i.signatures) ? i.signatures : Array.isArray(i.data) ? i.data : []).length; return n ? `${n} signed` : ''; }
+  if (k === 'photo' || k === 'sketch') { const n = (Array.isArray(i.photos) ? i.photos : Array.isArray(i.data) ? i.data : []).length; return n ? `${n} photo${n === 1 ? '' : 's'}` : ''; }
+  if (k === 'table' || k === 'prefilledTable' || k === 'signonTable') { const n = (Array.isArray(i.rows) ? i.rows : []).length; return n ? `${n} row${n === 1 ? '' : 's'}` : ''; }
+  if (k === 'actions') { const n = (Array.isArray(i.actions) ? i.actions : Array.isArray(i.data) ? i.data : []).length; return n ? `${n} action${n === 1 ? '' : 's'}` : ''; }
+  return txt(i.value ?? i.content ?? i.data);
+}
+const SKIP_KIND = /^(pageBreak|repeatingGroup)$/;
+export function apiGeneric(forms) {
+  const cols = []; const at = new Map(); const out = [];
+  for (const f of forms || []) {
+    const id = String((f && f.id) || '').toLowerCase(); if (!HEX24.test(id)) continue;
+    const vals = {};
+    for (const i of itemsOf(f)) {
+      if (SKIP_KIND.test(i.kind || '')) continue;
+      const name = str(i.description || i.kind, 80) || 'Field';
+      let key = name; let n = 2; while (vals[key] !== undefined) key = `${name} (${n++})`;
+      if (!at.has(key)) { if (cols.length >= 30) continue; at.set(key, cols.length); cols.push(key); }
+      vals[key] = str(itemText(i), 200);
+    }
+    const c = Array.isArray(f.columns) ? f.columns : [];
+    const step = c.length && f.isInColumn ? str((c[f.isInColumn - 1] && (c[f.isInColumn - 1].name || c[f.isInColumn - 1].title)) || `Step ${f.isInColumn}`, 60) : '';
+    out.push({ id, num: str(f.automatedFormNumber, 80), at: Date.parse(f.createdAt) || 0, by: nameOf(f), step, vals });
+  }
+  return { cols, forms: out.map((r) => ({ id: r.id, num: r.num, at: r.at, by: r.by, step: r.step, v: cols.map((k) => r.vals[k] ?? '') })) };
+}
+// keep what's there, add what was read (same form replaces), older than 200 days dropped, at most 3000 forms per register
+export function mergeReg(old, add, name, now) {
+  const R = Object.assign({ name: '', cols: [], forms: [] }, old || {});
+  const cols = Array.isArray(R.cols) ? R.cols.slice() : [];
+  for (const k of add.cols) if (!cols.includes(k) && cols.length < 40) cols.push(k);
+  const remap = (cs, v) => cols.map((k) => { const i = cs.indexOf(k); return i >= 0 ? (v[i] ?? '') : ''; });
+  const M = new Map(); const cut = now - 200 * DAY_MS;
+  for (const f of Array.isArray(R.forms) ? R.forms : []) if (f && f.id && f.at > cut) M.set(f.id, { ...f, v: remap(R.cols || [], f.v || []) });
+  for (const f of add.forms) M.set(f.id, { ...f, v: remap(add.cols, f.v) });
+  const forms = [...M.values()].sort((a, b) => a.at - b.at).slice(-3000);
+  return { name: str(name || R.name, 120), cols, forms, pulls: R.pulls || {} };
+}
+export function regBetween(R, from, to) {
+  if (!R) return null;
+  const forms = (R.forms || []).filter((f) => { const d = localDayTime(f.at).day; return (!from || d >= from) && (!to || d <= to); });
+  return { name: R.name, cols: R.cols || [], forms, pulls: pullsBetween(R.pulls, from, to) };
+}
+
+
+export const jobOf = (v) => { const m = String(v || '').toUpperCase().match(/\bOX[-\s]?0*(\d{2,4})\b/); return m ? 'OX' + m[1] : ''; };
+const startOf = (d) => instantOf({ y: +d.slice(0, 4), m: +d.slice(5, 7), d: +d.slice(8, 10), h: 0, mi: 0, s: 0, off: null });
+// read one register's forms made in a range of days, and keep them with the job
+async function pullReg(deps, pid, app, name, from, to, now) {
+  const R0 = await deps.api.forms(app, startOf(from) - DAY_MS, Math.min(startOf(to) + 2 * DAY_MS, now + DAY_MS));
+  const G = apiGeneric(R0.forms);
+  G.forms = G.forms.filter((f) => { const d = localDayTime(f.at).day; return d >= from && d <= to; });
+  const row0 = await deps.db.get(pid);
+  const C = Object.assign({}, (row0 && row0.cache) || {}); const regs = Object.assign({}, C.regs || {});
+  const R = mergeReg(regs[app], G, name || ((C.regsel || []).find((r) => r.id === app) || {}).name, now);
+  const nowIso = new Date(now).toISOString(); const P = Object.assign({}, R.pulls || {}); const today = localDayTime(now).day; const cut = localDayTime(now - 200 * DAY_MS).day;
+  for (const d of daysFrom(from, to)) if (d <= today) P[d] = nowIso; for (const d of Object.keys(P)) if (d < cut) delete P[d]; R.pulls = P;
+  regs[app] = R; C.regs = regs; if (!Array.isArray(C.events)) C.events = [];
+  if (row0) await deps.db.patch(pid, { cache: C });
+  else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: null, last_error: '', updated_at: nowIso, updated_by: null });
+  return Object.assign(R, { _read: R0.forms.length });
+}
+
+/* ---------- pulling by itself (server, every half hour) ----------
+   For every job (any project whose name or job number has OX…, new ones too) whose Dashpivot folder is found: sign-ins for any of
+   the last 14 days never pulled or pulled while the day was still going, and today about every hour from 7 am to 8 pm; the Weekly
+   Timesheet for this week and last week about every 6 hours; and each register picked for the job, the last 7 days, about every
+   hour. Stops before the server's time limit and carries on next time. */
+const AUTO_DAYS = 14;
+export function autoNeed(pulls, now, hourly) {
+  const today = localDayTime(now).day; const hr = +localDayTime(now).time.slice(0, 2); const need = [];
+  for (let i = AUTO_DAYS - 1; i >= 0; i--) {
+    const d = localDayTime(now - i * DAY_MS).day; const at = pulls && pulls[d];
+    if (d === today) { if (hr < 7) continue; const last = at ? Date.parse(at) : 0; if (!last || now - last > (hourly || 55 * 60000)) need.push(d); }
+    else { const w = at ? Date.parse(at) : 0; const pulledDay = w ? localDayTime(w).day : ''; if (!w || pulledDay < d || (pulledDay === d && +localDayTime(w).time.slice(0, 2) < 20)) need.push(d); }
+  }
+  return need;
+}
+export async function runAuto(deps, now) {
+  const t0 = Date.now(); const left = () => 110000 - (Date.now() - t0); const log = [];
+  const st = await deps.api.status(); if (!st.configured) return { skipped: 'not connected' };
+  const projects = await deps.projects();
+  for (const p of projects) {
+    if (left() < 20000) { log.push('stopped for time'); break; }
+    const job = jobOf(p.job) || jobOf(p.name); if (!job) continue;
+    try {
+      const row0 = await deps.db.get(p.id);
+      if (row0 && /^https:/i.test(row0.url)) continue;
+      const C0 = (row0 && row0.cache) || {};
+      let apps = appsOf(C0);
+      if (!apps.signin || !apps.timesheet) { const R = await deps.api.registers(job); apps = Object.assign({}, R.apps || {}, apps); }
+      const did = [];
+      const need = apps.signin ? autoNeed(C0.pulls, now) : [];
+      if (need.length) {
+        const from = need[0]; const to = need[need.length - 1];
+        const R = await deps.api.forms(apps.signin, startOf(from) - DAY_MS, Math.min(startOf(to) + 2 * DAY_MS, now + DAY_MS));
+        await savePush(deps, p.id, await deps.db.get(p.id), { from, to, events: apiSignins(R.forms, from, to), apps }, null, now);
+        did.push(`sign-ins ${from}…${to}`);
+      }
+      const A = (await deps.db.get(p.id) || {}).cache || {}; const auto = Object.assign({}, A.auto || {});
+      if (apps.timesheet && left() > 15000 && (!auto.ts || now - Date.parse(auto.ts) > 6 * 3600e3)) {
+        const td = localDayTime(now).day; const wd = (new Date(td + 'T00:00:00Z').getUTCDay() + 6) % 7; const mon = localDayTime(startOf(td) + 12 * 3600e3 - (wd + 7) * DAY_MS).day; const to = localDayTime(now).day;
+        const R = await deps.api.forms(apps.timesheet, startOf(mon) - 14 * DAY_MS, now + DAY_MS);
+        await savePush(deps, p.id, await deps.db.get(p.id), { timesheets: apiTimesheets(R.forms, mon, to), apps }, null, now);
+        auto.ts = new Date(now).toISOString(); did.push('timesheets');
+      }
+      for (const r of (A.regsel || [])) {
+        if (left() < 15000) break;
+        const last = auto['reg:' + r.id];
+        if (last && now - Date.parse(last) < 55 * 60000) continue;
+        const to = localDayTime(now).day; const from = localDayTime(now - 6 * DAY_MS).day;
+        await pullReg(deps, p.id, r.id, r.name, from, to, now);
+        auto['reg:' + r.id] = new Date(now).toISOString(); did.push(r.name);
+      }
+      auto.at = new Date(now).toISOString(); auto.err = '';
+      const fin = await deps.db.get(p.id); if (fin) await deps.db.patch(p.id, { cache: Object.assign({}, fin.cache || {}, { auto }) });
+      if (did.length) log.push(`${job}: ${did.join(', ')}`);
+    } catch (e) {
+      const m = String((e && e.message) || e).slice(0, 200); log.push(`${job}: ${m}`);
+      try { const fin = await deps.db.get(p.id); if (fin) await deps.db.patch(p.id, { cache: Object.assign({}, fin.cache || {}, { auto: Object.assign({}, (fin.cache || {}).auto || {}, { err: m, at: new Date(now).toISOString() }) }) }); } catch { /* next time */ }
+    }
+  }
+  return { log };
+}
+
 /* ---------- the request handler ---------- */
 // deps: getUser(jwt) -> user|null, canSee(jwt, pid) -> bool, scope(jwt) -> 'all'|'packages'|..., db.get/put/patch/del, fetchUrl(url, cred, etag) -> {status,text,etag,type}, now()
 export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -384,9 +520,44 @@ async function pull(row, deps, useEtag) {
   return { P, etag: r.etag || '' };
 }
 
+
+// what was read from Dashpivot (by the desktop app, the server, or the Claude page): sign-ins for some days, Weekly Timesheet forms, the job's app ids
+async function savePush(deps, pid, row0, b, by, now) {
+  const from = day(b.from); const to = day(b.to) || from;
+  const hasEv = Array.isArray(b.events); const hasTs = Array.isArray(b.timesheets);
+  const nowIso = new Date(now).toISOString();
+  const C = Object.assign({}, (row0 && row0.cache) || {});
+  const E = hasEv ? cleanEvents(b.events, now, from, to) : { events: [], why: {}, dropped: 0 };
+  if (hasEv) {
+    C.events = mergeEvents(C.events, E.events, now);
+    const today = localDayTime(now).day; const P = Object.assign({}, C.pulls || {}); const cut = localDayTime(now - 200 * DAY_MS).day;
+    for (const d of daysFrom(from, to)) if (d <= today) P[d] = nowIso;
+    for (const d of Object.keys(P)) if (d < cut) delete P[d];
+    C.pulls = P;
+  }
+  let T = [];
+  if (hasTs) { T = cleanTimesheets(b.timesheets); C.timesheets = mergeTimesheets(C.timesheets, T, now); }
+  if (b.apps && typeof b.apps === 'object') {
+    const A = Object.assign({}, C.apps || {});
+    for (const k of ['signin', 'timesheet']) { const v = String(b.apps[k] || '').toLowerCase(); if (HEX24.test(v)) A[k] = v; }
+    C.apps = A;
+  }
+  if (!Array.isArray(C.events)) C.events = [];
+  if (row0) await deps.db.patch(pid, { cache: C, fetched_at: hasEv || hasTs ? nowIso : row0.fetched_at, last_error: '', updated_by: by });
+  else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: hasEv || hasTs ? nowIso : null, last_error: '', updated_at: nowIso, updated_by: by });
+  return { E, T, C, nowIso };
+}
+
 export async function handle(req, deps) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+  const cron = req.headers.get('x-cron-key') || '';
+  if (cron) {
+    const ok = deps.cronKey ? await deps.cronKey().catch(() => '') : '';
+    if (!ok || cron !== ok) return json({ error: 'Not allowed.' }, 403);
+    const now = deps.now ? deps.now() : Date.now();
+    try { return json(await runAuto(deps, now)); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 500); }
+  }
   const jwt = String(req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const user = jwt ? await deps.getUser(jwt).catch(() => null) : null;
   if (!user) return json({ error: 'Sign in to the app first.' }, 401);
@@ -451,26 +622,7 @@ export async function handle(req, deps) {
       if (hasEv && (!from || to < from || daysFrom(from, to).length > 62)) return json({ error: 'Say which days were read (at most 62).' }, 400);
       const row0 = await deps.db.get(pid);
       if (row0 && /^https:/i.test(row0.url)) return json({ error: 'This job reads its sign-ins from a Flowsite file. Unlink Flowsite (Link settings) to pull from Dashpivot here instead.' }, 409);
-      const nowIso = new Date(now).toISOString();
-      const C = Object.assign({}, (row0 && row0.cache) || {});
-      const E = hasEv ? cleanEvents(b.events, now, from, to) : { events: [], why: {}, dropped: 0 };
-      if (hasEv) {
-        C.events = mergeEvents(C.events, E.events, now);
-        const today = localDayTime(now).day; const P = Object.assign({}, C.pulls || {}); const cut = localDayTime(now - 200 * DAY_MS).day;
-        for (const d of daysFrom(from, to)) if (d <= today) P[d] = nowIso;
-        for (const d of Object.keys(P)) if (d < cut) delete P[d];
-        C.pulls = P;
-      }
-      let T = [];
-      if (hasTs) { T = cleanTimesheets(b.timesheets); C.timesheets = mergeTimesheets(C.timesheets, T, now); }
-      if (b.apps && typeof b.apps === 'object') {
-        const A = Object.assign({}, C.apps || {});
-        for (const k of ['signin', 'timesheet']) { const v = String(b.apps[k] || '').toLowerCase(); if (HEX24.test(v)) A[k] = v; }
-        C.apps = A;
-      }
-      if (!Array.isArray(C.events)) C.events = [];
-      if (row0) await deps.db.patch(pid, { cache: C, fetched_at: hasEv || hasTs ? nowIso : row0.fetched_at, last_error: '', updated_by: user.id });
-      else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: hasEv || hasTs ? nowIso : null, last_error: '', updated_at: nowIso, updated_by: user.id });
+      const { E, T, C, nowIso } = await savePush(deps, pid, row0, b, user.id, now);
       return json({ ok: true, saved: E.events.length, dropped: E.dropped, why: E.why, timesheets: T.length, fetchedAt: nowIso, pulls: pullsBetween(C.pulls, from, to), apps: appsOf(C) });
     }
     /* ---------- reading Dashpivot from the server (Sitemate Open API) ----------
@@ -493,12 +645,44 @@ export async function handle(req, deps) {
       catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 400); }
       return json({ configured: true, subdomain });
     }
+    if (act === 'registers') {
+      // the registers in this job's Dashpivot folder, to pick from
+      if (!deps.api || !(await deps.api.status()).configured) return json({ error: 'Dashpivot isn’t connected for the website yet.', notConfigured: true }, 400);
+      const job = jobOf(b.job);
+      if (!job) return json({ error: 'This job has no job number in Project details (e.g. OX63), so its Dashpivot folder can’t be found.' }, 400);
+      try { return json(await deps.api.registers(job)); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 502); }
+    }
+    if (act === 'regsel') {
+      // the registers chosen for this job (shown on the Timesheet tab, and pulled by the automatic run)
+      const sel = (Array.isArray(b.sel) ? b.sel : []).slice(0, 20).map((r) => ({ id: String((r && r.id) || '').toLowerCase(), name: str(r && r.name, 120), folder: str(r && r.folder, 80) })).filter((r) => HEX24.test(r.id));
+      const row0 = await deps.db.get(pid);
+      const C = Object.assign({}, (row0 && row0.cache) || {}); C.regsel = sel; if (!Array.isArray(C.events)) C.events = [];
+      if (row0) await deps.db.patch(pid, { cache: C });
+      else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: null, last_error: '', updated_at: new Date(now).toISOString(), updated_by: user.id });
+      return json({ sel });
+    }
+    if (act === 'regget') {
+      const row = await deps.db.get(pid); const C = (row && row.cache) || {};
+      const from = day(b.from); const to = day(b.to);
+      const regs = {}; for (const r of C.regsel || []) regs[r.id] = regBetween((C.regs || {})[r.id], from, to) || { name: r.name, cols: [], forms: [], pulls: {} };
+      return json({ sel: C.regsel || [], regs, auto: (C.auto || null) });
+    }
+    if (act === 'regpull') {
+      if (!deps.api || !(await deps.api.status()).configured) return json({ error: 'Dashpivot isn’t connected for the website yet.', notConfigured: true }, 400);
+      const app = String(b.app || '').toLowerCase(); const from = day(b.from); const to = day(b.to) || from;
+      if (!HEX24.test(app)) return json({ error: 'Pick a register first.' }, 400);
+      if (!from || to < from || daysFrom(from, to).length > 62) return json({ error: 'Say which days to read (at most 62).' }, 400);
+      try {
+        const R = await pullReg(deps, pid, app, str(b.name, 120), from, to, now);
+        return json({ reg: regBetween(R, from, to), read: R._read });
+      } catch (e) { const m = String((e && e.message) || e).slice(0, 300); return json({ error: m }, 502); }
+    }
     if (act === 'apiread') {
       if (!deps.api) return json({ error: 'Reading Dashpivot from the server isn’t set up.' }, 400);
       const st = await deps.api.status();
       if (!st || !st.configured) return json({ error: 'Dashpivot isn’t connected for the website yet. An admin can connect it with the Flowsite developer credentials.', notConfigured: true }, 400);
       const kind = String(b.kind || '');
-      if (kind === 'find') return json({ apps: {} });
+      if (kind === 'find') { const job = jobOf(b.job); if (!job) return json({ apps: {} }); try { const R = await deps.api.registers(job); return json({ apps: R.apps || {} }); } catch (e) { return json({ apps: {}, error: String((e && e.message) || e).slice(0, 200) }); } }
       const app = String(b.app || '').toLowerCase(); const from = day(b.from); const to = day(b.to) || from;
       if (!HEX24.test(app)) return json({ error: 'No Dashpivot register for this job yet. Paste its link.' }, 400);
       if (!from || to < from || daysFrom(from, to).length > 62) return json({ error: 'Say which days to read (at most 62).' }, 400);
