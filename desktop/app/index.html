@@ -3433,16 +3433,133 @@ async function sitePhotos(files){if(!assets&&!HOSTED){UI.siteMsg='Photos can be 
    phones show what was last pulled. A job can instead read a Flowsite "Hosted Source for Excel" file (link, username and password
    kept by the server function). Each day shows who signed in and out, their time on site, and how that compares with the hours
    entered on this page. Works on the website and the desktop app (the Claude version has no server sign-in). */
+/* ---------- Dashpivot in the Claude page (Sitemate connector) ----------
+   The Claude page can't reach the "dashpivot" server function, so here "Pull from Dashpivot" reads the job's Sign In or Out and
+   Weekly Timesheet forms through the viewer's Sitemate connector, and keeps them in the same shared store (public.dp_links, through
+   the Supabase connector) that the desktop app fills, so the website, the desktop app and phones see the same sign-ins. */
+const DPC_TZ='Australia/Sydney';let DPC_FMT=null;
+function dpcParts(ms){DPC_FMT=DPC_FMT||new Intl.DateTimeFormat('en-AU',{timeZone:DPC_TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const p={};for(const x of DPC_FMT.formatToParts(new Date(ms)))p[x.type]=x.value;return {day:`${p.year}-${p.month}-${p.day}`,time:`${String(+p.hour%24).padStart(2,'0')}:${p.minute}`}}
+const dpcDay=ms=>dpcParts(ms).day;
+const dpcStamp=ms=>{const d=new Date(ms);if(isNaN(d))return '';return d.toLocaleString('en-US',{timeZone:DPC_TZ,month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).replace(/,(?= \d{1,2}:)/,'')};
+const dpcDate=ms=>{const d=new Date(ms);if(isNaN(d))return '';return d.toLocaleDateString('en-US',{timeZone:DPC_TZ,month:'short',day:'numeric',year:'numeric'})};
+const DPC_HEX=/^[0-9a-f]{24}$/;const DPC_DAY=86400000;
+const dpcStr=(v,n)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);
+const dpcLit=v=>"'"+String(v).replace(/'/g,"''")+"'";
+function dpcDays(from,to){const out=[];for(let d=from;d&&d<=to&&out.length<400;d=isoAddDays(d,1))out.push(d);return out}
+const dpcApps=C=>{const a=(C&&C.apps)||{},r={};if(DPC_HEX.test(a.signin||''))r.signin=a.signin;if(DPC_HEX.test(a.timesheet||''))r.timesheet=a.timesheet;return r};
+async function dpcRow(pid){const r=await window.__dpSql(`select url, filter, cache, fetched_at::text as fetched_at, updated_at::text as updated_at, last_error from public.dp_links where project_id = ${dpcLit(pid)}`);
+  const x=r[0];if(!x)return null;if(typeof x.cache==='string')try{x.cache=JSON.parse(x.cache)}catch(e){x.cache=null}return x}
+/* the same answers the server function gives, worked out here over SQL */
+async function dpcCall(body,pid){const act=String(body.action||'');const now=Date.now();
+  if(!/^[A-Za-z0-9_-]{1,64}$/.test(pid))throw new Error('Unknown project.');
+  if(act==='status'){const row=await dpcRow(pid);if(!row)return {linked:false};const flow=/^https:/i.test(row.url);
+    return {linked:true,source:flow?'flowsite':'claude',host:flow?(()=>{try{return new URL(row.url).hostname}catch(e){return ''}})():'',filter:row.filter||'',updatedAt:row.updated_at,fetchedAt:row.fetched_at,lastError:row.last_error||'',apps:dpcApps(row.cache)}}
+  if(act==='events'){const row=await dpcRow(pid);if(!row)return {linked:false};const C=row.cache;const flow=/^https:/i.test(row.url);
+    if(!C)return {linked:true,error:flow?'Flowsite is read by the website and desktop app; open one of them to refresh it.':'No sign-ins read yet.'};
+    const from=body.from||'',to=body.to||'';
+    const events=[];for(const e of C.events||[]){const p=dpcParts(e[3]);if((from&&p.day<from)||(to&&p.day>to))continue;
+      events.push({id:e[0],name:e[1],type:e[2],at:new Date(e[3]).toISOString(),day:p.day,time:p.time,lat:e[4],lng:e[5],ver:e[6],upd:e[7]})}
+    const timesheets=(C.timesheets||[]).filter(t=>t&&t.from&&!((from&&(t.to||t.from)<from)||(to&&t.from>to))).sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);
+    const pulls={};for(const [d,t] of Object.entries(C.pulls||{}))if((!from||d>=from)&&(!to||d<=to))pulls[d]=t;
+    return {linked:true,source:flow?'flowsite':'claude',events,timesheets,pulls,apps:dpcApps(C),fetchedAt:row.fetched_at,error:'',columns:C.columns,detected:C.detected,total:C.total,skipped:C.skipped,why:C.why}}
+  if(act==='push'){const from=body.from||'',to=body.to||from;const hasEv=Array.isArray(body.events),hasTs=Array.isArray(body.timesheets);
+    if(hasEv&&(!from||to<from||dpcDays(from,to).length>62))throw new Error('Say which days were read (at most 62).');
+    const row0=await dpcRow(pid);if(row0&&/^https:/i.test(row0.url))throw new Error('This job reads its sign-ins from a Flowsite file. Unlink Flowsite (Link settings) to pull from Dashpivot here instead.');
+    const nowIso=new Date(now).toISOString();const C=Object.assign({},(row0&&row0.cache)||{});const why={};const no=k=>{why[k]=(why[k]||0)+1};let saved=0;
+    if(hasEv){const add=[];for(const e of body.events.slice(0,5000)){const id=String(e&&e[0]||'').toLowerCase(),name=dpcStr(e&&e[1],120),type=e&&e[2],at=Number(e&&e[3]);
+        if(!DPC_HEX.test(id)){no('no form ID');continue}if(!name){no('no name');continue}if(type!=='in'&&type!=='out'){no('no in/out');continue}
+        if(!isFinite(at)||at<now-400*DPC_DAY||at>now+2*DPC_DAY){no('time out of range');continue}const d=dpcDay(at);if(d<from||d>to){no('outside the days asked for');continue}
+        let lat=e[4]==null||e[4]===''?null:Number(e[4]),lng=e[5]==null||e[5]===''?null:Number(e[5]);if(!(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)){lat=null;lng=null}
+        add.push([id,name,type,Math.round(at),lat==null?null:Math.round(lat*1e6)/1e6,lng==null?null:Math.round(lng*1e6)/1e6,dpcStr(e[6],12),dpcStr(e[7],40)])}
+      const M=new Map(),cut=now-200*DPC_DAY;for(const e of Array.isArray(C.events)?C.events:[]){if(!Array.isArray(e)||!(e[3]>cut))continue;M.set(e[0]?'id:'+e[0]:'x:'+e[1]+'|'+e[2]+'|'+e[3],e)}
+      for(const e of add)M.set('id:'+e[0],e);C.events=[...M.values()].sort((a,b)=>a[3]-b[3]);saved=add.length;
+      const today=dpcDay(now),cd=dpcDay(now-200*DPC_DAY),P=Object.assign({},C.pulls||{});for(const d of dpcDays(from,to))if(d<=today)P[d]=nowIso;for(const d of Object.keys(P))if(d<cd)delete P[d];C.pulls=P}
+    let nts=0;if(hasTs){const M=new Map(),cut=dpcDay(now-200*DPC_DAY);for(const t of Array.isArray(C.timesheets)?C.timesheets:[])if(t&&t.id&&String(t.from||'')>=cut)M.set(t.id,t);
+      for(const t of body.timesheets.slice(0,30)){const id=String(t&&t.id||'').toLowerCase();if(!DPC_HEX.test(id)||!/^\d{4}-\d{2}-\d{2}$/.test(t.from||''))continue;const tt=/^\d{4}-\d{2}-\d{2}$/.test(t.to||'')&&t.to>=t.from?t.to:t.from;
+        M.set(id,{id,from:t.from,to:tt,created:dpcStr(t.created,40),upd:dpcStr(t.upd,40),signed:!!t.signed,rows:(Array.isArray(t.rows)?t.rows:[]).slice(0,400).filter(r=>Array.isArray(r)&&r.length>=9).map(r=>r.slice(0,10).map(x=>dpcStr(x,120))).filter(r=>r[1])});nts++}
+      C.timesheets=[...M.values()].sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)}
+    if(body.apps&&typeof body.apps==='object'){const A=Object.assign({},C.apps||{});for(const k of ['signin','timesheet']){const v=String(body.apps[k]||'').toLowerCase();if(DPC_HEX.test(v))A[k]=v}C.apps=A}
+    if(!Array.isArray(C.events))C.events=[];
+    const cj=dpcLit(JSON.stringify(C))+'::jsonb',fa=hasEv||hasTs?dpcLit(nowIso)+'::timestamptz':null;
+    if(row0)await window.__dpSql(`update public.dp_links set cache = ${cj}${fa?`, fetched_at = ${fa}`:''}, last_error = '' where project_id = ${dpcLit(pid)} returning project_id`);
+    else await window.__dpSql(`insert into public.dp_links (project_id, url, username, password, filter, etag, cache, fetched_at, last_error, updated_at) values (${dpcLit(pid)}, 'pull:dashpivot', '', '', '', '', ${cj}, ${fa||'null'}, '', now()) on conflict (project_id) do update set cache = excluded.cache, fetched_at = coalesce(excluded.fetched_at, public.dp_links.fetched_at), last_error = '' returning project_id`);
+    const pulls={};for(const [d,t] of Object.entries(C.pulls||{}))if(d>=from&&d<=to)pulls[d]=t;
+    const dropped=Object.values(why).reduce((a,b)=>a+b,0);return {ok:true,saved,dropped,why,timesheets:nts,fetchedAt:nowIso,pulls,apps:dpcApps(C)}}
+  if(act==='regget'){const row=await dpcRow(pid);const C=(row&&row.cache)||{};const from=body.from||'',to=body.to||'';const regs={};
+    for(const r of C.regsel||[]){const R=(C.regs||{})[r.id]||{name:r.name,cols:[],forms:[]};regs[r.id]={name:R.name||r.name,cols:R.cols||[],forms:(R.forms||[]).filter(f=>{const d=dpcDay(f.at);return(!from||d>=from)&&(!to||d<=to)}),pulls:R.pulls||{}}}
+    return {sel:C.regsel||[],regs,auto:C.auto||null}}
+  if(act==='unlink'){await window.__dpSql(`delete from public.dp_links where project_id = ${dpcLit(pid)} returning project_id`);return {linked:false}}
+  throw new Error(act==='save'?'Flowsite links are set up on the website or desktop app.':'Unknown action.')}
+
+/* reading Dashpivot through the Sitemate connector, in the same shape the desktop app's Dashpivot window gives */
+const DPC_MSG={server_not_connected:'The Sitemate connector isn’t connected. Add it in Claude Settings → Connectors, then try again.',needs_reauth:'Your Sitemate connector needs signing in again: reconnect it in Claude Settings → Connectors.',
+  not_in_manifest:'Sitemate isn’t allowed for this page. Allow it when Claude asks, or from this page’s Permissions menu.',approval_required:'Claude needs your approval to use Sitemate here. Try again and choose Allow.',
+  consent_required:'Claude needs your approval to use Sitemate here. Try again and choose Allow.',selection_required:'You have more than one Sitemate connector. Choose one when Claude asks, then try again.',
+  blocked_by_policy:'Your organisation’s settings block Sitemate for this page.',server_unavailable:'Sitemate didn’t answer just now. Try again in a moment.'};
+const dpcCid=()=>{try{return crypto.randomUUID()}catch(e){return 'opr-'+Date.now()}};
+async function dpcTool(tool,input){const mcp=window.__dpMcp;if(!mcp)throw new Error('This view can’t use connectors.');let r;
+  try{r=await mcp.callTool('Sitemate',tool,input,{cache:false})}catch(e){throw new Error(DPC_MSG[e&&e.code]||('Sitemate: '+String((e&&e.message)||e).slice(0,200)))}
+  let pl=r&&r.payload;if(typeof pl==='string'){try{pl=JSON.parse(pl)}catch(e){throw new Error('Sitemate: '+pl.slice(0,200))}}
+  if(!pl&&r&&Array.isArray(r.content)){const t=r.content.find(c=>c&&c.type==='text');if(t)try{pl=JSON.parse(t.text)}catch(e){throw new Error('Sitemate: '+String(t.text).slice(0,200))}}
+  if(pl&&pl.error)throw new Error('Sitemate: '+String(pl.error.message||pl.error).slice(0,200));return pl||{}}
+const dpcUtc=(d,days)=>new Date(Date.parse(isoAddDays(d,days)+'T00:00:00Z')-11*3600e3).toISOString();
+async function dpcApp(id,cid){const d=await dpcTool('dashpivot_get_templates',{appIds:[id],intent:'Look up a job’s Dashpivot register for Oxford Project Reporting',conversationId:cid});
+  const a=((d.data&&d.data.apps)||d.apps||[]).find(x=>x._id===id)||((d.data&&d.data.apps)||d.apps||[])[0];if(!a||!a._path)throw new Error('Couldn’t open that Dashpivot register through Sitemate. Check the link, and that you can see it in Dashpivot.');return a}
+/* every form of an app made between two days, newest first, 10 at a time */
+async function dpcForms(path,input,cid,onPage,max){const out=[];let cur=null;
+  for(let i=0;i<(max||60);i++){const d=await dpcTool('dashpivot_get_forms',Object.assign({_path:[path],pageSize:10,intent:'Read Dashpivot forms for Oxford Project Reporting (Site diary & hours)',conversationId:cid},input,cur?{pageCursor:cur}:{}));
+    const apps=d.apps||(d.data&&d.data.apps)||[];for(const g of apps)for(const f of g.forms||[])out.push({f,fields:g.fields||[]});if(onPage)onPage(out.length);
+    const pd=d.pageDetails||{};if(pd.isLastPage!==false||!pd.cursor)return {forms:out,complete:true};cur=pd.cursor}
+  return {forms:out,complete:false}}
+const DPC_BRIDGE={claude:true,_cb:null,
+  onProgress(f){this._cb=f;return ()=>{if(this._cb===f)this._cb=null}},
+  _tell(p){try{this._cb&&this._cb(p)}catch(e){}},
+  async pull(o){const cid=dpcCid();
+    if(o.kind==='find'){this._tell({step:'finding'});const job=String(o.job||'').toUpperCase();
+      const ws=await dpcTool('dashpivot_get_workspace_structure',{intent:'Find the workspace for Oxford Project Reporting',conversationId:cid});const W=(ws.data&&ws.data.workspaces)||ws.workspaces||[];
+      const num=(job.match(/\d+/)||[''])[0];const re=new RegExp('\\bOX[-\\s]?0*'+num+'\\b','i');const apps={};
+      for(const w of W){const ps=await dpcTool('dashpivot_get_workspace_structure',{_path:[w._path],nameFilter:num,intent:'Find the job’s Dashpivot folder by job number',conversationId:cid});
+        const P=((ps.data&&ps.data.projects)||ps.projects||[]).filter(p=>re.test(p.name||''));
+        for(const p of P){const L=[];for(const nm of ['Sign In','Weekly Timesheet']){const t=await dpcTool('dashpivot_get_templates',{_path:[p._path],appName:nm,intent:'Find the job’s Sign In or Out and Weekly Timesheet registers',conversationId:cid});
+            L.push(...((t.data&&t.data.apps)||t.apps||[]).filter(a=>a.kind!=='action'&&a._id&&String(a._path||'').split('/').length>4))}
+          const si=L.find(a=>/sign\s*in\s*(or|\/|&)?\s*out/i.test(a.name||'')&&!/sub.?contract|labour|hire|induction/i.test(a.name||''));const ts=L.find(a=>/weekly\s*timesheet/i.test(a.name||''));
+          if(si&&!apps.signin)apps.signin=si._id;if(ts&&!apps.timesheet)apps.timesheet=ts._id}
+        if(apps.signin)break}
+      return {apps}}
+    if(o.kind==='signins'){this._tell({step:'opening'});const a=await dpcApp(o.app,cid);
+      const F=a.fields||[];const cat=F.find(f=>f.kind==='category'&&/sign/i.test(f.label||''))||F.find(f=>f.kind==='category');const loc=F.find(f=>f.kind==='location');
+      this._tell({step:'reading',forms:0});
+      const R=await dpcForms(a._path,{createdDate:{after:dpcUtc(o.from,-1),before:dpcUtc(o.to,2)},fieldIds:[cat&&cat._id,loc&&loc._id].filter(Boolean)},cid,n=>this._tell({step:'reading',forms:n}));
+      const events=[];for(const {f,fields} of R.forms){const iC=fields.findIndex(x=>x.kind==='category'),iL=fields.findIndex(x=>x.kind==='location');
+        const cv=iC>=0?f.values[iC]:null;const txt=(Array.isArray(cv)?cv.map(x=>x&&x.value).join(' '):String(cv||'')).toLowerCase();
+        const type=/out/.test(txt)?'out':/in/.test(txt)?'in':'';const L=iL>=0?f.values[iL]:null;const ll=L&&L.location;
+        const at=Date.parse((L&&L.capturedAt)||f.created);if(!type||!isFinite(at))continue;const d=dpcDay(at);if(d<o.from||d>o.to)continue;
+        const name=f.by||(L&&L.user?[L.user.firstName,L.user.lastName].filter(Boolean).join(' '):'');
+        events.push([String(f.formId||'').toLowerCase(),name,type,at,ll?ll.latitude:null,ll?ll.longitude:null,'',dpcDate(Date.parse(f.created))])}
+      return {events:events.sort((x,y)=>x[3]-y[3]),complete:R.complete}}
+    if(o.kind==='timesheets'){this._tell({step:'timesheets'});const a=await dpcApp(o.app,cid);const F=a.fields||[];
+      const date=F.find(f=>f.kind==='date'),tabs=F.filter(f=>f.kind==='table'),sigs=F.filter(f=>f.kind==='signature');
+      const R=await dpcForms(a._path,{createdDate:{after:dpcUtc(o.from,-14),before:dpcUtc(o.to,35)},fieldIds:[date,...tabs,...sigs].filter(Boolean).map(f=>f._id)},cid,null,8);
+      const out=[];let n=0;for(const {f,fields} of R.forms){const iD=fields.findIndex(x=>x.kind==='date');const dv=iD>=0?f.values[iD]:null;
+        const s=dv&&Date.parse(dv.startDate||dv.date||''),e=dv&&Date.parse(dv.endDate||dv.startDate||dv.date||'');if(!isFinite(s))continue;
+        const from=dpcDay(s),to=isFinite(e)?dpcDay(e):from;if(to<o.from||from>o.to)continue;n++;this._tell({step:'timesheet',n,of:n});
+        const rows=[];fields.forEach((fd,i)=>{if(fd.kind!=='table')return;const v=f.values[i];const sec=/labou?r\s*hire|hire/i.test(fd.name||'')?'hire':'ox';
+          for(const r of (v&&v.rows)||[])if(Array.isArray(r)&&String(r[0]??'').trim())rows.push([sec,...r.slice(0,9).map(x=>x==null?'':String(x))])});
+        const signed=fields.some((fd,i)=>fd.kind==='signature'&&f.values[i]&&f.values[i].signatureUrl);
+        out.push({id:String(f.formId||'').toLowerCase(),from,to,created:dpcStamp(Date.parse(f.created)),upd:dpcDate(Date.parse(f.created)),signed,rows})}
+      return {timesheets:out}}
+    throw new Error('Unknown Dashpivot request.')}};
 const DP={st:{},ev:{},form:{},busy:'',msg:'',err:'',edit:false,arm:false,info:null,pull:{},appSet:{},pulling:null,linkOpen:false};
-const dpOk=()=>!!(HOSTED&&!window.__mcpMode&&window.__sb&&window.__sb.functions&&typeof window.__sb.functions.invoke==='function');
-async function dpCall(body,pid){const r=await window.__sb.functions.invoke('dashpivot',{body:Object.assign({project:pid||PID},body)});
+const dpOk=()=>!!(window.__mcpMode?(window.__dpSql&&window.__dpMcp):(HOSTED&&window.__sb&&window.__sb.functions&&typeof window.__sb.functions.invoke==='function'));
+async function dpCall(body,pid){if(window.__mcpMode)return dpcCall(body||{},pid||PID);const r=await window.__sb.functions.invoke('dashpivot',{body:Object.assign({project:pid||PID},body)});
   if(r&&r.error){let m=r.error.message||'The request failed';try{const c=r.error.context;if(c&&typeof c.json==='function'){const j=await c.json();if(j&&j.error)m=j.error}}catch(e){}
     if(/Failed to send a request|fetch/i.test(m))m='Couldn’t reach the server. Check your internet connection.';throw new Error(m)}
   return (r&&r.data)||{}}
 /* switching jobs: clear the last job's messages and form, and ask the server again unless this job's answer is recent and linked */
 function dpSwitch(){if(DP.pid===PID)return;DP.pid=PID;DP.msg='';DP.err='';DP.edit=false;DP.arm=false;DP.info=null;DP.form={};DP.busy='';
   const s=DP.st[PID];if(s&&!s.loading&&(!s.linked||!s.at||Date.now()-s.at>5*60e3)){delete DP.st[PID];delete DP.ev[PID]}}
-function dpStatus(){if(!dpOk())return null;dpSwitch();const s=DP.st[PID];if(s&&(s.loading||(s.linked&&!s.err)||Date.now()-(s.at||0)<60e3))return s;const pid=PID;DP.st[pid]={loading:1};
+function dpStatus(){if(!dpOk())return null;dpSwitch();if(!window.__mcpMode&&!(window.oxDesktop&&window.oxDesktop.dashpivot))dpApiStatus();const s=DP.st[PID];if(s&&(s.loading||(s.linked&&!s.err)||Date.now()-(s.at||0)<60e3))return s;const pid=PID;DP.st[pid]={loading:1};
   dpCall({action:'status'}).then(d=>{DP.st[pid]=Object.assign({at:Date.now()},d||{linked:false});if(pid===PID)render()}).catch(e=>{DP.st[pid]={err:e.message,at:Date.now()};if(pid===PID)render()});return DP.st[pid]}
 /* sign-ins are read for three weeks before to a week after the day shown; again when you move outside that, or press Refresh */
 function dpEvents(date,force){const s=DP.st[PID];if(!s||!s.linked)return null;const c=DP.ev[PID];
@@ -3459,7 +3576,7 @@ const DP_APPS={OX57:{signin:'6a5854dd6f23cbdec074c250',timesheet:'6a9dfbe1f98a67
   OX64:{signin:'6a4709f6ad6e4ad5fd350668',timesheet:'6a9dfbe1f98a67c631f03a6c'},OX65:{signin:'6a47044c4baebf43209b8345',timesheet:'6a9dfbf67c5572fa05d411ec'}};
 const DP_INSTALL='https://zaineddin3.github.io/ox-project-reporting/install.html';
 const DP_WINEXE='https://zaineddin3.github.io/ox-project-reporting/downloads/OX-Project-Reporting-Setup-1.2.0.exe';
-const dpBridge=()=>{const d=window.oxDesktop&&window.oxDesktop.dashpivot;return d&&typeof d.pull==='function'?d:null};
+const dpBridge=()=>{const d=window.oxDesktop&&window.oxDesktop.dashpivot;if(d&&typeof d.pull==='function')return d;if(window.__mcpMode)return window.__dpMcp&&window.__dpSql?DPC_BRIDGE:null;return dpOk()&&DP.api&&DP.api.configured?DPW_BRIDGE:null};
 const dpJob=()=>String((S.info&&S.info.job)||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function dpAppIds(pid){pid=pid||PID;const s=DP.st[pid]||{},c=DP.ev[pid]||{};return Object.assign({},pid===PID?DP_APPS[dpJob()]||{}:{},c.apps||{},s.apps||{},DP.appSet[pid]||{})}
 const dpErrMsg=e=>String((e&&e.message)||e||'Something went wrong').replace(/^Error invoking remote method '[^']*': (Error: )?/,'');
@@ -3510,6 +3627,75 @@ async function dpPull(kind,key){const B=dpBridge();const pid=PID;if(!B||DP.pulli
    time in the background: any of the last 14 days that were never pulled, or were pulled while the day was still going (so the
    sign-outs are missing), and today about every hour from 7 am to 8 pm. It checks every 5 minutes and stands aside while you pull by
    hand. If Dashpivot needs you to sign in, its window asks once; if that isn't done, it tries again 2 hours later. */
+/* ---------- Dashpivot on the website and phones (Sitemate Open API, read by the server) ----------
+   Once an admin connects the Flowsite developer credentials, the "dashpivot" server function reads the job's Sign In or Out and
+   Weekly Timesheet forms itself, so Pull from Dashpivot works here without the desktop app. */
+DP.api=null;DP.apiDraft={};
+document.addEventListener('input',e=>{const t=e.target;if(t&&/^dp_api_(id|secret|sub)$/.test(t.id||''))DP.apiDraft[t.id]=t.value},true);
+function dpApiStatus(force){if(!dpOk()||window.__mcpMode)return null;const a=DP.api;if(!force&&a&&(a.loading||Date.now()-(a.at||0)<5*60e3))return a;
+  DP.api=Object.assign({},a||{},{loading:1});dpCall({action:'apistatus'}).then(d=>{DP.api=Object.assign({at:Date.now()},d||{});render()}).catch(e=>{DP.api={at:Date.now(),err:dpErrMsg(e)};render()});return DP.api}
+const DPW_BRIDGE={web:true,_cb:null,onProgress(f){this._cb=f;return ()=>{if(this._cb===f)this._cb=null}},
+  async pull(o){const tell=p=>{try{this._cb&&this._cb(p)}catch(e){}};
+    if(o.kind==='find'){tell({step:'finding'});return dpCall({action:'apiread',kind:'find',job:o.job})}
+    if(o.kind==='signins'){tell({step:'reading'});const d=await dpCall({action:'apiread',kind:'signins',app:o.app,from:o.from,to:o.to});tell({step:'reading',forms:d.read||0});return d}
+    if(o.kind==='timesheets'){tell({step:'timesheets'});return dpCall({action:'apiread',kind:'timesheets',app:o.app,from:o.from,to:o.to})}
+    throw new Error('Unknown Dashpivot request.')}};
+function dpApiForm(){const a=DP.api||{};
+  return `<div class="form dp-linkf"><p class="hint" style="margin:0 0 6px">In <b>Flowsite</b>, open <b>Settings → Developer</b> and copy the client ID and client secret (if you generate new ones, the old secret stops working). These are kept on the server; nobody can read them back from the app.</p>
+    <label class="wide">Client ID<input class="f" id="dp_api_id" autocomplete="off" spellcheck="false" value="${esc(DP.apiDraft.dp_api_id||'')}"></label>
+    <label class="wide">Client secret<input class="f" id="dp_api_secret" type="password" autocomplete="new-password" spellcheck="false" value="${esc(DP.apiDraft.dp_api_secret||'')}" placeholder="${a.configured?'Leave blank to keep the saved one':''}"></label>
+    <label class="wide">Flowsite subdomain (optional)<input class="f" id="dp_api_sub" autocomplete="off" spellcheck="false" placeholder="Blank if your Flowsite address is just flowsite.com" value="${esc(DP.apiDraft.dp_api_sub??a.subdomain??'')}"></label></div>
+    <div class="toolbar" style="margin-top:6px"><button class="btn primary" data-act="dp-api-save" ${DP.apiBusy?'disabled':''}>${DP.apiBusy?'Checking…':'Save and test'}</button><button class="btn ghost" data-act="dp-api-open">Cancel</button>${a.configured?`<button class="btn ghost" data-act="dp-api-clear">${DP.apiArm?'Click again to disconnect':'Disconnect'}</button>`:''}</div>
+    ${DP.apiErr?`<p class="dp-err" role="alert">${esc(DP.apiErr)}</p>`:''}`}
+/* what the website shows under Pull from Dashpivot: connected, or how to connect */
+function dpApiNote(){const a=dpApiStatus();if(!a||a.loading&&!('configured' in a))return '';
+  const admin=!!(a.admin||(window.__me&&window.__me.role==='admin'));
+  const msg=DP.apiMsg?`<p class="dp-msg">${esc(DP.apiMsg)}</p>`:'';
+  if(a.configured)return `Reads Dashpivot from the server with the Sitemate API, so it works here on the website and on phones, and saves it for everyone.${admin?` <button class="rowlink" data-act="dp-api-open">Dashpivot connection</button>`:''}${a.lastError?` <span class="dp-early">Last problem: ${esc(a.lastError)}</span>`:''}${msg}${DP.apiOpen?dpApiForm():''}`;
+  if(admin)return `To pull from Dashpivot here on the website and on phones, connect it once with your Flowsite developer credentials. <button class="btn" data-act="dp-api-open">Connect Dashpivot</button>${msg}${DP.apiOpen?dpApiForm():''}`;
+  return 'To pull from Dashpivot here on the website, ask an admin to connect Dashpivot (Site diary & hours → Connect Dashpivot).'}
+async function dpApiSave(){const v=id=>String((document.getElementById(id)||{}).value||DP.apiDraft[id]||'').trim();const body={action:'apisave',clientId:v('dp_api_id'),clientSecret:v('dp_api_secret'),subdomain:v('dp_api_sub')};
+  DP.apiErr='';DP.apiMsg='';DP.apiBusy=true;render();
+  try{const d=await dpCall(body);DP.apiDraft={};DP.apiOpen=false;DP.apiMsg='Dashpivot is connected. Click Pull from Dashpivot.';DP.api=Object.assign({},DP.api||{},{configured:!!d.configured,subdomain:d.subdomain||'',lastError:'',at:Date.now()})}
+  catch(e){DP.apiErr=dpErrMsg(e)}finally{DP.apiBusy=false;render()}}
+async function dpApiClear(){if(!DP.apiArm){DP.apiArm=true;render();setTimeout(()=>{DP.apiArm=false;render()},4000);return}DP.apiArm=false;
+  try{await dpCall({action:'apiclear'});DP.api={configured:false,at:Date.now(),admin:true};DP.apiOpen=false;DP.apiMsg='Dashpivot disconnected for the website.'}catch(e){DP.apiErr=dpErrMsg(e)}render()}
+/* ---------- any Dashpivot register, per job (Timesheet tab) ----------
+   Pick registers from the job's Dashpivot folder (Subcontractor Sign In or Out, Project Manager Timesheet, Daily Pre-Start…); their
+   forms for the week are pulled by the server (button, and by itself about every hour), kept for everyone, and shown as a table. */
+DP.reg={};DP.regList={};
+function dpRegGet(mon,force){const pid=PID;const end=isoAddDays(mon,6);const c=DP.reg[pid];
+  if(c&&!force&&(c.loading||(c.mon===mon&&Date.now()-(c.at||0)<5*60e3)))return c;
+  const seq=(DP.regSeq=(DP.regSeq||0)+1);const cur=DP.reg[pid]=Object.assign(c&&c.mon===mon?c:{},{loading:1,mon,seq});
+  /* only the newest answer is used, and it updates the same object, so a pull's message and table aren't lost */
+  dpCall({action:'regget',from:mon,to:end},pid).then(d=>{const x=DP.reg[pid];if(!x||x.seq!==seq)return;Object.assign(x,{sel:(d&&d.sel)||[],regs:(d&&d.regs)||{},auto:d&&d.auto,at:Date.now(),loading:0});if(pid===PID)render()})
+    .catch(e=>{const x=DP.reg[pid];if(!x||x.seq!==seq)return;Object.assign(x,{err:dpErrMsg(e),at:Date.now(),loading:0});if(pid===PID)render()});
+  return cur}
+const dpRegCan=()=>!window.__mcpMode&&dpOk()&&!!(DP.api&&DP.api.configured);
+function dpRegListLoad(){const pid=PID;const L=DP.regList[pid];if(L&&(L.loading||L.items))return;DP.regList[pid]={loading:1};render();
+  dpCall({action:'registers',job:dpJob()||(PROJ[pid]&&PROJ[pid].name)||''},pid).then(d=>{DP.regList[pid]={items:(d&&d.registers)||[],folder:(d&&d.folder)||''};render()}).catch(e=>{DP.regList[pid]={err:dpErrMsg(e)};render()})}
+async function dpRegSel(sel){const pid=PID;try{const d=await dpCall({action:'regsel',sel},pid);const c=DP.reg[pid]||{};c.sel=d.sel||sel;DP.reg[pid]=c;dpRegGet(UI.tsWeek||tsLastWeek(),true)}catch(e){(DP.reg[pid]=DP.reg[pid]||{}).err=dpErrMsg(e)}render()}
+async function dpRegPull(app){const pid=PID;const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6)<todayISO()?isoAddDays(mon,6):todayISO();const c=DP.reg[pid]=DP.reg[pid]||{};const r=(c.sel||[]).find(x=>x.id===app)||{};
+  c.busy=app;c.msg='';c.err='';render();
+  try{const d=await dpCall({action:'regpull',app,name:r.name,from:mon,to:end},pid);const n=((d.reg&&d.reg.forms)||[]).length;c.msg=`Pulled ${r.name||'the register'}: ${n} form${n===1?'':'s'} this week.`;c.seq=(DP.regSeq=(DP.regSeq||0)+1);c.loading=0;c.regs=Object.assign({},c.regs||{},{[app]:d.reg})}
+  catch(e){c.err=dpErrMsg(e)}finally{c.busy='';render()}}
+function dpRegCsv(app){const c=DP.reg[PID]||{};const R=(c.regs||{})[app];if(!R)return;const q=v=>{const t=String(v??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const head=['Date','Time','By','Form number','Step',...R.cols];const rows=R.forms.map(f=>{const d=new Date(f.at);return [d.toLocaleDateString('en-AU'),d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}),f.by,f.num,f.step,...f.v]});
+  const csv='﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n');const name=`${(dpJob()||'job')} ${R.name||'register'} ${c.mon||''}.csv`.replace(/[^\w .-]+/g,'');
+  const b=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function dpRegPanel(){if(!dpOk())return '';const mon=UI.tsWeek||tsLastWeek();dpApiStatus();const c=dpRegGet(mon);const can=dpRegCan();const admin=!!(window.__me&&window.__me.role==='admin');
+  const sel=(c&&c.sel)||[];const L=DP.regList[PID];
+  const head=`<div class="dp-head"><div><h3 style="margin:0">Dashpivot registers</h3><p class="hint" style="margin:2px 0 0">Any other register from this job’s Dashpivot folder, for the week above. Pulled by the server about every hour, or now with Pull.</p></div></div>`;
+  if(window.__mcpMode&&!sel.length)return '';
+  if(!can&&!sel.length)return DP.api&&!DP.api.configured&&!window.__mcpMode?`<div class="panel site-card dp-card">${head}<p class="hint" style="margin:0">${admin?'Connect Dashpivot first (Site diary & hours → Today → Connect Dashpivot).':'Ask an admin to connect Dashpivot for the website first.'}</p></div>`:'';
+  const pick=can?(DP.regOpen?(L&&L.loading?'<p class="hint">Reading this job’s Dashpivot folder…</p>':L&&L.err?`<p class="dp-err" role="alert">${esc(L.err)}</p>`:L&&L.items?(L.items.length?`<div class="toolbar" style="flex-wrap:wrap"><select class="f" id="dp_reg_pick" aria-label="Register">${L.items.filter(r=>!sel.some(s=>s.id===r.id)).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${r.folder?` (${esc(r.folder)})`:''}</option>`).join('')}</select><button class="btn primary" data-act="dp-reg-add">Add</button><button class="btn ghost" data-act="dp-reg-open">Cancel</button></div>`:`<p class="hint">No registers found${L.folder?` in ${esc(L.folder)}`:' — this job’s Dashpivot folder wasn’t found by its job number'}.</p>`):''):`<button class="btn" data-act="dp-reg-open">+ Add a register</button>`):'';
+  const msg=(c&&c.msg?`<p class="dp-msg">${esc(c.msg)}</p>`:'')+(c&&c.err?`<p class="dp-err" role="alert">${esc(c.err)}</p>`:'');
+  const blocks=sel.map(r=>{const R=((c&&c.regs)||{})[r.id]||{cols:[],forms:[]};const P=R.pulls||{};const last=Object.values(P).sort().pop();
+    const cols=R.cols||[];const show=cols.map((k,i)=>[k,i]).filter(([,i])=>R.forms.some(f=>String(f.v[i]||'').trim())).slice(0,12);
+    const t=R.forms.length?`<div class="tw"><table class="ts-tbl"><thead><tr><th>When</th><th>By</th>${R.forms.some(f=>f.step)?'<th>Step</th>':''}${show.map(([k])=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${R.forms.map(f=>{const d=new Date(f.at);return `<tr><td style="white-space:nowrap">${esc(d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'}))} ${esc(d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}))}</td><td>${esc(f.by)}</td>${R.forms.some(x=>x.step)?`<td>${esc(f.step)}</td>`:''}${show.map(([,i])=>`<td>${esc(f.v[i]||'')}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`:`<p class="hint" style="margin:0">${last?'No forms in this register this week.':'Not pulled for this week yet.'}</p>`;
+    return `<div class="dp-reg"><div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div><b>${esc(r.name)}</b>${r.folder?` <span class="hint">${esc(r.folder)}</span>`:''}<div class="hint">${R.forms.length} form${R.forms.length===1?'':'s'} this week${last?` · pulled ${esc(dpWhen(last))}`:''}</div></div>
+      <div class="toolbar">${can?`<button class="btn primary" data-act="dp-reg-pull" data-v="${esc(r.id)}" ${c&&c.busy||mon>todayISO()?'disabled':''}>${c&&c.busy===r.id?'Pulling…':'⤓ Pull'}</button>`:''}<button class="btn" data-act="dp-reg-csv" data-v="${esc(r.id)}" ${R.forms.length?'':'disabled'}>Download CSV</button>${can?`<button class="btn ghost" data-act="dp-reg-del" data-v="${esc(r.id)}" aria-label="Remove ${esc(r.name)}">Remove</button>`:''}</div></div>${t}</div>`}).join('');
+  return `<div class="panel site-card dp-card">${head}${msg}${blocks}${pick?`<div style="margin-top:8px">${pick}</div>`:''}${window.__mcpMode?'<p class="hint" style="margin:6px 0 0">Pull these on the website, phones or desktop app; the server also pulls them about every hour.</p>':''}</div>`}
 const DP_AUTO={running:false,at:0,wait:0,last:{},err:{},timer:null,now:null};
 const DP_AUTO_DAYS=14,DP_AUTO_TODAY_MS=60*60e3;
 function dpAutoJob(pid){const m=String(PROJ[pid]?.name||(pid===PID?(S.info&&(S.info.job||S.info.name)):'')||'').toUpperCase().match(/\bOX[-\s]?(\d{2,3})\b/);return m?'OX'+m[1]:''}
@@ -3519,7 +3705,7 @@ function dpAutoNeed(pulls,now,force){const today=todayISO();const hr=new Date(no
     if(day===today){if(force){need.push(day);continue}if(hr<7)continue;const last=at?Date.parse(at):0;if(!last||now-last>DP_AUTO_TODAY_MS)need.push(day)}
     else if(!at||dpEarlyAt(day,at))need.push(day)}
   return need}
-async function dpAutoRun(){const B=dpBridge();if(!B||!dpOk()||DP_AUTO.running||DP.pulling)return;const now=DP_AUTO.now?DP_AUTO.now():Date.now();if(now<DP_AUTO.wait)return;
+async function dpAutoRun(){const B=dpBridge();if(!B||B.claude||B.web||!dpOk()||DP_AUTO.running||DP.pulling)return;const now=DP_AUTO.now?DP_AUTO.now():Date.now();if(now<DP_AUTO.wait)return;
   DP_AUTO.running=true;DP_AUTO.at=now;const force=!!DP_AUTO.force;DP_AUTO.force=false;
   try{const today=todayISO();
     for(const pid of Object.keys(PROJ)){const job=dpAutoJob(pid);if(!job)continue;if(DP.pulling)break;
@@ -3535,7 +3721,7 @@ async function dpAutoRun(){const B=dpBridge();if(!B||!dpOk()||DP_AUTO.running||D
       if(pid===PID&&(UI.view==='site'))render()}}
   catch(e){const m=dpErrMsg(e);DP_AUTO.err._=m;if(/sign(ed)? in|window/i.test(m))DP_AUTO.wait=now+2*3600e3;console.warn('Dashpivot auto pull:',m)}
   finally{DP_AUTO.running=false}}
-function dpAutoStart(){if(DP_AUTO.timer||!dpBridge())return;DP_AUTO.timer=setInterval(()=>{dpAutoRun()},5*60e3);setTimeout(()=>{dpAutoRun()},30e3)}
+function dpAutoStart(){const B0=dpBridge();if(DP_AUTO.timer||!B0||B0.claude||B0.web)return;DP_AUTO.timer=setInterval(()=>{dpAutoRun()},5*60e3);setTimeout(()=>{dpAutoRun()},30e3)}
 /* the website (or the website installed on a phone or from a browser) can't read Dashpivot: say what does, and on a computer how to get it */
 function dpWebNote(){const ua=navigator.userAgent||'';const phone=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
   const win=/Windows/i.test(ua);const inst=(()=>{try{return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches}catch(e){return false}})();
@@ -3561,7 +3747,7 @@ function dpPullBox(kind,key){const s=DP.st[PID]||{};const B=dpBridge();const flo
   const btn=flow?`<button class="btn" data-act="dp-refresh" data-v="${esc(kind==='week'?isoAddDays(key,6):key)}" ${c&&c.loading?'disabled':''}>${c&&c.loading?'Reading…':'↻ Refresh from Flowsite'}</button>`
     :B?`<button class="btn primary dp-pullb" data-act="${kind==='week'?'dp-pull-week':'dp-pull'}" data-v="${esc(key)}" ${DP.pulling||future?'disabled':''}>${mine&&mine.busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`
     :`<button class="btn" disabled title="Works in the desktop app">⤓ Pull from Dashpivot</button>`;
-  const note=flow?'':B?'Pulls by itself while this desktop app is open: today about every hour, and any day in the last 2 weeks that’s missing.':window.oxDesktop?`Update the desktop app to pull from Dashpivot here: <a href="${DP_INSTALL}" target="_blank" rel="noopener">get the new version</a>.`
+  const note=flow?'':B&&B.claude?'Reads Dashpivot through your Sitemate connector in Claude and saves it for everyone, so the website, desktop app and phones show it too.':B&&B.web?dpApiNote():!B&&!window.oxDesktop&&!window.__mcpMode&&dpOk()&&dpApiNote()?dpApiNote()+(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')?'':' Or use the desktop app, which pulls by itself.'):B?'Pulls by itself while this desktop app is open: today about every hour, and any day in the last 2 weeks that’s missing.':window.oxDesktop?`Update the desktop app to pull from Dashpivot here: <a href="${DP_INSTALL}" target="_blank" rel="noopener">get the new version</a>.`
     :dpWebNote();
   const extra=(mine&&mine.busy?`<p class="dp-prog hint" role="status" aria-live="polite">${esc(dpProgText(mine))}</p>`:'')+(mine&&mine.msg?`<p class="dp-msg">${esc(mine.msg)}</p>`:'')+(mine&&mine.err?`<p class="dp-err" role="alert">${esc(mine.err)}</p>`:'')
     +(B&&!flow&&((mine&&mine.needLink)||DP.linkOpen===kind+key)?dpLinkForm(kind==='week'):'')+(note?`<p class="hint" style="margin:6px 0 0">${note}</p>`:'');
@@ -3797,7 +3983,7 @@ V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
   <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
-  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel():siteDayHtml(date)}</div>`};
+  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
    list (and so their boxes keep their ids): a row moves into place when you leave its date, and you stay in the box you were in. */
@@ -7953,6 +8139,14 @@ document.addEventListener('click',async e=>{
   if(act==='dp-pull-week'){dpPull('week',btn.dataset.v||UI.tsWeek||tsLastWeek());return}
   if(act==='dp-applink'){const k=btn.dataset.v||'';const st=DP.pull[PID];if(st)st.needLink=false;DP.linkOpen=k&&DP.linkOpen!==k?k:false;render();setTimeout(()=>document.getElementById('dp_app_si')?.focus(),30);return}
   if(act==='dp-appsave'){dpSaveLinks();return}
+  if(act==='dp-api-open'){DP.apiOpen=!DP.apiOpen;if(!DP.apiOpen)DP.apiDraft={};DP.apiErr='';DP.apiArm=false;render();setTimeout(()=>document.getElementById('dp_api_id')?.focus(),30);return}
+  if(act==='dp-api-save'){dpApiSave();return}
+  if(act==='dp-reg-open'){DP.regOpen=!DP.regOpen;if(DP.regOpen)dpRegListLoad();render();return}
+  if(act==='dp-reg-add'){const id=(document.getElementById('dp_reg_pick')||{}).value;const L=DP.regList[PID]||{};const r=(L.items||[]).find(x=>x.id===id);if(!r)return;const sel=((DP.reg[PID]||{}).sel||[]).concat([{id:r.id,name:r.name,folder:r.folder}]);DP.regOpen=false;dpRegSel(sel).then(()=>dpRegPull(r.id));return}
+  if(act==='dp-reg-del'){const id=btn.dataset.v;const sel=((DP.reg[PID]||{}).sel||[]).filter(x=>x.id!==id);dpRegSel(sel);return}
+  if(act==='dp-reg-pull'){dpRegPull(btn.dataset.v);return}
+  if(act==='dp-reg-csv'){dpRegCsv(btn.dataset.v);return}
+  if(act==='dp-api-clear'){dpApiClear();return}
   if(act==='dp-refresh'){DP.err='';DP.msg='';dpEvents(btn.dataset.v||UI.siteDate||todayISO(),true);render();return}
   if(act==='dp-save'){const dv=id=>{const e=document.getElementById(id);return e?e.value:undefined};const f=Object.assign({},DP.form||{},{url:dv('dp_url')??(DP.form||{}).url,user:dv('dp_user')??(DP.form||{}).user,pass:dv('dp_pass')||(DP.form||{}).pass||'',filter:dv('dp_filter')??(DP.form||{}).filter});const st=DP.st[PID]||{};if(!st.linked&&(!String(f.url||'').trim()||!String(f.user||'').trim()||!f.pass)){DP.err='Enter the Flowsite link, username and password.';render();return}
     DP.busy='save';DP.err='';DP.msg='';render();
@@ -9051,7 +9245,7 @@ async function startShared(startStore){diag('start');
   if(!mcp)return fail('This view can’t use connectors. Open the shared app instead.');
   const sdb=makeMcpDb(mcp);
   try{await sdb.ping();diag('ping ok')}catch(e){console.error(e);diag('ping failed',(e&&e.code)+' '+(e&&e.message));return fail(MCP_MSG[e&&e.code]||('Couldn’t reach your projects through Supabase'+(e&&e.message?': '+esc(String(e.message).slice(0,160)):'.')))}
-  window.__mcpBlobs=mcpBlobs(sdb.sql);assets=window.__mcpBlobs.assets;window.__mcpMode=true;window.__sb=makeSqlSb(sdb.sql);window.__me={email:'',name:'',role:'admin',scope:'all'};try{sessionStorage.removeItem('ox_local')}catch(e){}
+  window.__mcpBlobs=mcpBlobs(sdb.sql);assets=window.__mcpBlobs.assets;window.__mcpMode=true;window.__dpSql=sdb.sql;window.__dpMcp=mcp;window.__sb=makeSqlSb(sdb.sql);window.__me={email:'',name:'',role:'admin',scope:'all'};try{sessionStorage.removeItem('ox_local')}catch(e){}
   startStore(sdb);render()}
 /* Team & users in the Claude page: the few table operations it needs, run as SQL through the connector */
 function makeSqlSb(q){const T=new Set(['team','packages','package_members','package_projects']);
