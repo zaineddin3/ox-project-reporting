@@ -462,7 +462,9 @@ export function apiItps(forms, reg) {
     }
     const c = Array.isArray(f.columns) ? f.columns : []; const n = Math.max(0, Math.round(+f.isInColumn || 0));
     const step = n && c.length ? str((c[n - 1] && (c[n - 1].name || c[n - 1].title)) || `Step ${n}`, 60) : '';
-    out.push({ id, app: String(reg.id || ''), itp: str(reg.name, 120) || 'ITP', num: str(f.automatedFormNumber, 120), at: Date.parse(f.createdAt) || 0, upd: Date.parse(f.updatedAt) || 0, by: str(nameOf(f), 80), step, stepN: n, steps: c.length, level, area, unit, ref, sig, sigN });
+    // archived (or deleted) in Dashpivot: kept, but marked, so the app can leave them out
+    const st = String(f.state || '').toLowerCase(); const arch = f.archived === true || st === 'archived' || st === 'deleted';
+    out.push({ id, app: String(reg.id || ''), itp: str(reg.name, 120) || 'ITP', num: str(f.automatedFormNumber, 120), at: Date.parse(f.createdAt) || 0, upd: Date.parse(f.updatedAt) || 0, by: str(nameOf(f), 80), step, stepN: n, steps: c.length, level, area, unit, ref, sig, sigN, ...(arch ? { arch: true } : {}) });
   }
   return out;
 }

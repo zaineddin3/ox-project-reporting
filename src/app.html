@@ -8868,9 +8868,10 @@ function itpForms(){const c=ITP.c[PID];return c&&c.itps&&Array.isArray(c.itps.fo
 /* each form with where it sits now: Dashpivot's ITP, level and area (d), changed by any move kept here */
 function itpRows(){const X=S.itpx||{};return itpForms().map(f=>{const b=itpSplit(f.level,f.area);const d={itp:itpSp(f.itp)||'ITP',level:b.level,area:b.area};const x=X[f.id]||{};
   const r=Object.assign({},f,{d,itp:'itp' in x&&itpSp(x.itp)?itpSp(x.itp):d.itp,level:'level' in x?itpLvl(x.level):d.level,area:'area' in x?itpSp(x.area):d.area,ord:typeof x.ord==='number'?x.ord:null,unit:itpSp(f.unit),ref:itpSp(f.ref)});
-  r.moved=['itp','level','area'].some(k=>itpKey(r[k])!==itpKey(d[k]));r.ok=itpOk(f);return r})}
+  r.moved=['itp','level','area'].some(k=>itpKey(r[k])!==itpKey(d[k]));r.ok=itpOk(f);r.arch=!!f.arch;return r})}
+/* archived in Dashpivot: only under Show → Archived */
 function itpVisible(rows){const q=itpKey(UI.itpQ);const sh=UI.itpShow||'all';
-  return rows.filter(r=>(sh==='all'||(sh==='ok'?r.ok:!r.ok))&&(!q||[r.num,r.itp,r.level,r.area,r.unit,r.ref,r.by,r.step,r.d.area,r.d.level].join(' ').toLowerCase().includes(q)))}
+  return rows.filter(r=>(sh==='arch'?r.arch:!r.arch&&(sh==='all'||(sh==='ok'?r.ok:!r.ok)))&&(!q||[r.num,r.itp,r.level,r.area,r.unit,r.ref,r.by,r.step,r.d.area,r.d.level].join(' ').toLowerCase().includes(q)))}
 function itpTree(rows,dims,path){const k=dims[0];const M=new Map();
   for(const r of rows){const key=itpKey(r[k]);if(!M.has(key))M.set(key,{val:r[k],rows:[]});M.get(key).rows.push(r)}
   return [...M.values()].sort((a,b)=>(k==='level'?itpCmpLvl:itpCmpTxt)(a.val,b.val)).map(g=>{const set=Object.assign({},path,{[k]:g.val});
@@ -8883,7 +8884,7 @@ function itpLoad(force){const pid=PID;const c=ITP.c[pid];if(!dpOk()||(c&&(c.load
     .catch(e=>{ITP.c[pid]={itps:c&&c.itps||null,err:dpErrMsg(e),at:Date.now()};if(PID===pid&&UI.view==='itps')render()})}
 async function itpPull(){if(ITP.busy||roView('itps'))return;const pid=PID;ITP.busy=pid;ITP.mpid=pid;ITP.err='';ITP.msg='';render();
   try{const d=await dpCall({action:'itppull',job:dpJob()||(PROJ[pid]&&PROJ[pid].name)||''},pid);const I=d&&d.itps;ITP.c[pid]={itps:I||null,at:Date.now()};
-    const n=I&&I.forms?I.forms.length:0,nr=I&&I.regs?I.regs.length:0,bad=I&&I.regs?I.regs.filter(r=>r.err||r.late).length:0;
+    const n=I&&I.forms?I.forms.filter(f=>!f.arch).length:0,nr=I&&I.regs?I.regs.length:0,bad=I&&I.regs?I.regs.filter(r=>r.err||r.late).length:0;
     ITP.msg=(nr?`Pulled ${n} ITP${n===1?'':'s'} from ${nr} Dashpivot register${nr===1?'':'s'}.`+(bad?` ${bad} register${bad===1?'':'s'} couldn’t be read this time, so what was read from ${bad===1?'it':'them'} before is shown.`:''):`No ITP registers found in this job’s Dashpivot folder${I&&I.folder?` (“${I.folder}”)`:''}.`)}
   catch(e){ITP.err=dpErrMsg(e)}
   finally{ITP.busy='';if(PID===pid&&UI.view==='itps')render()}}
@@ -8914,7 +8915,7 @@ function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);co
     +`<span class="itp-no" title="${esc(r.num)}">${esc(sh||'ITP')}</span>${r.unit?`<span class="tag">${esc(r.unit)}</span>`:''}`
     +`<span class="itp-meta">${esc(itpDate(r.at))}${r.by?' · '+esc(r.by):''}${r.ref?' · Dwg '+esc(r.ref):''}</span>`
     +`<span class="tag ${r.ok?'good':'warn'}" title="Where it is in its Dashpivot workflow">${esc(r.step||(r.ok?'Approved':'Not approved yet'))}</span>`
-    +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')
+    +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')+(r.arch?'<span class="tag bad">Archived in Dashpivot</span>':'')
     +(r.moved?`<span class="tag acc" title="${esc(was)}">Moved</span>`+(ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="reset" data-v="${esc(r.id)}" title="Put back where Dashpivot has it (${esc(was)})" aria-label="Put ${esc(sh)} back where Dashpivot has it">↺</button>`):'')
     +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''}</span></div>`}
 function itpGroupHtml(g,depth,ro){const shut=UI.itpShut.has(g.key);const n=g.rows.length,ok=g.rows.filter(r=>r.ok).length;const lab=g.val||ITP_NONE[g.dim];
@@ -8937,22 +8938,22 @@ function itpMoveHtml(all){const M=UI.itpMv;if(!M)return '';const sel=all.filter(
 V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem('ox_itp_by')||'ila'}catch(e){UI.itpBy='ila'}}if(!ITP_ORD[UI.itpBy])UI.itpBy='ila';
   UI.itpSel=UI.itpSel||new Set();UI.itpShut=UI.itpShut||new Set();ITP.gk={};ITP.keys1=[];
   const ro=roView('itps');const ok=dpOk();const mcp=!!window.__mcpMode;if(ok)itpLoad();
-  const c=ITP.c[PID]||{};const I=c.itps;const all=I?itpRows():[];const vis=itpVisible(all);
-  for(const id of [...UI.itpSel])if(!all.some(r=>r.id===id))UI.itpSel.delete(id);
-  const busy=ITP.busy===PID;const nOk=all.filter(r=>r.ok).length,nMv=all.filter(r=>r.moved).length;
+  const c=ITP.c[PID]||{};const I=c.itps;const all=I?itpRows():[];const live=all.filter(r=>!r.arch);const nArch=all.length-live.length;if(UI.itpShow==='arch'&&!nArch)UI.itpShow='all';const vis=itpVisible(all);
+  for(const id of [...UI.itpSel])if(!vis.some(r=>r.id===id))UI.itpSel.delete(id);
+  const busy=ITP.busy===PID;const nOk=live.filter(r=>r.ok).length,nMv=live.filter(r=>r.moved).length;
   const acts=`<div class="toolbar">${ok&&!mcp&&!ro?`<button class="btn primary" data-itp="pull"${busy?' disabled':''}>${busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`:''}${all.length?'<button class="btn" data-itp="xlsx">Download Excel</button>':''}</div>`;
   let st='';
   if(!ok)st=`<div class="panel empty"><b>Open the website or desktop app</b>ITPs are read from Dashpivot by the Oxford Project Reporting server, which this copy of the app can’t reach.</div>`;
   else if(busy)st=`<p class="hint itp-st" role="status" aria-live="polite">Reading every ITP register in this job’s Dashpivot folder… this can take a minute.</p>`;
   else if(I){const R=Array.isArray(I.regs)?I.regs:[];const bad=R.filter(r=>r.err||r.late);
-    st=`<p class="hint itp-st">Pulled from Dashpivot ${esc(dpWhen(I.at))} · ${all.length} ITP${all.length===1?'':'s'} from ${R.length} register${R.length===1?'':'s'}${I.folder?` in “${esc(I.folder)}”`:''}. The server pulls them again by itself about every 3 hours${mcp?'; to pull now, use the website or desktop app':''}.</p>`
+    st=`<p class="hint itp-st">Pulled from Dashpivot ${esc(dpWhen(I.at))} · ${live.length} ITP${live.length===1?'':'s'} from ${R.length} register${R.length===1?'':'s'}${I.folder?` in “${esc(I.folder)}”`:''}${nArch?` (and ${nArch} archived in Dashpivot, not shown unless you pick them under Show)`:''}. The server pulls them again by itself about every 3 hours${mcp?'; to pull now, use the website or desktop app':''}.</p>`
       +(R.length?`<details class="itp-regs"><summary>Registers read (${R.length})${bad.length?` · <span class="dp-err">${bad.length} not read this time</span>`:''}</summary><ul>${R.map(r=>`<li>${esc(r.name)}${r.folder?` <span class="hint">(${esc(r.folder)})</span>`:''}: ${r.n} ITP${r.n===1?'':'s'}${r.err?` <span class="dp-err">couldn’t be read this time (${esc(r.err)}), so what was read before is shown</span>`:''}${r.late?' <span class="hint">(not read this time, so what was read before is shown)</span>':''}${r.part?' <span class="hint">(only the first 2,500 were read)</span>':''}</li>`).join('')}</ul></details>`:'')}
   else if(c.loading)st=`<p class="hint itp-st" role="status">Reading the ITPs kept for this job…</p>`;
   else if(!c.err)st=`<div class="panel empty"><b>No ITPs pulled for this job yet</b>${mcp?'The server pulls them from Dashpivot by itself about every 3 hours, or pull them now on the website or desktop app.':ro?'They’re pulled from Dashpivot by the server about every 3 hours.':'Click <b>Pull from Dashpivot</b> to read them from this job’s Dashpivot folder. After that the server pulls them by itself about every 3 hours.'}</div>`;
   const msg=(c.err&&!I?`<p class="dp-err" role="alert">${esc(c.err)}</p>`:'')+(ITP.err&&ITP.mpid===PID?`<p class="dp-err" role="alert">${esc(ITP.err)}</p>`:'')+(ITP.msg&&ITP.mpid===PID?`<p class="dp-msg" role="status">${esc(ITP.msg)}</p>`:'')+(UI.itpNote&&Date.now()-UI.itpNote.at<8000?`<p class="dp-msg itp-note" role="status">${esc(UI.itpNote.t)}</p>`:'');
   const dims=ITP_ORD[UI.itpBy];
   const tools=all.length?`<div class="toolbar itp-tools"><label>Group by <select class="f" id="itp_by">${[['ila','ITP › Level › Area'],['lai','Level › Area › ITP'],['ali','Area › Level › ITP']].map(([k,l])=>`<option value="${k}"${UI.itpBy===k?' selected':''}>${l}</option>`).join('')}</select></label>`
-    +`<label>Show <select class="f" id="itp_show">${[['all','All'],['ok','Approved'],['open','Not approved yet']].map(([k,l])=>`<option value="${k}"${(UI.itpShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
+    +`<label>Show <select class="f" id="itp_show">${[['all','All'],['ok','Approved'],['open','Not approved yet'],...(nArch?[['arch',`Archived in Dashpivot (${nArch})`]]:[])].map(([k,l])=>`<option value="${k}"${(UI.itpShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
     +`<input type="search" class="f" id="itp_q" value="${esc(UI.itpQ||'')}" placeholder="Search number, unit, area, person…" aria-label="Search ITPs" autocomplete="off">`
     +`<button class="btn ghost" data-itp="open">Expand all</button><button class="btn ghost" data-itp="shut">Collapse all</button></div>`:'';
   const selbar=!ro&&UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button><button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
@@ -8960,7 +8961,7 @@ V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem
   const groups=all.length?(vis.length?tree.map(g=>itpGroupHtml(g,1,ro)).join(''):`<div class="panel empty"><b>Nothing matches</b>Change the search or the Show filter.</div>`):'';
   return `<div class="stack itp-tab">${head('Submitted ITPs','The ITPs submitted in this job’s Dashpivot folder, grouped by ITP, level and area.'+(ro?'':' Drag an ITP onto another group (or tick some and press Move…) to move it; moves are kept here and don’t change Dashpivot.'),acts)}
     ${st}${msg}
-    ${all.length?`<div class="statgrid"><div class="mini"><span class="l">ITPs</span><span class="v">${all.length}</span></div><div class="mini"><span class="l">Approved</span><span class="v">${nOk}</span></div><div class="mini"><span class="l">Not approved yet</span><span class="v">${all.length-nOk}</span></div><div class="mini"><span class="l">Moved here</span><span class="v">${nMv}</span></div></div>`:''}
+    ${all.length?`<div class="statgrid"><div class="mini"><span class="l">ITPs</span><span class="v">${live.length}</span></div><div class="mini"><span class="l">Approved</span><span class="v">${nOk}</span></div><div class="mini"><span class="l">Not approved yet</span><span class="v">${live.length-nOk}</span></div><div class="mini"><span class="l">Moved here</span><span class="v">${nMv}</span></div></div>`:''}
     ${tools}${selbar}${itpMoveHtml(all)}<div class="itp-groups">${groups}</div></div>`};
 async function itpXlsx(){try{const dims=ITP_ORD[UI.itpBy]||ITP_ORD.ila;const rows=itpVisible(itpRows());if(!rows.length)return;
   if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
