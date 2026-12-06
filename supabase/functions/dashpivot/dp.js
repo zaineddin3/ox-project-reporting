@@ -427,6 +427,74 @@ export function regBetween(R, from, to) {
 }
 
 
+/* ---------- ITPs (Submitted ITPs tab) ----------
+   Every ITP register in the job's Dashpivot folder (the registers in its "ITPs" team folder, and any register elsewhere in the
+   job named like an ITP, ITC, QA sheet or check sheet) is read in full. Each form becomes { id, app, itp (the register's name),
+   num, at, upd, by, step, stepN, steps, level, area, unit, ref, sig, sigN }: level, area, unit and drawing reference are read
+   from the fields named that way (the app splits a level out of a combined "Location / Area" itself). */
+const ITP_NOT = /sign\s*(in|out)|time\s*sheet|planner|pre.?start|toolbox|swms|induction|incident|diary|test\s*(&|and)\s*tag|leave|hazard|meeting/i;
+const ITP_NAME = /\bIT[PC]\b|\bIT[PC][\s-]*\d|quality\s*plan|\bQA\b|rough.?in|fit.?offs?\b|pre.?sheet|termination|inspection|check\s*list|checklist|commissioning|installation/i;
+export const isItpReg = (r) => {
+  const n = String((r && r.name) || ''); const f = String((r && r.folder) || '');
+  if (!n || ITP_NOT.test(n)) return false;
+  return /\bIT[PC]s?\b|quality|\bQA\b/i.test(f) || ITP_NAME.test(n);
+};
+const F_LEVEL = /^\s*(level|lvl|floor|storey|story)\b/i;
+const F_UNIT = /^\s*(units?|unit\s*(no|number|#)|apartments?|apt|lots?|rooms?|townhouses?)\b/i;
+const F_REF = /drawing|dwg/i;
+const F_AREA = /building|location|area|zone|block|wing|precinct|core|stage|section/i;
+const F_NOT = /project|client|job\b|company|contractor|licen[cs]e|\bname\b|signature|comment|remark|photo/i;
+export function apiItps(forms, reg) {
+  const out = [];
+  for (const f of forms || []) {
+    const id = String((f && f.id) || '').toLowerCase(); if (!HEX24.test(id)) continue;
+    let level = ''; let area = ''; let unit = ''; let ref = ''; let sig = 0; let sigN = 0;
+    for (const i of itemsOf(f)) {
+      const k = String(i.kind || ''); if (SKIP_KIND.test(k)) continue;
+      if (k === 'signature' || k === 'signatureArray') { sigN++; if (itemText(i)) sig++; continue; }
+      if (!/^(singleLineInput|multiLineInput|category)$/.test(k)) continue;
+      const d = str(i.description, 80); if (!d || F_NOT.test(d)) continue;
+      const t = str(itemText(i), 120); if (!t) continue;
+      if (!level && F_LEVEL.test(d)) level = t;
+      else if (!unit && F_UNIT.test(d)) unit = t;
+      else if (!ref && F_REF.test(d)) ref = t;
+      else if (!area && F_AREA.test(d) && k !== 'multiLineInput') area = t;
+    }
+    const c = Array.isArray(f.columns) ? f.columns : []; const n = Math.max(0, Math.round(+f.isInColumn || 0));
+    const step = n && c.length ? str((c[n - 1] && (c[n - 1].name || c[n - 1].title)) || `Step ${n}`, 60) : '';
+    out.push({ id, app: String(reg.id || ''), itp: str(reg.name, 120) || 'ITP', num: str(f.automatedFormNumber, 120), at: Date.parse(f.createdAt) || 0, upd: Date.parse(f.updatedAt) || 0, by: str(nameOf(f), 80), step, stepN: n, steps: c.length, level, area, unit, ref, sig, sigN });
+  }
+  return out;
+}
+// read every ITP register of the job and keep the lot with the job (cache.itps). A register that can't be read in time, or
+// answers with an error, keeps what was read from it before.
+export async function pullItps(deps, pid, job, now, left) {
+  const R = await deps.api.registers(job);
+  const regs = []; const ids = new Set();
+  for (const r of R.registers || []) if (isItpReg(r) && HEX24.test(r.id || '') && !ids.has(r.id)) { ids.add(r.id); regs.push(r); }
+  const old = ((await deps.db.get(pid)) || {}).cache || {}; const oldI = old.itps || {}; const oldF = Array.isArray(oldI.forms) ? oldI.forms : [];
+  const forms = []; const done = []; let firstErr = ''; let read = 0;
+  for (const r of regs) {
+    const keep = () => oldF.filter((f) => f.app === r.id).map((f) => Object.assign({}, f, { itp: str(r.name, 120) || f.itp }));
+    if (left && left() < 8000) { const K = keep(); forms.push(...K); done.push({ id: r.id, name: str(r.name, 120), folder: str(r.folder, 80), n: K.length, late: true }); continue; }
+    try {
+      const G = await deps.api.forms(r.id, now - 3 * 365 * DAY_MS, now + DAY_MS);
+      const F = apiItps(G.forms, r); forms.push(...F); read++;
+      done.push({ id: r.id, name: str(r.name, 120), folder: str(r.folder, 80), n: F.length, ...(G.complete === false ? { part: true } : {}) });
+    } catch (e) {
+      const m = str((e && e.message) || e, 200); if (!firstErr) firstErr = m;
+      const K = keep(); forms.push(...K); done.push({ id: r.id, name: str(r.name, 120), folder: str(r.folder, 80), n: K.length, err: m });
+    }
+  }
+  if (regs.length && !read && firstErr) throw new Error(firstErr);
+  const row0 = await deps.db.get(pid);
+  const C = Object.assign({}, (row0 && row0.cache) || {}); if (!Array.isArray(C.events)) C.events = [];
+  C.itps = { at: new Date(now).toISOString(), job, folder: str(R.folder, 120), regs: done, forms: forms.sort((a, b) => a.at - b.at).slice(-6000) };
+  if (row0) await deps.db.patch(pid, { cache: C });
+  else await deps.db.put({ project_id: pid, url: 'pull:dashpivot', username: '', password: '', filter: '', etag: '', cache: C, fetched_at: null, last_error: '', updated_at: new Date(now).toISOString(), updated_by: null });
+  return C.itps;
+}
+
 export const jobOf = (v) => { const m = String(v || '').toUpperCase().match(/\bOX[-\s]?0*(\d{2,4})\b/); return m ? 'OX' + m[1] : ''; };
 const startOf = (d) => instantOf({ y: +d.slice(0, 4), m: +d.slice(5, 7), d: +d.slice(8, 10), h: 0, mi: 0, s: 0, off: null });
 // read one register's forms made in a range of days, and keep them with the job
@@ -450,7 +518,7 @@ async function pullReg(deps, pid, app, name, from, to, now) {
    the last 14 days never pulled or pulled while the day was still going, and today about every hour from 7 am to 8 pm; the Weekly
    Timesheet for this week and last week about every 6 hours; and each register picked for the job, the last 7 days, about every
    hour. Stops before the server's time limit and carries on next time. */
-const AUTO_DAYS = 14;
+const AUTO_DAYS = 14; const ITP_EVERY = 3 * 3600e3 - 5 * 60000;
 export function autoNeed(pulls, now, hourly) {
   const today = localDayTime(now).day; const hr = +localDayTime(now).time.slice(0, 2); const need = [];
   for (let i = AUTO_DAYS - 1; i >= 0; i--) {
@@ -495,6 +563,11 @@ export async function runAuto(deps, now) {
         const to = localDayTime(now).day; const from = localDayTime(now - 6 * DAY_MS).day;
         await pullReg(deps, p.id, r.id, r.name, from, to, now);
         auto['reg:' + r.id] = new Date(now).toISOString(); did.push(r.name);
+      }
+      // the job's ITPs, about every 3 hours (all of them, so ones moved along their workflow are up to date too)
+      if (left() > 40000 && (!auto.itp || now - Date.parse(auto.itp) > ITP_EVERY)) {
+        const I = await pullItps(deps, p.id, job, now, () => left() - 15000);
+        auto.itp = new Date(now).toISOString(); did.push(`ITPs (${I.forms.length})`);
       }
       auto.at = new Date(now).toISOString(); auto.err = '';
       const fin = await deps.db.get(p.id); if (fin) await deps.db.patch(p.id, { cache: Object.assign({}, fin.cache || {}, { auto }) });
@@ -685,6 +758,19 @@ export async function handle(req, deps) {
         const R = await pullReg(deps, pid, app, str(b.name, 120), from, to, now);
         return json({ reg: regBetween(R, from, to), read: R._read });
       } catch (e) { const m = String((e && e.message) || e).slice(0, 300); return json({ error: m }, 502); }
+    }
+    if (act === 'itpget') {
+      // the job's ITPs as last read from Dashpivot (by "itppull" or the automatic run)
+      const row = await deps.db.get(pid); const C = (row && row.cache) || {};
+      return json({ itps: C.itps || null, auto: (C.auto && C.auto.itp) || '', autoErr: (C.auto && C.auto.err) || '' });
+    }
+    if (act === 'itppull') {
+      if (!deps.api || !(await deps.api.status()).configured) return json({ error: 'Dashpivot isn’t connected for the website yet. An admin can connect it in Site diary & hours → Connect Dashpivot.', notConfigured: true }, 400);
+      const job = jobOf(b.job);
+      if (!job) return json({ error: 'This job has no job number in Project details (e.g. OX63), so its Dashpivot folder can’t be found.' }, 400);
+      const t0 = Date.now();
+      try { return json({ itps: await pullItps(deps, pid, job, now, () => 120000 - (Date.now() - t0)) }); }
+      catch (e) { const m = String((e && e.message) || e).slice(0, 300); return json({ error: m }, 502); }
     }
     if (act === 'apiread') {
       if (!deps.api) return json({ error: 'Reading Dashpivot from the server isn’t set up.' }, 400);

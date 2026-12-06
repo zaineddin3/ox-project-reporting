@@ -644,7 +644,7 @@ span.po-attl{display:inline-flex;width:auto}
 .td-done .td-tt{text-decoration:line-through;color:var(--muted)}
 .td-done td{background:color-mix(in srgb,var(--good) 6%,var(--surface))}
 .td-in{width:100%;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);margin:1px 0}
-textarea.td-in{resize:vertical}
+textarea.td-in{resize:none;overflow:hidden;min-height:2.6em}
 .td-gin{font-weight:600;font-size:13.5px;max-width:320px}
 .td-titin{max-width:420px;display:inline-block}
 .td-add{margin-top:6px;font-size:12.5px}
@@ -956,6 +956,29 @@ tr.sel td{background:var(--accent-soft)}
 .mic-act{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.mic-why{grid-column:1/-1;font-size:12.5px;color:var(--bad);display:flex;flex-direction:column;gap:2px}.mic-maybe .mic-why{color:var(--warn)}
 .mic-mini{padding:1px 8px;font-size:12px}.mic-pick{display:inline-flex;gap:6px;flex-wrap:wrap}.mic-from{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}.mic-note{grid-column:1/-1;font-size:12.5px}.inv-move{width:auto;max-width:140px;height:28px;padding:2px 6px;font-size:12px;margin-left:4px;border:1px solid var(--line-2,var(--line))}
 @media (max-width:900px){.mic-row{grid-template-columns:1fr 1fr}.mic-file,.mic-po,.mic-act{grid-column:1/-1}}
+.itp-tab .itp-st{margin:0}
+.itp-regs{font-size:13px;margin-top:-4px}.itp-regs summary{cursor:pointer;color:var(--muted)}.itp-regs ul{margin:6px 0 0 18px;padding:0}.itp-regs li{margin:2px 0}
+.itp-tools{flex-wrap:wrap;gap:8px 12px;align-items:center}.itp-tools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.itp-tools #itp_q{flex:1 1 220px;min-width:180px;max-width:360px}
+.itp-selbar{position:sticky;top:8px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 14px;border-color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.itp-mv{border-color:var(--accent)}.itp-mvf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:10px 0}
+.itp-mvf label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.itp-groups{display:flex;flex-direction:column;gap:12px}
+.itp-g1{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.itp-gh{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:8px 14px;border-top:1px solid var(--line)}
+.itp-gh.itp-d1{background:var(--soft);border-top:0}.itp-gh.itp-d2{padding-left:30px}.itp-gh.itp-d3{padding-left:48px;border-top-style:dashed}
+.itp-tw{all:unset;cursor:pointer;display:inline-flex;align-items:baseline;gap:6px;font-size:14px;min-width:0}
+.itp-tw:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}.itp-d1 .itp-tw{font-size:15px}
+.itp-car{display:inline-block;width:12px;color:var(--muted)}.itp-dim{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.itp-cnt{margin-left:auto;font-size:12.5px;color:var(--muted)}.itp-gsel{margin:0}
+.itp-list{display:flex;flex-direction:column;padding:2px 14px 10px 64px}
+.itp-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px 8px;border-radius:7px;font-size:13px;border:1px solid transparent}
+.itp-row+.itp-row{border-top-color:var(--line);border-radius:0}.itp-row:hover{background:var(--soft)}.itp-row.sel{background:var(--accent-soft)}
+.itp-row.dragging{opacity:.4}.itp-row[draggable] .itp-grip{cursor:grab}.itp-grip{color:var(--muted);user-select:none;font-size:14px;line-height:1}
+.itp-over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)!important}
+.itp-no{font-weight:600;font-variant-numeric:tabular-nums}.itp-meta{color:var(--muted)}.itp-sig{font-size:12px;color:var(--muted)}
+.itp-acts{margin-left:auto;display:inline-flex;align-items:center;gap:12px}.itp-mini{padding:2px 9px;font-size:12px}
+@media (max-width:700px){.itp-list{padding:2px 8px 10px 12px}.itp-gh.itp-d2{padding-left:18px}.itp-gh.itp-d3{padding-left:24px}.itp-acts{margin-left:0;width:100%}.itp-cnt{margin-left:0;width:100%}}
 </style>
 
 <div class="app">
@@ -988,7 +1011,7 @@ const CALC_HTML="<!doctype html><html><head><script>window.claude={use:function(
 const UNITS_RAW={"E": "0101:2,0102:2,0103:2,0104:3,0105:3,0106:3,0107:3,0108:3,0109:3,0201:2,0202:2,0203:2,0301:2,0302:2,0303:2,0304:2,0305:2,0306:2,0307:2,0308:2,0309:2,0310:2,0311:2,0401:2,0402:2,0403:2,0404:2,0405:2,0406:2,0407:2,0408:2,0409:2,0410:2,0411:2,0501:2,0502:2,0503:2,0504:1,0505:2,0506:2,0507:2,0508:2,0509:2,0510:2,0601:2,0602:2,0603:1,0604:2,0605:2,0606:2,0607:2,0608:2,0701:2,0702:2,0703:1,0704:2,0705:2,0706:2,0707:2,0708:2,0801:2,0802:2,0803:1,0804:2,0805:2,0806:2,0807:2,0808:2,0901:2,0902:2,0903:1,0904:2,0905:2,0906:2,0907:2,0908:2,1001:2,1002:2,1003:1,1004:2,1005:2,1006:2,1007:2,1008:2,1101:2,1102:2,1103:1,1104:2,1105:2,1106:2,1107:2,1108:2,1201:2,1202:2,1203:1,1204:2,1205:5,1206:2,1207:2,1208:2,1301:2,1302:2,1303:1,1304:2,1305:5,1306:2,1307:2,1308:2,1401:2,1402:2,1403:1,1404:2,1405:5,1406:2,1407:2,1408:2,1501:2,1502:2,1503:1,1504:2,1505:2,1506:2,1507:2,1508:2,1601:2,1602:2,1603:1,1604:2,1605:2,1606:2,1607:2,1608:2,1701:2,1702:2,1703:1,1704:2,1705:2,1706:2,1707:2,1708:2,1801:2,1802:2,1803:1,1804:2,1805:2,1806:2,1807:2,1808:2,1901:2,1902:2,1903:1,1904:2,1905:2,1906:2,1907:2,1908:2,2001:2,2002:2,2003:1,2004:2,2005:2,2006:2,2007:2,2008:2,2101:2,2102:2,2103:1,2104:2,2105:2,2106:2,2107:2,2108:2,2201:2,2202:2,2203:1,2204:2,2205:2,2206:2,2207:2,2208:2,2301:2,2302:2,2303:1,2304:2,2305:2,2306:2,2307:2,2308:2,2401:2,2402:2,2403:1,2404:2,2405:2,2406:2,2407:2,2408:2,2501:2,2502:2,2503:1,2504:2,2505:2,2506:2,2507:2,2508:2,2601:2,2602:2,2603:1,2604:2,2605:2,2606:2,2607:2,2608:2,2701:2,2702:2,2703:1,2704:2,2705:2,2706:2,2707:2,2708:2,2801:2,2802:2,2803:1,2804:2,2805:2,2806:2,2901:2,2902:2,2903:1,2904:2,2905:2,3001:2,3002:2,3003:1,3004:4,3101:2,3102:2,3103:1,3104:3,3105:4,3201:2,3202:2,3203:1,3204:3,3205:4,3301:2,3302:2,3303:1,3304:3,3305:4,3401:2,3402:2,3403:1,3404:3,3405:4,3501:2,3502:2,3503:1,3504:3,3505:4,3601:2,3602:2,3603:1,3604:3,3605:4,3701:2,3702:2,3703:1,3704:3,3705:4,3801:2,3802:2,3803:1,3804:3,3805:4,3901:2,3902:2,3903:1,3904:3,3905:4", "F": "0312:2,0313:2,0314:2,0315:2,0316:2,0412:2,0413:2,0414:2,0415:2,0416:2,0511:2,0512:2,0513:2,0514:2,0609:2,0610:2,0611:2,0612:2,0613:2,0614:1,0615:2,0616:2,0709:2,0710:2,0711:2,0712:2,0713:2,0714:1,0715:2,0716:2,0809:2,0810:2,0811:2,0812:2,0813:1,0814:1,0815:2,0816:2,0909:2,0910:2,0911:2,0912:2,0913:2,0914:1,0915:2,0916:2,1009:2,1010:2,1011:2,1012:2,1013:2,1014:1,1015:2,1016:1,1109:2,1110:2,1111:2,1112:2,1113:2,1114:1,1115:2,1116:2,1209:2,1210:2,1211:2,1212:2,1213:2,1214:1,1215:2,1216:2,1309:2,1310:2,1311:2,1312:2,1313:2,1314:1,1315:2,1316:2,1409:2,1410:2,1411:2,1412:2,1413:2,1414:1,1415:2,1416:2,1509:2,1510:2,1511:2,1512:2,1513:2,1514:1,1515:2,1516:2,1609:2,1610:2,1611:2,1612:2,1613:2,1614:1,1615:2,1616:1,1709:2,1710:2,1711:2,1712:2,1713:2,1714:1,1715:2,1716:2,1809:2,1810:2,1811:2,1812:2,1813:2,1814:1,1815:2,1816:2,1909:2,1910:2,1911:2,1912:2,1913:2,1914:1,1915:2,1916:2,2009:2,2010:2,2011:2,2012:2,2013:2,2014:1,2015:2,2016:2,2109:2,2110:2,2111:2,2112:2,2113:2,2114:1,2115:2,2116:2,2209:2,2210:2,2211:2,2212:2,2213:2,2214:1,2215:2,2216:2,2309:2,2310:2,2311:1,2312:2,2313:2,2409:2,2410:2,2411:1,2412:2,2413:2,2509:2,2510:2,2511:3,2512:1,2513:2,2514:2,2609:2,2610:2,2611:3,2612:1,2613:2,2614:2,2709:2,2710:2,2711:3,2712:1,2713:2,2714:2,2809:2,2810:2,2811:3,2812:1,2813:2,2814:2,2906:2,2907:2,2908:3,2909:1,2910:2,2911:2,3006:2,3007:2,3008:3,3009:1,3010:2,3011:2,3106:2,3107:2,3108:3,3109:1,3110:2,3111:2,3206:2,3207:2,3208:3,3209:1,3210:2,3211:2"};
 const VIEWS_LIST=[
   ['overview','Overview'],['site','Site diary & hours'],['details','Project details'],['cost','Cost to complete'],['claim','Progress claim'],['variations','Variations'],
-  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['progress','Progress'],['programme','Programme'],['boq','Order Costing Summary'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
+  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
 ];
 const TASKS=["Temporary works","Deck work","Rough in","Fit off","Containment","Mains rough in","Riser work","Main switchboard","Commissioning","As built","Variation","Apartment QA","Fire rating","Landscape","Management & supervision","Downtime & defects"];
 const TASK_IDS=TASKS.map((_,i)=>'t'+String(i+1).padStart(2,'0'));
@@ -1052,7 +1075,7 @@ const inp=(b,val,o={})=>`<input class="f${o.num?' num':''}" id="${esc(b.replace(
 const sel=(b,val,opts,o={})=>`<select class="f${o.cls?' '+o.cls:''}" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(o.label||'')}">${opts.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(t)}</option>`}).join('')}</select>`;
 
 /* ---------- state ---------- */
-const S={invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},claim:null};
+const S={invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},claim:null};
 let UI_PDFLAB=false;try{UI_PDFLAB=localStorage.getItem('ox_pdfhidelab')==='1'}catch(e){}
 const UI={view:'overview',bld:'E',level:'all',q:'',task:'t01',open:{},armed:null,bulkStage:'',bulkPct:'100',setup:false,pdfHideLab:UI_PDFLAB,pdfHideRate:(()=>{try{return localStorage.getItem('ox_pdfhiderate')==='1'}catch(e){return false}})()};
 const crewRows=()=>S.crew.rows||CREW_DEFAULT;
@@ -1114,7 +1137,7 @@ function dataFor(p){
   if(c==='projects')return PROJ[id];
   if(c==='company')return COMPANY[id];
   if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='programme')return S.prog;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
-  if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];
+  if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];if(c==='itpx')return S.itpx[id];
   if(c==='tasks')return taskDoc(id);
 }
 function persist(p){
@@ -1159,7 +1182,7 @@ function applyDoc(p,data){
 }
 function onColl(name,snap){
   if(name==='tasks'&&!onColl.tk){onColl.tk=1;setTimeout(()=>{if(UI.view==='labour'||UI.view==='progress'){collapseAllTasks(UI.view);scheduleRender(0)}},0)}
-  const mapKey={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',estimates:'ests',drawings:'dwgs',site:'site',notes:'notes'}[name];if(name==='estimates')CALC.loaded=true;
+  const mapKey={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',estimates:'ests',drawings:'dwgs',site:'site',notes:'notes',itpx:'itpx'}[name];if(name==='estimates')CALC.loaded=true;
   const seen=new Set();
   const next={};let onlyMic=name==='project';let changed=false;
   for(const d of snap.docs){
@@ -3497,6 +3520,8 @@ async function dpcCall(body,pid){const act=String(body.action||'');const now=Dat
     for(const r of C.regsel||[]){const R=(C.regs||{})[r.id]||{name:r.name,cols:[],forms:[]};regs[r.id]={name:R.name||r.name,cols:R.cols||[],forms:(R.forms||[]).filter(f=>{const d=dpcDay(f.at);return(!from||d>=from)&&(!to||d<=to)}),pulls:R.pulls||{}}}
     return {sel:C.regsel||[],regs,auto:C.auto||null}}
   if(act==='unlink'){await window.__dpSql(`delete from public.dp_links where project_id = ${dpcLit(pid)} returning project_id`);return {linked:false}}
+  if(act==='itpget'){const r=await window.__dpSql(`select cache->'itps' as itps, cache->'auto'->>'itp' as auto from public.dp_links where project_id = ${dpcLit(pid)}`);const x=r[0]||{};let I=x.itps;if(typeof I==='string')try{I=JSON.parse(I)}catch(e){I=null}return {itps:I||null,auto:x.auto||''}}
+  if(act==='itppull')throw new Error('Pulling ITPs runs on the server: use Pull from Dashpivot on the website or desktop app. The server also pulls them by itself about every 3 hours.');
   throw new Error(act==='save'?'Flowsite links are set up on the website or desktop app.':'Unknown action.')}
 
 /* reading Dashpivot through the Sitemate connector, in the same shape the desktop app's Dashpivot window gives */
@@ -6673,7 +6698,7 @@ let RO_SNAP=null,RO_REST=false,RO_ACT=0,RO_PEND=false;
 function roGuard(p){if(RO_REST||!RO_SNAP||!roView()||Date.now()-RO_ACT>2500)return false;
   if(!RO_PEND){RO_PEND=true;setTimeout(()=>{RO_PEND=false;RO_REST=true;try{roRestore(RO_SNAP)}finally{RO_REST=false}UI.roMsg='This tab is view only for you, so that change wasn’t saved.';render()},0)}return true}
 /* put back what the snapshot had, in memory only: nothing is saved and nothing is deleted on the server */
-function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site'};
+function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site',itpx:'itpx'};
   for(const p in snap){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');const d=JSON.parse(snap[p]);
     if(c==='project'){if(id==='invcheck')S.invchk={items:Array.isArray(d.items)?d.items:[]};else if(id==='programme')S.prog=normProg(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
     else if(c==='apartments')S.apt[id]=normTrade(id,d);else if(MAP[c])S[MAP[c]][id]=d}}
@@ -8643,7 +8668,7 @@ delete src.sec;tgt.subs.push(src);const tto=M.to||M.t;S.tasks[M.t]=d;S.tasks[tto
 const UNDO={stack:[],redo:[],burstKey:null,burstAt:0};
 function undoSnap(){const o={};const add=(p,d)=>{if(d!==undefined&&d!==null)o[p]=JSON.stringify(d)};
   add('project/info',S.info);add('project/cashflow',S.cash);add('project/crew',S.crew);add('project/labourlog',S.llog);add('project/claim',S.claim);add('project/programme',S.prog);
-  for(const [c,m] of [['variations',S.vars],['orders',S.orders],['procurement',S.procs],['msod',S.msods],['tasks',S.tasks],['apartments',S.apt],['drawings',S.dwgs],['site',S.site]])for(const k in m)add(c+'/'+k,m[k]);
+  for(const [c,m] of [['variations',S.vars],['orders',S.orders],['procurement',S.procs],['msod',S.msods],['tasks',S.tasks],['apartments',S.apt],['drawings',S.dwgs],['site',S.site],['itpx',S.itpx||{}]])for(const k in m)add(c+'/'+k,m[k]);
   return o}
 const snapKey=o=>Object.keys(o).sort().map(k=>k+'='+o[k]).join('\n');
 function undoRecord(){const snap=undoSnap();const key=snapKey(snap);const top=UNDO.stack[UNDO.stack.length-1];if(top&&top.key===key)return null;
@@ -8651,7 +8676,7 @@ function undoRecord(){const snap=undoSnap();const key=snapKey(snap);const top=UN
 function undoDrop(e){if(!e)return;const i=UNDO.stack.indexOf(e);if(i<0)return;const cur=snapKey(undoSnap());if(cur===e.key){UNDO.stack.splice(i,1);if(!UNDO.redo.length)UNDO.redo=e.redoBak||[];undoButtons()}}
 function undoRestore(snap){
   const cur=undoSnap();const paths=new Set([...Object.keys(cur),...Object.keys(snap)]);
-  const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site'};
+  const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site',itpx:'itpx'};
   for(const p of paths){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');
     if(snap[p]===undefined){if(MAP[c]){delete S[MAP[c]][id];removeDoc(p)}else if(p==='project/claim'){S.claim=null}continue}
     const d=JSON.parse(snap[p]);deleted.delete(p);
@@ -8825,14 +8850,205 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.isComposing||e.
     if(s0!=null){const L=el.value.length,all=s0===0&&s1===L&&L>0;if(k==='ArrowLeft'&&!(all||(s0===0&&s1===0)))return;if(k==='ArrowRight'&&!(all||(s0===L&&s1===L)))return}}
   const to=navHorz(el,k==='ArrowRight'?1:-1);if(to||isSel)e.preventDefault();navGo(to)});
 
+/* ---------- Submitted ITPs ----------
+   The job's ITPs as read from Dashpivot by the server (Pull from Dashpivot here, and by itself about every 3 hours: see the
+   "itppull" action of the dashpivot server function), grouped by ITP, level and area. Moving an ITP to another ITP, level or
+   area, or to another place in its list, is kept in this app (collection itpx, one document per Dashpivot form:
+   {itp, level, area, ord}); Dashpivot itself isn't changed. */
+const ITP={c:{},busy:'',msg:'',err:'',drag:null,gk:{},keys1:[]};
+const ITP_ORD={ila:['itp','level','area'],lai:['level','area','itp'],ali:['area','level','itp']};
+const ITP_NAMES={itp:'ITP',level:'Level',area:'Area'};
+const ITP_NONE={itp:'No ITP name',level:'No level',area:'No area'};
+const itpSp=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
+const itpKey=s=>itpSp(s).toLowerCase();
+/* "L3", "lvl 03", "Level 3" → "Level 3"; "B1" → "Basement 1"; "GF" → "Ground"; anything else as written */
+function itpLvl(s){s=itpSp(s).replace(/[:.]+$/,'');if(!s)return '';let m;
+  if((m=s.match(/^(?:level|lvl|lv|l)\s*[-.]?\s*0*(\d{1,3})$/i)))return 'Level '+m[1];
+  if((m=s.match(/^(?:basement|bsmt|b)\s*[-.]?\s*0*(\d{1,2})$/i)))return 'Basement '+m[1];
+  if(/^(?:basement|bsmt)$/i.test(s))return 'Basement';
+  if(/^(?:g|gf|grd|ground|ground\s*(?:floor|level))$/i.test(s))return 'Ground';
+  if(/^(?:lg|lower\s*ground(?:\s*floor)?)$/i.test(s))return 'Lower ground';
+  if(/^(?:ug|upper\s*ground(?:\s*floor)?)$/i.test(s))return 'Upper ground';
+  if(/^(?:roof|rooftop|roof\s*top|rf|roof\s*level)$/i.test(s))return 'Roof';
+  if(/^mezz(?:anine)?$/i.test(s))return 'Mezzanine';
+  return s}
+/* a level written into a combined "Location / Area" ("Level 3 - Unit 305", "Building E L4") is taken out of it */
+const ITP_LV_IN=/\b(?:level|lvl)\s*[-.]?\s*0*\d{1,3}\b|\bL\s?0*\d{1,2}\b|\bbasement(?:\s*0*\d{1,2})?\b|\blower\s*ground(?:\s*floor)?\b|\bupper\s*ground(?:\s*floor)?\b|\bground(?:\s*floor)?\b|\bGF\b|\broof(?:\s*top)?\b|\bmezzanine\b/i;
+function itpSplit(level,area){level=itpSp(level);area=itpSp(area);
+  if(level)return {level:itpLvl(level),area};
+  const m=area.match(ITP_LV_IN);if(!m)return {level:'',area};
+  const rest=(area.slice(0,m.index)+' , '+area.slice(m.index+m[0].length)).replace(/^[\s,;:|\/–—-]+|[\s,;:|\/–—-]+$/g,'').replace(/(?:\s*[,;|\/]\s*|\s+[–—-]+\s*|\s*[–—-]+\s+)+/g,x=>/[,;|\/]/.test(x)?', ':' - ');
+  return {level:itpLvl(m[0]),area:itpSp(rest)}}
+function itpLvlRank(l){if(!l)return [9,0,''];let m;
+  if((m=l.match(/^Basement (\d+)$/)))return [0,-m[1],''];if(l==='Basement')return [0,0,''];
+  if(l==='Lower ground')return [1,0,''];if(l==='Ground')return [2,0,''];if(l==='Upper ground')return [3,0,''];if(l==='Mezzanine')return [4,0,''];
+  if((m=l.match(/^Level (\d+)$/)))return [5,+m[1],''];if(l==='Roof')return [6,0,''];return [7,0,l.toLowerCase()]}
+const itpCmpLvl=(a,b)=>{const x=itpLvlRank(a),y=itpLvlRank(b);return x[0]-y[0]||x[1]-y[1]||x[2].localeCompare(y[2],'en',{numeric:true})};
+const itpCmpTxt=(a,b)=>(!a)-(!b)||String(a).localeCompare(String(b),'en',{numeric:true,sensitivity:'base'});
+const itpOk=f=>!!((f.steps&&f.stepN>=f.steps)||/approv|complete|closed|final|accepted/i.test(f.step||''));
+const itpDate=ms=>{const d=new Date(ms);return !ms||isNaN(d)?'':d.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})};
+const itpLink=r=>/^[0-9a-f]{24}$/.test(r.app||'')&&/^[0-9a-f]{24}$/.test(r.id||'')?`https://dashpivot.com/apps/${r.app}/forms/workflow/${r.id}`:'';
+/* "Oxford Electrical Group-OX63 - Sanctuary Stage 4-ITPs-ITC-21-28" → "ITC-21-28" */
+const itpShort=n=>{n=itpSp(n);if(!n)return '';const m=n.match(/([A-Za-z]{2,6}[\s-]*\d{1,3}[A-Za-z]?(?:[\s-]+\d+)+)$/);return m?m[1]:n.length>28?'…'+n.slice(-26):n};
+function itpForms(){const c=ITP.c[PID];return c&&c.itps&&Array.isArray(c.itps.forms)?c.itps.forms:[]}
+/* each form with where it sits now: Dashpivot's ITP, level and area (d), changed by any move kept here */
+function itpRows(){const X=S.itpx||{};return itpForms().map(f=>{const b=itpSplit(f.level,f.area);const d={itp:itpSp(f.itp)||'ITP',level:b.level,area:b.area};const x=X[f.id]||{};
+  const r=Object.assign({},f,{d,itp:'itp' in x&&itpSp(x.itp)?itpSp(x.itp):d.itp,level:'level' in x?itpLvl(x.level):d.level,area:'area' in x?itpSp(x.area):d.area,ord:typeof x.ord==='number'?x.ord:null,unit:itpSp(f.unit),ref:itpSp(f.ref)});
+  r.moved=['itp','level','area'].some(k=>itpKey(r[k])!==itpKey(d[k]));r.ok=itpOk(f);return r})}
+function itpVisible(rows){const q=itpKey(UI.itpQ);const sh=UI.itpShow||'all';
+  return rows.filter(r=>(sh==='all'||(sh==='ok'?r.ok:!r.ok))&&(!q||[r.num,r.itp,r.level,r.area,r.unit,r.ref,r.by,r.step,r.d.area,r.d.level].join(' ').toLowerCase().includes(q)))}
+function itpTree(rows,dims,path){const k=dims[0];const M=new Map();
+  for(const r of rows){const key=itpKey(r[k]);if(!M.has(key))M.set(key,{val:r[k],rows:[]});M.get(key).rows.push(r)}
+  return [...M.values()].sort((a,b)=>(k==='level'?itpCmpLvl:itpCmpTxt)(a.val,b.val)).map(g=>{const set=Object.assign({},path,{[k]:g.val});
+    return {dim:k,val:g.val,set,key:Object.entries(set).map(([a,b])=>a+'='+itpKey(b)).join('|'),rows:g.rows,kids:dims.length>1?itpTree(g.rows,dims.slice(1),set):null}})}
+/* within an area: the order you put them in, then oldest first */
+const itpLeafSort=rows=>rows.slice().sort((a,b)=>(a.ord==null)-(b.ord==null)||(a.ord!=null&&b.ord!=null?a.ord-b.ord:0)||a.at-b.at||String(a.num).localeCompare(String(b.num),'en',{numeric:true}));
+function itpLoad(force){const pid=PID;const c=ITP.c[pid];if(!dpOk()||(c&&(c.loading||(!force&&Date.now()-c.at<5*60e3))))return;
+  ITP.c[pid]=Object.assign({},c||{},{loading:1,at:(c&&c.at)||0});
+  dpCall({action:'itpget'},pid).then(d=>{ITP.c[pid]={itps:(d&&d.itps)||null,auto:(d&&d.auto)||'',at:Date.now()};if(PID===pid&&UI.view==='itps')render()})
+    .catch(e=>{ITP.c[pid]={itps:c&&c.itps||null,err:dpErrMsg(e),at:Date.now()};if(PID===pid&&UI.view==='itps')render()})}
+async function itpPull(){if(ITP.busy||roView('itps'))return;const pid=PID;ITP.busy=pid;ITP.mpid=pid;ITP.err='';ITP.msg='';render();
+  try{const d=await dpCall({action:'itppull',job:dpJob()||(PROJ[pid]&&PROJ[pid].name)||''},pid);const I=d&&d.itps;ITP.c[pid]={itps:I||null,at:Date.now()};
+    const n=I&&I.forms?I.forms.length:0,nr=I&&I.regs?I.regs.length:0,bad=I&&I.regs?I.regs.filter(r=>r.err||r.late).length:0;
+    ITP.msg=(nr?`Pulled ${n} ITP${n===1?'':'s'} from ${nr} Dashpivot register${nr===1?'':'s'}.`+(bad?` ${bad} register${bad===1?'':'s'} couldn’t be read this time, so what was read from ${bad===1?'it':'them'} before is shown.`:''):`No ITP registers found in this job’s Dashpivot folder${I&&I.folder?` (“${I.folder}”)`:''}.`)}
+  catch(e){ITP.err=dpErrMsg(e)}
+  finally{ITP.busy='';if(PID===pid&&UI.view==='itps')render()}}
+/* keep a move (or take it away when the ITP is back where Dashpivot has it) */
+function itpxPut(id,x){const p='itpx/'+id;if(!S.itpx)S.itpx={};const keep=['itp','level','area','ord'].filter(k=>k in x);
+  if(!keep.length){if(S.itpx[id]){delete S.itpx[id];removeDoc(p)}return}
+  const o={};for(const k of keep)o[k]=x[k];o.at=Date.now();const me=window.__me;if(me&&me.email)o.by=me.email;S.itpx[id]=o;deleted.delete(p);persist(p)}
+/* move ITPs: set = the ITP, level and/or area to put them in; before = the ITP to put them in front of (null: at the end) */
+function itpMove(ids,set,before){if(roView('itps'))return;const by=new Map(itpRows().map(r=>[r.id,r]));const mv=ids.map(i=>by.get(i)).filter(Boolean);if(!mv.length)return;
+  const U=undoRecord();let any=false;
+  for(const r of mv){const x=Object.assign({},(S.itpx||{})[r.id]||{});let moved=false;
+    for(const k of Object.keys(set)){const v=k==='level'?itpLvl(set[k]):itpSp(set[k]);if(k==='itp'&&!v)continue;
+      if(itpKey(v)!==itpKey(r[k]))moved=any=true;
+      if(itpKey(v)===itpKey(r.d[k]))delete x[k];else x[k]=v}
+    if(moved)delete x.ord;itpxPut(r.id,x)}
+  if(before!==undefined){const dims=ITP_ORD[UI.itpBy]||ITP_ORD.ila;const R2=itpRows();const lk=r=>dims.map(k=>itpKey(r[k])).join('|');const first=R2.find(r=>r.id===mv[0].id);
+    const into=R2.filter(r=>lk(r)===lk(first)&&ids.includes(r.id));const leaf=itpLeafSort(R2.filter(r=>lk(r)===lk(first)&&!ids.includes(r.id)));
+    let at=before?leaf.findIndex(r=>r.id===before):-1;if(at<0)at=leaf.length;
+    [...leaf.slice(0,at),...itpLeafSort(into),...leaf.slice(at)].forEach((r,i)=>{const x=Object.assign({},(S.itpx||{})[r.id]||{});if(x.ord!==i+1){x.ord=i+1;itpxPut(r.id,x);any=true}})}
+  if(!any){undoDrop(U);render();return}
+  const n=mv.length;itpsNote(`Moved ${n===1?itpShort(mv[0].num)||'the ITP':n+' ITPs'}. Undo (Ctrl+Z) puts ${n===1?'it':'them'} back.`);
+  render()}
+const itpsNote=t=>{UI.itpNote={t,at:Date.now()}};
+function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);const sh=itpShort(r.num);
+  const was=r.moved?`In Dashpivot: ${r.d.itp||ITP_NONE.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'';
+  return `<div class="itp-row${sel?' sel':''}${r.moved?' moved':''}" data-itprow="${esc(r.id)}"${ro?'':' draggable="true"'}>`
+    +(ro?'':`<input type="checkbox" data-itpsel="${esc(r.id)}"${sel?' checked':''} aria-label="Tick ${esc(sh||'this ITP')}"><span class="itp-grip" title="Drag to move" aria-hidden="true">⠿</span>`)
+    +`<span class="itp-no" title="${esc(r.num)}">${esc(sh||'ITP')}</span>${r.unit?`<span class="tag">${esc(r.unit)}</span>`:''}`
+    +`<span class="itp-meta">${esc(itpDate(r.at))}${r.by?' · '+esc(r.by):''}${r.ref?' · Dwg '+esc(r.ref):''}</span>`
+    +`<span class="tag ${r.ok?'good':'warn'}" title="Where it is in its Dashpivot workflow">${esc(r.step||(r.ok?'Approved':'Not approved yet'))}</span>`
+    +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')
+    +(r.moved?`<span class="tag acc" title="${esc(was)}">Moved</span>`+(ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="reset" data-v="${esc(r.id)}" title="Put back where Dashpivot has it (${esc(was)})" aria-label="Put ${esc(sh)} back where Dashpivot has it">↺</button>`):'')
+    +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''}</span></div>`}
+function itpGroupHtml(g,depth,ro){const shut=UI.itpShut.has(g.key);const n=g.rows.length,ok=g.rows.filter(r=>r.ok).length;const lab=g.val||ITP_NONE[g.dim];
+  ITP.gk[g.key]=g.rows.map(r=>r.id);if(depth===1)ITP.keys1.push(g.key);const all=g.rows.every(r=>UI.itpSel.has(r.id));
+  const head=`<div class="itp-gh itp-d${depth}"${ro?'':` data-itpdrop="${esc(encodeURIComponent(JSON.stringify(g.set)))}"`}>`
+    +`<button type="button" class="itp-tw" data-itp="tog" data-v="${esc(g.key)}" aria-expanded="${!shut}"><span class="itp-car" aria-hidden="true">${shut?'▸':'▾'}</span><span class="itp-dim">${ITP_NAMES[g.dim]}</span> <b>${esc(lab)}</b></button>`
+    +`<span class="itp-cnt">${n} ITP${n===1?'':'s'} · ${ok===n?'all approved':ok+' approved'}</span>`
+    +(ro?'':`<input type="checkbox" class="itp-gsel" data-itpgsel="${esc(g.key)}"${all?' checked':''} title="Tick every ITP in ${esc(lab)}" aria-label="Tick every ITP in ${esc(lab)}">`)+`</div>`;
+  const body=shut?'':g.kids?g.kids.map(k=>itpGroupHtml(k,depth+1,ro)).join(''):`<div class="itp-list">${itpLeafSort(g.rows).map(r=>itpRowHtml(r,ro)).join('')}</div>`;
+  return `<section class="itp-g itp-g${depth}">${head}${body}</section>`}
+function itpMoveHtml(all){const M=UI.itpMv;if(!M)return '';const sel=all.filter(r=>M.ids.includes(r.id));if(!sel.length){UI.itpMv=null;return ''}
+  const opts=k=>[...new Map(all.map(r=>[itpKey(r[k]),r[k]])).values()].filter(Boolean).sort(k==='level'?itpCmpLvl:itpCmpTxt);
+  const fld=k=>{const vals=new Set(sel.map(r=>itpKey(r[k])));const mixed=vals.size>1;const v=M.v&&k in M.v?M.v[k]:mixed?'':sel[0][k];
+    return `<label>${ITP_NAMES[k]}<input class="f" id="itp_mv_${k}" list="itp_dl_${k}" value="${esc(v)}"${mixed?' data-mixed="1"':''} placeholder="${mixed?'(leave each as it is)':k==='itp'?'ITP name':ITP_NONE[k]}" autocomplete="off" spellcheck="false"><datalist id="itp_dl_${k}">${opts(k).map(o=>`<option value="${esc(o)}">`).join('')}</datalist></label>`};
+  const one=sel.length===1;
+  return `<div class="panel itp-mv" role="group" aria-label="Move ITPs"><b>Move ${one?esc(itpShort(sel[0].num)||'this ITP'):sel.length+' ITPs'}</b>`
+    +`<div class="itp-mvf">${fld('itp')}${fld('level')}${fld('area')}</div>`
+    +`<p class="hint" style="margin:0 0 8px">Pick from the list or type a new name. An empty level or area box puts ${one?'it':'them'} under “No level” or “No area”${sel.length>1?'; a box that says “leave each as it is” leaves each ITP’s own':''}.</p>`
+    +`<div class="toolbar"><button class="btn primary" data-itp="mv-go">Move</button>${sel.some(r=>r.moved||r.ord!=null)?`<button class="btn" data-itp="mv-reset">Put back where Dashpivot has ${one?'it':'them'}</button>`:''}<button class="btn ghost" data-itp="mv-x">Cancel</button></div></div>`}
+V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem('ox_itp_by')||'ila'}catch(e){UI.itpBy='ila'}}if(!ITP_ORD[UI.itpBy])UI.itpBy='ila';
+  UI.itpSel=UI.itpSel||new Set();UI.itpShut=UI.itpShut||new Set();ITP.gk={};ITP.keys1=[];
+  const ro=roView('itps');const ok=dpOk();const mcp=!!window.__mcpMode;if(ok)itpLoad();
+  const c=ITP.c[PID]||{};const I=c.itps;const all=I?itpRows():[];const vis=itpVisible(all);
+  for(const id of [...UI.itpSel])if(!all.some(r=>r.id===id))UI.itpSel.delete(id);
+  const busy=ITP.busy===PID;const nOk=all.filter(r=>r.ok).length,nMv=all.filter(r=>r.moved).length;
+  const acts=`<div class="toolbar">${ok&&!mcp&&!ro?`<button class="btn primary" data-itp="pull"${busy?' disabled':''}>${busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`:''}${all.length?'<button class="btn" data-itp="xlsx">Download Excel</button>':''}</div>`;
+  let st='';
+  if(!ok)st=`<div class="panel empty"><b>Open the website or desktop app</b>ITPs are read from Dashpivot by the Oxford Project Reporting server, which this copy of the app can’t reach.</div>`;
+  else if(busy)st=`<p class="hint itp-st" role="status" aria-live="polite">Reading every ITP register in this job’s Dashpivot folder… this can take a minute.</p>`;
+  else if(I){const R=Array.isArray(I.regs)?I.regs:[];const bad=R.filter(r=>r.err||r.late);
+    st=`<p class="hint itp-st">Pulled from Dashpivot ${esc(dpWhen(I.at))} · ${all.length} ITP${all.length===1?'':'s'} from ${R.length} register${R.length===1?'':'s'}${I.folder?` in “${esc(I.folder)}”`:''}. The server pulls them again by itself about every 3 hours${mcp?'; to pull now, use the website or desktop app':''}.</p>`
+      +(R.length?`<details class="itp-regs"><summary>Registers read (${R.length})${bad.length?` · <span class="dp-err">${bad.length} not read this time</span>`:''}</summary><ul>${R.map(r=>`<li>${esc(r.name)}${r.folder?` <span class="hint">(${esc(r.folder)})</span>`:''}: ${r.n} ITP${r.n===1?'':'s'}${r.err?` <span class="dp-err">couldn’t be read this time (${esc(r.err)}), so what was read before is shown</span>`:''}${r.late?' <span class="hint">(not read this time, so what was read before is shown)</span>':''}${r.part?' <span class="hint">(only the first 2,500 were read)</span>':''}</li>`).join('')}</ul></details>`:'')}
+  else if(c.loading)st=`<p class="hint itp-st" role="status">Reading the ITPs kept for this job…</p>`;
+  else if(!c.err)st=`<div class="panel empty"><b>No ITPs pulled for this job yet</b>${mcp?'The server pulls them from Dashpivot by itself about every 3 hours, or pull them now on the website or desktop app.':ro?'They’re pulled from Dashpivot by the server about every 3 hours.':'Click <b>Pull from Dashpivot</b> to read them from this job’s Dashpivot folder. After that the server pulls them by itself about every 3 hours.'}</div>`;
+  const msg=(c.err&&!I?`<p class="dp-err" role="alert">${esc(c.err)}</p>`:'')+(ITP.err&&ITP.mpid===PID?`<p class="dp-err" role="alert">${esc(ITP.err)}</p>`:'')+(ITP.msg&&ITP.mpid===PID?`<p class="dp-msg" role="status">${esc(ITP.msg)}</p>`:'')+(UI.itpNote&&Date.now()-UI.itpNote.at<8000?`<p class="dp-msg itp-note" role="status">${esc(UI.itpNote.t)}</p>`:'');
+  const dims=ITP_ORD[UI.itpBy];
+  const tools=all.length?`<div class="toolbar itp-tools"><label>Group by <select class="f" id="itp_by">${[['ila','ITP › Level › Area'],['lai','Level › Area › ITP'],['ali','Area › Level › ITP']].map(([k,l])=>`<option value="${k}"${UI.itpBy===k?' selected':''}>${l}</option>`).join('')}</select></label>`
+    +`<label>Show <select class="f" id="itp_show">${[['all','All'],['ok','Approved'],['open','Not approved yet']].map(([k,l])=>`<option value="${k}"${(UI.itpShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
+    +`<input type="search" class="f" id="itp_q" value="${esc(UI.itpQ||'')}" placeholder="Search number, unit, area, person…" aria-label="Search ITPs" autocomplete="off">`
+    +`<button class="btn ghost" data-itp="open">Expand all</button><button class="btn ghost" data-itp="shut">Collapse all</button></div>`:'';
+  const selbar=!ro&&UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button><button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
+  const tree=itpTree(vis,dims,{});
+  const groups=all.length?(vis.length?tree.map(g=>itpGroupHtml(g,1,ro)).join(''):`<div class="panel empty"><b>Nothing matches</b>Change the search or the Show filter.</div>`):'';
+  return `<div class="stack itp-tab">${head('Submitted ITPs','The ITPs submitted in this job’s Dashpivot folder, grouped by ITP, level and area.'+(ro?'':' Drag an ITP onto another group (or tick some and press Move…) to move it; moves are kept here and don’t change Dashpivot.'),acts)}
+    ${st}${msg}
+    ${all.length?`<div class="statgrid"><div class="mini"><span class="l">ITPs</span><span class="v">${all.length}</span></div><div class="mini"><span class="l">Approved</span><span class="v">${nOk}</span></div><div class="mini"><span class="l">Not approved yet</span><span class="v">${all.length-nOk}</span></div><div class="mini"><span class="l">Moved here</span><span class="v">${nMv}</span></div></div>`:''}
+    ${tools}${selbar}${itpMoveHtml(all)}<div class="itp-groups">${groups}</div></div>`};
+async function itpXlsx(){try{const dims=ITP_ORD[UI.itpBy]||ITP_ORD.ila;const rows=itpVisible(itpRows());if(!rows.length)return;
+  if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Submitted ITPs');const I=(ITP.c[PID]||{}).itps||{};
+  ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – submitted ITPs`.trim()]).font={bold:true,size:13};
+  ws.addRow([I.at?`Pulled from Dashpivot ${new Date(I.at).toLocaleString('en-AU',{timeZone:'Australia/Sydney'})}`:'']);ws.addRow([]);
+  const hd=[...dims.map(k=>ITP_NAMES[k]),'Unit','Form number','Date','By','Workflow step','Signatures','Drawing ref','Moved here from (Dashpivot)','Dashpivot'];
+  const h=ws.addRow(hd);h.font={bold:true};h.alignment={wrapText:true,vertical:'top'};
+  const walk=T=>{for(const g of T){if(g.kids){walk(g.kids);continue}for(const r of itpLeafSort(g.rows)){const L=itpLink(r);
+    const row=ws.addRow([...dims.map(k=>r[k]||ITP_NONE[k]),r.unit||'',r.num||'',itpDate(r.at),r.by||'',r.step||(r.ok?'Approved':''),r.sigN?`${r.sig} of ${r.sigN}`:'',r.ref||'',r.moved?`${r.d.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'',L?{text:'Open',hyperlink:L}:'']);
+    row.getCell(dims.length+5).fill={type:'pattern',pattern:'solid',fgColor:{argb:r.ok?'FFD4EDDA':'FFFFF3CD'}}}}};
+  walk(itpTree(rows,dims,{}));
+  [34,16,22,12,30,13,20,18,12,16,40,10].forEach((w,i)=>{ws.getColumn(i+1).width=w});ws.views=[{state:'frozen',ySplit:4}];
+  const buf=await wb.xlsx.writeBuffer();const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Submitted ITPs.xlsx`;if(!downloads){setSave('error','Downloads are not available in this view');return}
+  await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
+function itpMvFocus(){setTimeout(()=>{const el=document.getElementById('itp_mv_level')||document.getElementById('itp_mv_itp');if(el){el.focus();try{el.select()}catch(e){}}},0)}
+document.addEventListener('click',e=>{if(UI.view!=='itps'||!e.target.closest)return;const b=e.target.closest('[data-itp]');if(!b)return;const a=b.dataset.itp,v=b.dataset.v;
+  if(a==='pull'){itpPull();return}
+  if(a==='xlsx'){itpXlsx();return}
+  if(a==='tog'){UI.itpShut.has(v)?UI.itpShut.delete(v):UI.itpShut.add(v);render();return}
+  if(a==='open'){UI.itpShut=new Set();render();return}
+  if(a==='shut'){UI.itpShut=new Set(ITP.keys1);render();return}
+  if(roView('itps'))return;
+  if(a==='mv1'){UI.itpMv={ids:[v],v:{}};render();itpMvFocus();return}
+  if(a==='mvsel'){UI.itpMv={ids:[...UI.itpSel],v:{}};render();itpMvFocus();return}
+  if(a==='selx'){UI.itpSel.clear();render();return}
+  if(a==='mv-x'){UI.itpMv=null;render();return}
+  if(a==='mv-go'){const M=UI.itpMv;if(!M)return;const set={};
+    for(const k of ['itp','level','area']){const el=document.getElementById('itp_mv_'+k);if(!el)continue;const val=itpSp(el.value);if(el.dataset.mixed&&!val)continue;if(k==='itp'&&!val)continue;set[k]=val}
+    const ids=M.ids;UI.itpMv=null;UI.itpSel.clear();itpMove(ids,set);return}
+  if(a==='mv-reset'){const M=UI.itpMv;if(!M)return;undoRecord();for(const id of M.ids)itpxPut(id,{});UI.itpMv=null;UI.itpSel.clear();itpsNote('Put back where Dashpivot has '+(M.ids.length===1?'it':'them')+'.');render();return}
+  if(a==='reset'){undoRecord();itpxPut(v,{});itpsNote('Put back where Dashpivot has it.');render();return}});
+document.addEventListener('change',e=>{if(UI.view!=='itps')return;const t=e.target;if(!t||!t.dataset)return;
+  if(t.dataset.itpsel){t.checked?UI.itpSel.add(t.dataset.itpsel):UI.itpSel.delete(t.dataset.itpsel);render();return}
+  if(t.dataset.itpgsel){for(const id of ITP.gk[t.dataset.itpgsel]||[])t.checked?UI.itpSel.add(id):UI.itpSel.delete(id);render();return}
+  if(t.id==='itp_by'){UI.itpBy=ITP_ORD[t.value]?t.value:'ila';try{localStorage.setItem('ox_itp_by',UI.itpBy)}catch(x){}UI.itpShut=new Set();render();return}
+  if(t.id==='itp_show'){UI.itpShow=t.value;render();return}});
+document.addEventListener('input',e=>{if(UI.view!=='itps')return;const t=e.target;if(!t)return;
+  if(t.id==='itp_q'){UI.itpQ=t.value;clearTimeout(ITP.qt);ITP.qt=setTimeout(render,220);return}
+  const m=/^itp_mv_(itp|level|area)$/.exec(t.id||'');if(m&&UI.itpMv){UI.itpMv.v=UI.itpMv.v||{};UI.itpMv.v[m[1]]=t.value}});
+document.addEventListener('keydown',e=>{if(UI.view!=='itps')return;if(e.key==='Escape'&&UI.itpMv){UI.itpMv=null;render();return}
+  if(e.key==='Enter'&&UI.itpMv&&/^itp_mv_/.test((e.target&&e.target.id)||'')){e.preventDefault();const b=document.querySelector('[data-itp="mv-go"]');if(b)b.click()}});
+/* drag an ITP (or every ticked one, if it's ticked) onto a group heading, or onto another ITP to go in front of it */
+document.addEventListener('dragstart',e=>{if(UI.view!=='itps'||roView('itps')||!e.target.closest)return;const row=e.target.closest('.itp-row[draggable]');if(!row)return;const id=row.dataset.itprow;
+  const ids=UI.itpSel.has(id)?[...UI.itpSel]:[id];ITP.drag=ids;try{e.dataTransfer.setData('text/plain',ids.join(','));e.dataTransfer.effectAllowed='move'}catch(x){}
+  setTimeout(()=>{for(const i of ids){const el=document.querySelector(`.itp-row[data-itprow="${i}"]`);if(el)el.classList.add('dragging')}},0)});
+const itpDropAt=t=>t&&t.closest?(t.closest('.itp-row')||t.closest('[data-itpdrop]')):null;
+document.addEventListener('dragover',e=>{if(UI.view!=='itps'||!ITP.drag)return;const t=itpDropAt(e.target);if(!t)return;e.preventDefault();try{e.dataTransfer.dropEffect='move'}catch(x){}
+  if(!t.classList.contains('itp-over')){document.querySelectorAll('.itp-over').forEach(x=>x.classList.remove('itp-over'));t.classList.add('itp-over')}});
+document.addEventListener('dragend',()=>{if(!ITP.drag&&!document.querySelector('.itp-over,.itp-row.dragging'))return;ITP.drag=null;document.querySelectorAll('.itp-over,.itp-row.dragging').forEach(x=>x.classList.remove('itp-over','dragging'))});
+document.addEventListener('drop',e=>{if(UI.view!=='itps'||!ITP.drag)return;const ids=ITP.drag;ITP.drag=null;const t=itpDropAt(e.target);document.querySelectorAll('.itp-over,.itp-row.dragging').forEach(x=>x.classList.remove('itp-over','dragging'));if(!t)return;e.preventDefault();
+  if(t.classList.contains('itp-row')){const id=t.dataset.itprow;if(ids.includes(id))return;const r=itpRows().find(x=>x.id===id);if(!r)return;const set={};(ITP_ORD[UI.itpBy]||ITP_ORD.ila).forEach(k=>set[k]=r[k]);itpMove(ids,set,id);return}
+  let set=null;try{set=JSON.parse(decodeURIComponent(t.dataset.itpdrop))}catch(x){}if(set&&typeof set==='object')itpMove(ids,set)});
+
 /* ---------- projects ---------- */
 let unsubs=[];
-function blankState(){Object.assign(S,{invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},claim:null})}
+function blankState(){Object.assign(S,{invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},claim:null})}
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
   if(!db)return;const err=e=>{console.error(e)};
-  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>onColl(name,s),err));
+  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>onColl(name,s),err));
 }
 async function switchProject(id){
   if(id===PID)return;
@@ -9477,13 +9693,13 @@ function nbStick(){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;co
   for(const el of document.elementsFromPoint(Math.max(1,r.left+Math.min(r.width/2,200)),1)){if(nb.contains(el))continue;let e=el;
     while(e&&e!==document.body){const ps=getComputedStyle(e).position;if((ps==='fixed'||ps==='sticky')&&!e.classList.contains('rail')){line=Math.max(line,e.getBoundingClientRect().bottom);break}e=e.parentElement}}
   nb.style.setProperty('--nbtop',Math.max(0,Math.round(line))+'px')}
-function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();NB_IMGSEL=null;nbInkSize();
+function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();tdFitAll();NB_IMGSEL=null;nbInkSize();
   if(UI.nbRen){const r=document.getElementById('nb_ren');if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(UI.nbFocus){const f=UI.nbFocus;UI.nbFocus=null;const el=document.getElementById(f);if(el){el.focus();if(f==='nb_title')el.select()}}
   /* the section menu sits over the page (the row of tabs scrolls sideways, which would cut it off) */
   const tm=viewEl.querySelector('.nb-tab .nb-menu');if(tm){const r=tm.parentElement.getBoundingClientRect();tm.style.position='fixed';tm.style.top=Math.round(r.bottom+2)+'px';tm.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-tm.offsetWidth-8)))+'px';tm.style.right='auto'}
   const m=viewEl.querySelector('.nb-menu');if(m)m.scrollIntoView({block:'nearest'})}
-addEventListener('resize',()=>{if(UI.view==='notes')nbStick()});
+addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
 
 /* ---- sections and pages ---- */
 function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=nbMe();const now=Date.now();
@@ -9681,6 +9897,9 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
     <span class="td-count">${left0} to do</span>${ed?'':archTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
     ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
     ${groups||(its.length&&!ed?'<p class="hint td-alldone">Everything’s done. Completed tasks are in Archived.</p>':'<p class="hint">No tasks yet.</p>')}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
+/* the to-do list's text boxes grow and shrink with what's in them, so a long task or reason shows in full while it's edited */
+function tdFit(el){if(!el||el.tagName!=='TEXTAREA')return;const y=scrollY;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';if(scrollY!==y)scrollTo(scrollX,y)}
+function tdFitAll(){if(!viewEl)return;viewEl.querySelectorAll('.td-panel textarea.td-in').forEach(tdFit)}
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
   if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
@@ -9702,7 +9921,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='notes'
 function tdField(t){const d=tdDoc();if(!d||roView('notes'))return;const [id,k]=t.dataset.td.split('|');const it=(d.items||[]).find(x=>x.id===id);if(!it||!['task','when','freq','where','go','why'].includes(k))return;
   it[k]=t.value;if(k==='go'&&t.value&&!String(it.where||'').trim()){it.where=(VIEWS_LIST.find(([x])=>x===t.value)||[])[1]||'';const w=document.getElementById('td_'+id+'_where');if(w)w.value=it.where}tdSave()}
 document.addEventListener('input',e=>{const t=e.target;if(!t||UI.view!=='notes'||!t.dataset)return;
-  if(t.dataset.td&&t.tagName!=='SELECT')return tdField(t);
+  if(t.dataset.td&&t.tagName!=='SELECT'){tdFit(t);return tdField(t)}
   const d=tdDoc();if(!d||roView('notes'))return;
   if(t.dataset.tdg){const g=(d.groups||[]).find(x=>x.id===t.dataset.tdg);if(g){g.name=t.value;tdSave()}}
   if(t.dataset.tdt==='title'||t.dataset.tdt==='sub'){d[t.dataset.tdt]=t.value;tdSave()}});
