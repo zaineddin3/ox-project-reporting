@@ -618,7 +618,7 @@ span.po-attl{display:inline-flex;width:auto}
 .td-done .td-tt{text-decoration:line-through;color:var(--muted)}
 .td-done td{background:color-mix(in srgb,var(--good) 6%,var(--surface))}
 .td-in{width:100%;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);margin:1px 0}
-textarea.td-in{resize:vertical}
+textarea.td-in{resize:none;overflow:hidden;min-height:2.6em}
 .td-gin{font-weight:600;font-size:13.5px;max-width:320px}
 .td-titin{max-width:420px;display:inline-block}
 .td-add{margin-top:6px;font-size:12.5px}
@@ -9451,13 +9451,13 @@ function nbStick(){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;co
   for(const el of document.elementsFromPoint(Math.max(1,r.left+Math.min(r.width/2,200)),1)){if(nb.contains(el))continue;let e=el;
     while(e&&e!==document.body){const ps=getComputedStyle(e).position;if((ps==='fixed'||ps==='sticky')&&!e.classList.contains('rail')){line=Math.max(line,e.getBoundingClientRect().bottom);break}e=e.parentElement}}
   nb.style.setProperty('--nbtop',Math.max(0,Math.round(line))+'px')}
-function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();NB_IMGSEL=null;nbInkSize();
+function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();tdFitAll();NB_IMGSEL=null;nbInkSize();
   if(UI.nbRen){const r=document.getElementById('nb_ren');if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(UI.nbFocus){const f=UI.nbFocus;UI.nbFocus=null;const el=document.getElementById(f);if(el){el.focus();if(f==='nb_title')el.select()}}
   /* the section menu sits over the page (the row of tabs scrolls sideways, which would cut it off) */
   const tm=viewEl.querySelector('.nb-tab .nb-menu');if(tm){const r=tm.parentElement.getBoundingClientRect();tm.style.position='fixed';tm.style.top=Math.round(r.bottom+2)+'px';tm.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-tm.offsetWidth-8)))+'px';tm.style.right='auto'}
   const m=viewEl.querySelector('.nb-menu');if(m)m.scrollIntoView({block:'nearest'})}
-addEventListener('resize',()=>{if(UI.view==='notes')nbStick()});
+addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
 
 /* ---- sections and pages ---- */
 function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=nbMe();const now=Date.now();
@@ -9655,6 +9655,9 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
     <span class="td-count">${left0} to do</span>${ed?'':archTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
     ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
     ${groups||(its.length&&!ed?'<p class="hint td-alldone">Everything’s done. Completed tasks are in Archived.</p>':'<p class="hint">No tasks yet.</p>')}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
+/* the to-do list's text boxes grow and shrink with what's in them, so a long task or reason shows in full while it's edited */
+function tdFit(el){if(!el||el.tagName!=='TEXTAREA')return;const y=scrollY;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';if(scrollY!==y)scrollTo(scrollX,y)}
+function tdFitAll(){if(!viewEl)return;viewEl.querySelectorAll('.td-panel textarea.td-in').forEach(tdFit)}
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
   if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
@@ -9676,7 +9679,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='notes'
 function tdField(t){const d=tdDoc();if(!d||roView('notes'))return;const [id,k]=t.dataset.td.split('|');const it=(d.items||[]).find(x=>x.id===id);if(!it||!['task','when','freq','where','go','why'].includes(k))return;
   it[k]=t.value;if(k==='go'&&t.value&&!String(it.where||'').trim()){it.where=(VIEWS_LIST.find(([x])=>x===t.value)||[])[1]||'';const w=document.getElementById('td_'+id+'_where');if(w)w.value=it.where}tdSave()}
 document.addEventListener('input',e=>{const t=e.target;if(!t||UI.view!=='notes'||!t.dataset)return;
-  if(t.dataset.td&&t.tagName!=='SELECT')return tdField(t);
+  if(t.dataset.td&&t.tagName!=='SELECT'){tdFit(t);return tdField(t)}
   const d=tdDoc();if(!d||roView('notes'))return;
   if(t.dataset.tdg){const g=(d.groups||[]).find(x=>x.id===t.dataset.tdg);if(g){g.name=t.value;tdSave()}}
   if(t.dataset.tdt==='title'||t.dataset.tdt==='sub'){d[t.dataset.tdt]=t.value;tdSave()}});
