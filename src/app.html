@@ -500,6 +500,7 @@ span.po-attl{display:inline-flex;width:auto}
 .nb-more:hover{background:rgba(127,127,127,.15)}
 .nb-menu{position:absolute;top:calc(100% + 2px);right:0;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;min-width:210px;display:flex;flex-direction:column}
 .nb-tab .nb-menu{left:0;right:auto}
+.nb{position:relative}.nb>.nb-menu.nb-lift{position:absolute;z-index:60;max-width:calc(100vw - 16px)}
 .nb-menu button:not(.nb-sw){background:none;border:0;text-align:left;padding:7px 10px;border-radius:5px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;display:flex;align-items:center}
 .nb-menu button:not(.nb-sw):hover{background:var(--soft)}
 .nb-mh{font-size:10.5px;color:var(--muted);padding:7px 10px 2px;text-transform:uppercase;letter-spacing:.05em}
@@ -9768,10 +9769,19 @@ function nbStick(){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;co
 function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();tdFitAll();NB_IMGSEL=null;nbInkSize();
   if(UI.nbRen){const r=document.getElementById('nb_ren');if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(UI.nbFocus){const f=UI.nbFocus;UI.nbFocus=null;const el=document.getElementById(f);if(el){el.focus();if(f==='nb_title')el.select()}}
-  /* the section menu sits over the page (the row of tabs scrolls sideways, which would cut it off) */
-  const tm=viewEl.querySelector('.nb-tab .nb-menu');if(tm){const r=tm.parentElement.getBoundingClientRect();tm.style.position='fixed';tm.style.top=Math.round(r.bottom+2)+'px';tm.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-tm.offsetWidth-8)))+'px';tm.style.right='auto'}
+  nbMenuPlace(true);
   const m=viewEl.querySelector('.nb-menu');if(m)m.scrollIntoView({block:'nearest'})}
-addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
+/* An open section or page menu is lifted out of the row of tabs or the page list (both scroll, which cuts a menu off, and on
+   phones it ended up hidden behind the notes) into the notebook itself, in front of everything, under its ⋯ button and
+   inside the screen. It moves with the page when you scroll. */
+function nbMenuPlace(lift){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;
+  let m=lift?nb.querySelector('.nb-tab .nb-menu,.nb-pi .nb-menu'):null;if(m){m.dataset.at=UI.nbMenu||'';nb.appendChild(m);m.classList.add('nb-lift')}else m=nb.querySelector(':scope>.nb-menu.nb-lift');if(!m)return;
+  const at=String(m.dataset.at||'');const sec=at.startsWith('sec:'),id=at.slice(at.indexOf(':')+1);
+  const anchor=sec?nb.querySelector(`.nb-tab[data-nbtab="${CSS.escape(id)}"]`):nb.querySelector(`.nb-pi[data-nbpi="${CSS.escape(id)}"] [data-nb="menu"]`);if(!anchor){m.remove();return}
+  const r=anchor.getBoundingClientRect(),nr=nb.getBoundingClientRect(),w=m.offsetWidth;
+  const x=Math.max(8,Math.min(sec?r.left:r.right-w,innerWidth-w-8));
+  m.style.top=Math.round(r.bottom-nr.top+4)+'px';m.style.left=Math.round(x-nr.left)+'px';m.style.right='auto'}
+addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();nbMenuPlace();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
 
 /* ---- sections and pages ---- */
 function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=nbMe();const now=Date.now();

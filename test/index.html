@@ -526,6 +526,7 @@ span.po-attl{display:inline-flex;width:auto}
 .nb-more:hover{background:rgba(127,127,127,.15)}
 .nb-menu{position:absolute;top:calc(100% + 2px);right:0;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;min-width:210px;display:flex;flex-direction:column}
 .nb-tab .nb-menu{left:0;right:auto}
+.nb{position:relative}.nb>.nb-menu.nb-lift{position:absolute;z-index:60;max-width:calc(100vw - 16px)}
 .nb-menu button:not(.nb-sw){background:none;border:0;text-align:left;padding:7px 10px;border-radius:5px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;display:flex;align-items:center}
 .nb-menu button:not(.nb-sw):hover{background:var(--soft)}
 .nb-mh{font-size:10.5px;color:var(--muted);padding:7px 10px 2px;text-transform:uppercase;letter-spacing:.05em}
@@ -9720,7 +9721,7 @@ V.notes=()=>{if(!S.notes)S.notes={};nbSaveNow();nbPick();if(UI.nbTodo===undefine
   const binN=nbSecs(true).length+Object.values(S.notes).filter(d=>d&&d.kind==='page'&&d.del&&!(S.notes[d.sec]&&S.notes[d.sec].del)).length;
   const q=String(UI.nbQ||'').trim().toLowerCase();
   const top=`<div class="nb-top"><h2 class="nb-h">To Do List</h2><span class="hint">${esc(PROJ[PID]?.name||S.info.name||'Project')} notebook</span><span style="flex:1"></span>
-    <button type="button" class="btn nb-todob${UI.nbTodo?' on':''}" data-nb="todo" aria-pressed="${!!UI.nbTodo}" title="${UI.nbTodo?'Hide':'Show'} the to-do list">☑ To-do list${tdDoc()&&tdLeft()?` <span class="nb-todon">${tdLeft()}</span>`:''}</button><input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`+(UI.nbTodo?tdHtml(ro):'');
+    <button type="button" class="btn nb-todob${UI.nbTodo?' on':''}" data-nb="todo" aria-pressed="${!!UI.nbTodo}" title="${UI.nbTodo?'Hide':'Show'} the to-do list">☑ To-do list${tdDoc()&&tdLeft()?` <span class="nb-todon">${tdLeft()}</span>`:''}</button>${nbDlBtn(secs,sid,pid)}<input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`+(UI.nbTodo?tdHtml(ro):'');
   const tabs=`<div class="nb-tabs" role="tablist">${secs.map(([id,s])=>{const on=id===sid&&!UI.nbBin;const c=nbColor(id);
       return `<div class="nb-tab${on?' on':''}" style="--tc:${c}" data-nbtab="${id}"${ro?'':' draggable="true"'}>${UI.nbRen===id&&!ro?`<input class="nb-ren" id="nb_ren" data-id="${id}" value="${esc(s.name||'')}" aria-label="Section name">`:`<button type="button" class="nb-tabb" role="tab" aria-selected="${on}" data-nb="sec" data-id="${id}" title="${esc(s.name||'Untitled section')}">${esc(s.name||'Untitled section')}</button>`}${on&&!ro&&UI.nbRen!==id?`<button type="button" class="nb-more" data-nb="menu" data-v="sec:${id}" aria-label="Section options" title="Section options">⋯</button>`:''}${UI.nbMenu==='sec:'+id?nbMenuHtml('sec',id):''}</div>`}).join('')}${ro?'':`<button type="button" class="nb-tab nb-tadd" data-nb="secadd" title="Add a section" aria-label="Add a section">+</button>`}</div>`;
   if(UI.nbBin)return `<div class="nb" style="--nbc:#6b7a8a">${top}${tabs}<div class="nb-body nb-binb">${nbBinHtml(ro)}</div></div>`;
@@ -9794,10 +9795,19 @@ function nbStick(){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;co
 function nbAfter(){if(UI.view!=='notes')return;nbImgs();nbStick();tdFitAll();NB_IMGSEL=null;nbInkSize();
   if(UI.nbRen){const r=document.getElementById('nb_ren');if(r&&document.activeElement!==r){r.focus();r.select()}}
   if(UI.nbFocus){const f=UI.nbFocus;UI.nbFocus=null;const el=document.getElementById(f);if(el){el.focus();if(f==='nb_title')el.select()}}
-  /* the section menu sits over the page (the row of tabs scrolls sideways, which would cut it off) */
-  const tm=viewEl.querySelector('.nb-tab .nb-menu');if(tm){const r=tm.parentElement.getBoundingClientRect();tm.style.position='fixed';tm.style.top=Math.round(r.bottom+2)+'px';tm.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-tm.offsetWidth-8)))+'px';tm.style.right='auto'}
+  nbMenuPlace(true);
   const m=viewEl.querySelector('.nb-menu');if(m)m.scrollIntoView({block:'nearest'})}
-addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
+/* An open section or page menu is lifted out of the row of tabs or the page list (both scroll, which cuts a menu off, and on
+   phones it ended up hidden behind the notes) into the notebook itself, in front of everything, under its ⋯ button and
+   inside the screen. It moves with the page when you scroll. */
+function nbMenuPlace(lift){const nb=viewEl&&viewEl.querySelector('.nb');if(!nb)return;
+  let m=lift?nb.querySelector('.nb-tab .nb-menu,.nb-pi .nb-menu'):null;if(m){m.dataset.at=UI.nbMenu||'';nb.appendChild(m);m.classList.add('nb-lift')}else m=nb.querySelector(':scope>.nb-menu.nb-lift');if(!m)return;
+  const at=String(m.dataset.at||'');const sec=at.startsWith('sec:'),id=at.slice(at.indexOf(':')+1);
+  const anchor=sec?nb.querySelector(`.nb-tab[data-nbtab="${CSS.escape(id)}"]`):nb.querySelector(`.nb-pi[data-nbpi="${CSS.escape(id)}"] [data-nb="menu"]`);if(!anchor){m.remove();return}
+  const r=anchor.getBoundingClientRect(),nr=nb.getBoundingClientRect(),w=m.offsetWidth;
+  const x=Math.max(8,Math.min(sec?r.left:r.right-w,innerWidth-w-8));
+  m.style.top=Math.round(r.bottom-nr.top+4)+'px';m.style.left=Math.round(x-nr.left)+'px';m.style.right='auto'}
+addEventListener('resize',()=>{if(UI.view==='notes'){nbStick();nbMenuPlace();clearTimeout(tdFitAll.t);tdFitAll.t=setTimeout(tdFitAll,120)}});
 
 /* ---- sections and pages ---- */
 function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=nbMe();const now=Date.now();
@@ -9806,6 +9816,62 @@ function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=n
   S.notes[id]={kind:'page',sec,title:'',html:'',order,lvl:0,created:now,updated:now,by:me,editedBy:me};persist('notes/'+id);return id}
 function nbNewSec(name){const L=nbSecs();const id=uid('ns');const used=new Set(L.map(([,s])=>s.color));const c=(NB_COLORS.find(([x])=>!used.has(x))||NB_COLORS[L.length%NB_COLORS.length])[0];
   S.notes[id]={kind:'sec',name:name||'New section',color:c,order:L.length?num(L[L.length-1][1].order)+1:1,created:Date.now(),by:nbMe()};persist('notes/'+id);return id}
+/* ---- downloading notes as a PDF: this page, this section or the whole notebook ----
+   Each page is drawn as it looks on screen (text, text boxes, tables, pictures and pen drawings, on white) and placed on A4
+   pages under a heading with its section, title and date; a long page carries on over the next A4 page. */
+const H2C_URL='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';let H2C_P=null;
+function h2c(){if(window.html2canvas)return Promise.resolve(window.html2canvas);if(!H2C_P)H2C_P=loadScript(H2C_URL).then(()=>window.html2canvas);H2C_P.catch(()=>{H2C_P=null});return H2C_P}
+function nbDlBtn(secs,sid,pid){if(!secs.length)return '';const busy=UI.nbPdfBusy;const open=UI.nbMenu==='dl'&&!busy;const pg=pid&&S.notes[pid];const sec=sid&&S.notes[sid];
+  return `<span style="position:relative;display:inline-block"><button type="button" class="btn" data-nb="menu" data-v="dl" aria-haspopup="menu" aria-expanded="${open}"${busy?' disabled':''}>${busy?esc(busy):'⤓ Download notes'}</button>${open?`<div class="nb-menu" role="menu"><div class="nb-mh">Download as PDF</div>${pg&&!UI.nbBin?`<button type="button" data-nb="nbpdf" data-v="page" role="menuitem">This page: ${esc(pg.title||'Untitled page')}</button>`:''}${sec&&!UI.nbBin?`<button type="button" data-nb="nbpdf" data-v="sec" role="menuitem">This section: ${esc(sec.name||'Untitled section')} (${nbPages(sid).length} page${nbPages(sid).length===1?'':'s'})</button>`:''}<button type="button" data-nb="nbpdf" data-v="all" role="menuitem">All notes (${secs.length} section${secs.length===1?'':'s'})</button></div>`:''}</span>`}
+async function nbPageCanvas(id,W){const p=S.notes[id];const host=document.createElement('div');
+  host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;color:#1a1a1a;--ink:#1a1a1a;--surface:#fff;--muted:#666;--line:#ddd;--soft:#f4f4f4;padding:0`;
+  host.innerHTML=`<div class="nb-edwrap" style="position:relative;min-height:0;cursor:default"><div class="nb-ed" style="min-height:0;padding-bottom:8px;color:#1a1a1a">${nbClean(p.html)}</div>${nbBoxes(p).map(b=>nbBoxHtml(b,id,true)).join('')}<svg class="nb-ink" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:#1a1a1a">${nbInkSvg(p)}</svg></div>`;
+  document.body.appendChild(host);
+  try{host.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));host.querySelectorAll('[data-ph]').forEach(e=>e.removeAttribute('data-ph'));
+    /* pictures kept with the notes are fetched first, so they're in the PDF */
+    await Promise.all([...host.querySelectorAll('img[data-file]')].map(async im=>{const f=im.dataset.file;try{if(!NB_URL[f])NB_URL[f]=URL.createObjectURL(await fetchFile(f));im.src=NB_URL[f]}catch(e){im.remove()}}));
+    await Promise.all([...host.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,8000)})));
+    const w=host.firstElementChild;const ed=w.querySelector(':scope > .nb-ed');let bot=ed.offsetTop+ed.offsetHeight;w.querySelectorAll(':scope > .nb-box').forEach(b=>{bot=Math.max(bot,b.offsetTop+b.offsetHeight)});
+    bot=Math.max(bot,nbInkMaxY(p)+12,40);w.style.height=Math.ceil(bot)+'px';
+    const H=await h2c();return await H(w,{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false,width:W,height:Math.ceil(bot),windowWidth:W})}
+  finally{host.remove()}}
+async function nbPdf(which){if(UI.nbPdfBusy)return;nbSaveNow();
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  const sid=UI.nbSec,pid=UI.nbPage;let list=[];
+  if(which==='page'&&pid&&S.notes[pid])list=[pid];
+  else if(which==='sec'&&sid)list=nbPages(sid).map(([id])=>id);
+  else if(which==='all')for(const [s] of nbSecs())list.push(...nbPages(s).map(([id])=>id));
+  if(!list.length){setSave('error','There are no pages to download.');return}
+  const tell=t=>{UI.nbPdfBusy=t;render()};tell('Making PDF…');
+  try{await h2c();const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4'}));const PW=doc.internal.pageSize.getWidth(),PH=doc.internal.pageSize.getHeight();
+    const proj=PROJ[PID]?.name||S.info.name||'';const M=14,CW=PW-2*M,W=760,mmPx=CW/W;
+    const what=which==='page'?(S.notes[pid].title||'Untitled page'):which==='sec'?(S.notes[sid].name||'Untitled section'):'All notes';
+    pdfHeader(doc,'Notes: '+what);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(0);
+    doc.text([proj?'Project: '+proj:'',S.info.job?'Job no.: '+S.info.job:'','Printed: '+fmtDate(todayISO()),`${list.length} page${list.length===1?'':'s'}`].filter(Boolean).join('   '),M,53);
+    let y=60,lastSec=null;
+    for(let n=0;n<list.length;n++){const id=list[n];const p=S.notes[id];const sec=S.notes[p.sec]||{};tell(`Making PDF… ${n+1} of ${list.length}`);
+      const cv=await nbPageCanvas(id,W);
+      if(n>0){doc.addPage();y=16}
+      if(lastSec!==p.sec&&which!=='page'){const c=nbColor(p.sec);const rgb=/^#([0-9a-f]{6})$/i.test(c)?[0,2,4].map(i=>parseInt(c.slice(1+i,3+i),16)):[79,127,209];
+        doc.setFillColor(...rgb);doc.rect(M,y-4,3,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...rgb);doc.text(String(sec.name||'Untitled section'),M+5,y+0.6);y+=7;lastSec=p.sec}
+      doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(14);const tl=doc.splitTextToSize(String(p.title||'Untitled page'),CW);doc.text(tl,M,y+2);y+=tl.length*6;
+      doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);doc.text([nbWhen(p.created),p.by||''].filter(Boolean).join(' · '),M,y);doc.setTextColor(0);y+=3;
+      doc.setDrawColor(220);doc.setLineWidth(.3);doc.line(M,y,PW-M,y);y+=4;
+      /* the page's picture, cut across A4 pages where it's long */
+      const pxPerMm=cv.width/CW;let sy=0;
+      while(sy<cv.height){let room=PH-14-y;if(room<20){doc.addPage();y=16;room=PH-14-y}
+        let hPx=Math.min(cv.height-sy,Math.floor(room*pxPerMm));
+        /* break in a blank strip between lines, not through a line of text */
+        if(sy+hPx<cv.height){const look=Math.min(hPx-1,Math.round(140*cv.width/W/2));const d=cv.getContext('2d').getImageData(0,sy+hPx-look,cv.width,look).data;
+          for(let r=look-1;r>=0;r--){let blank=true;for(let x=0;x<cv.width;x+=3){const i=(r*cv.width+x)*4;if(d[i]<245||d[i+1]<245||d[i+2]<245){blank=false;break}}if(blank){hPx=hPx-look+r+1;break}}}const part=document.createElement('canvas');part.width=cv.width;part.height=hPx;
+        part.getContext('2d').drawImage(cv,0,sy,cv.width,hPx,0,0,cv.width,hPx);
+        doc.addImage(part.toDataURL('image/jpeg',0.88),'JPEG',M,y,CW,hPx/pxPerMm,undefined,'FAST');y+=hPx/pxPerMm;sy+=hPx;
+        if(sy<cv.height){doc.addPage();y=16}}}
+    const N=doc.internal.getNumberOfPages();for(let i=1;i<=N;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,'Notes',`page ${i} of ${N}`].filter(Boolean).join(' · '),PW/2,PH-7,{align:'center'});doc.setTextColor(0)}
+    const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - Notes - ${String(what).replace(/[^\w .-]+/g,'').trim()||'Notes'} ${todayISO()}.pdf`;
+    try{await (downloads||browserDownloads).save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
+  catch(e){console.error(e);setSave('error',/html2canvas|load https/.test(String(e&&e.message))?'The PDF drawing tool didn’t load. Check the internet connection and try again.':'Could not make the notes PDF')}
+  finally{UI.nbPdfBusy=false;render()}}
 function nbDo(act,id,v,btn){if(act==='todo'||/^td/.test(act))return tdDo(act,id,v);const N=S.notes;const ro=roView('notes');
   if(act==='bin'){UI.nbBin=!UI.nbBin;UI.nbMenu=null;UI.nbSure=null;return nbGo()}
   if(act==='qclear'){UI.nbQ='';return nbGo()}
@@ -9813,6 +9879,7 @@ function nbDo(act,id,v,btn){if(act==='todo'||/^td/.test(act))return tdDo(act,id,
   if(act==='page'){const p=N[id];if(!p)return;UI.nbSec=p.sec;UI.nbPage=id;UI.nbMenu=null;UI.nbList=false;nbMem(true);return nbGo()}
   if(act==='list'){UI.nbList=true;return nbGo()}
   if(act==='menu'){UI.nbMenu=UI.nbMenu===v?null:v;return nbGo()}
+  if(act==='nbpdf'){UI.nbMenu=null;nbPdf(v);return}
   if(ro)return;
   if(act==='secadd'){const s=nbNewSec();const p=nbNewPage(s);UI.nbBin=false;UI.nbQ='';UI.nbSec=s;UI.nbPage=p;UI.nbRen=s;nbMem(true);return nbGo()}
   if(act==='pageadd'){if(!UI.nbSec)return;const p=nbNewPage(UI.nbSec,UI.nbPage);UI.nbQ='';UI.nbPage=p;UI.nbList=false;UI.nbFocus='nb_title';nbMem(true);return nbGo()}
@@ -9982,6 +10049,7 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
   const head=`<thead><tr><th class="td-c">Done</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
   const nArch=its.filter(it=>tdDone(it)).length;const left0=its.length-nArch;const arch=!!UI.tdArch&&!ed;
   const archTile=`<button type="button" class="td-archt${arch?' on':''}" data-nb="tdarch" aria-pressed="${arch}" title="${arch?'Back to the to-do list':'Ticked tasks are archived here'}"><span class="td-archi" aria-hidden="true">🗄</span><span class="td-archl"><b>Archived</b><small>${nArch} completed</small></span></button>`;
+  const pdfTile=`<button type="button" class="td-archt" data-nb="tdpdf" title="Download the to-do list as a PDF"${UI.tdPdfBusy?' disabled':''}><span class="td-archi" aria-hidden="true">📄</span><span class="td-archl"><b>${UI.tdPdfBusy?'Making PDF…':'Download PDF'}</b><small>${left0} task${left0===1?'':'s'} to do</small></span></button>`;
   const msg=UI.tdMsg&&its.some(it=>it.id===UI.tdMsg.id)?`<div class="td-msg" role="status">${esc(UI.tdMsg.t)} <button type="button" class="rowlink" data-nb="tdundo" data-id="${esc(UI.tdMsg.id)}">Undo</button></div>`:'';
   if(arch){const A=its.filter(it=>tdDone(it)).sort((a,b)=>(b.done.at||0)-(a.done.at||0));const gname=id=>(G.find(g=>g.id===id)||{}).name||'';
     const body=A.length?`<div class="td-wrap"><table class="td-t td-arch"><thead><tr><th>Task</th><th>Group</th><th>Completed</th><th>Comes back</th><th class="td-acts"></th></tr></thead><tbody>${A.map(it=>{const id=esc(it.id);const bk=tdBack(it);
@@ -9992,14 +10060,45 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
     return `<div class="td-group"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name">`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
       ${R.length?`<div class="td-wrap"><table class="td-t">${head}<tbody>${R.map(row).join('')}</tbody></table></div>`:''}${ed?`<button type="button" class="btn td-add" data-nb="tdadd" data-v="${esc(g.id)}">+ Add a task to ${esc(g.name||'this group')}</button>`:''}</div>`}).join('');
   return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b>${d.sub?`<div class="hint">${esc(d.sub)}</div>`:''}</div><span style="flex:1"></span>
-    <span class="td-count">${left0} to do</span>${ed?'':archTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
+    <span class="td-count">${left0} to do</span>${ed?'':archTile+pdfTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
     ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
     ${groups||(its.length&&!ed?'<p class="hint td-alldone">Everything’s done. Completed tasks are in Archived.</p>':'<p class="hint">No tasks yet.</p>')}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
 /* the to-do list's text boxes grow and shrink with what's in them, so a long task or reason shows in full while it's edited */
 function tdFit(el){if(!el||el.tagName!=='TEXTAREA')return;const y=scrollY;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';if(scrollY!==y)scrollTo(scrollX,y)}
 function tdFitAll(){if(!viewEl)return;viewEl.querySelectorAll('.td-panel textarea.td-in').forEach(tdFit)}
+/* the to-do list as a PDF: the tasks still to do, by group, with a box to tick on paper */
+async function tdPdf(){const d=tdDoc();if(!d||UI.tdPdfBusy)return;
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  UI.tdPdfBusy=true;render();
+  try{const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4',orientation:'landscape'}));const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+    const proj=PROJ[PID]?.name||S.info.name||'';const title=String(d.title||'To-do list');pdfHeader(doc,title);
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(0);
+    doc.text([proj?'Project: '+proj:'',S.info.job?'Job no.: '+S.info.job:'','Printed: '+fmtDate(todayISO())].filter(Boolean).join('   '),14,53);
+    let y=58;if(d.sub){const L=doc.splitTextToSize(String(d.sub),W-28);doc.setTextColor(90);doc.text(L,14,y);doc.setTextColor(0);y+=L.length*4.2+2}
+    const its=Array.isArray(d.items)?d.items:[];const G=Array.isArray(d.groups)&&d.groups.length?d.groups:TD_GROUPS;
+    const fq={week:'weekly',fortnight:'fortnightly',month:'monthly'};let any=false;
+    for(const g of G){const R=its.filter(it=>it.g===g.id&&!tdDone(it));if(!R.length)continue;any=true;
+      if(y>H-40){doc.addPage();y=18}
+      doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(176,84,28);doc.text(`${g.name||'Tasks'}  (${R.length})`,14,y+4);doc.setTextColor(0);
+      doc.autoTable({startY:y+6,margin:{left:14,right:14},head:[['','Task','When','Where in the app','Why it helps']],
+        body:R.map(it=>{const at=it.done&&it.done.at;const w=[it.when||'',it.freq?`(repeats ${fq[it.freq]||''})`:''].filter(Boolean).join(' ');
+          const where=it.where||(tdTab(it.go)?(VIEWS_LIST.find(([k])=>k===it.go)||[])[1]||'':'');
+          return ['',String(it.task||'')+(at?`\nLast done ${nbShort(at)}${it.done.by?' · '+it.done.by:''}`:''),w,where,String(it.why||'')]}),
+        styles:{font:'helvetica',fontSize:9,cellPadding:2,valign:'top',overflow:'linebreak',lineColor:[220,220,220],lineWidth:.2},
+        headStyles:{fillColor:[176,84,28],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[248,246,243]},
+        columnStyles:{0:{cellWidth:9},1:{cellWidth:85},2:{cellWidth:38},3:{cellWidth:45},4:{cellWidth:'auto'}},
+        /* an empty box in the first column, to tick on paper */
+        didDrawCell:c=>{if(c.section==='body'&&c.column.index===0){doc.setDrawColor(90);doc.setLineWidth(.3);doc.rect(c.cell.x+2.2,c.cell.y+2.2,4.2,4.2)}}});
+      y=doc.lastAutoTable.finalY+8}
+    if(!any){doc.setFontSize(11);doc.text(its.length?'Everything’s done. Completed tasks are in Archived.':'No tasks yet.',14,y+6)}
+    const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,title,`page ${i} of ${n}`].filter(Boolean).join(' · '),W/2,H-7,{align:'center'});doc.setTextColor(0)}
+    const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - ${title.replace(/[^\w .-]+/g,'').trim()||'To-do list'} ${todayISO()}.pdf`;
+    try{await (downloads||browserDownloads).save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
+  catch(e){console.error(e);setSave('error','Could not make the to-do list PDF')}
+  finally{UI.tdPdfBusy=false;render()}}
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
+  if(act==='tdpdf'){tdPdf();return}
   if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
   if(roView('notes'))return;
   if(act==='tdnew'){S.notes.todo={kind:'todo',title:'To-do list',sub:'',groups:TD_GROUPS.map(g=>({...g})),items:[],created:Date.now(),by:nbMe()};UI.tdEdit=true;tdSave();return nbGo()}
