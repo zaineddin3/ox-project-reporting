@@ -985,6 +985,21 @@ tr.sel td{background:var(--accent-soft)}
 @media (max-width:700px){.itp-list{padding:2px 8px 10px 12px}.itp-gh.itp-d2{padding-left:18px}.itp-gh.itp-d3{padding-left:24px}.itp-acts{margin-left:0;width:100%}.itp-cnt{margin-left:0;width:100%}}
 .site-dow{align-self:center;font-weight:600;white-space:nowrap;margin-left:4px}
 label.po-notes .hint{text-transform:none;letter-spacing:normal;font-size:12.5px}
+.dr-st{margin:0 0 4px}.dr-ax{display:flex;flex-direction:column;gap:8px}.dr-ax .toolbar{margin:0}
+.dr-how{font-size:13px}.dr-how summary{cursor:pointer;font-weight:600}.dr-how ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.dr-set{display:flex;flex-direction:column;gap:10px;border-color:var(--accent);margin-top:6px}.dr-sl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;max-width:560px}
+.dr-discs{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}.dr-discs legend{font-size:13px;font-weight:600;padding:0 4px}
+.dr-list{display:flex;flex-direction:column;padding:2px 14px 10px 30px}.dr-list.dr-l1{padding-left:14px}.dr-list.dr-l3{padding-left:48px}
+.dr-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:7px 8px;font-size:13px;border-top:1px solid var(--line)}
+.dr-row:first-child{border-top:0}.dr-row:hover{background:var(--soft)}.dr-row.dr-hid{opacity:.6}
+.dr-no{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:10ch}.dr-title{flex:1 1 220px;min-width:0}
+.dr-meta{color:var(--muted);font-size:12px}.dr-one{font-size:12.5px;color:var(--muted)}
+.dr-set .f,.dr-menu .f{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--surface);font-weight:400;font-size:14px;max-width:100%}.dr-set select.f{max-width:560px}.dr-acts{margin-left:auto;display:inline-flex;gap:6px;align-items:center}.dr-fresh{color:var(--accent);font-weight:600}
+.dr-menu{margin:2px 0 8px 8px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.dr-mrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}.dr-mrow label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;flex:1 1 220px;max-width:360px}
+.dr-hist{margin:4px 0;padding-left:18px;font-size:12.5px}.dr-menu .toolbar{margin:0}.dr-del{color:var(--bad,#b42318)}
+label.dr-up{cursor:pointer}label.dr-up[aria-disabled="true"]{opacity:.6;pointer-events:none}
+@media (max-width:700px){.dr-list,.dr-list.dr-l1,.dr-list.dr-l3{padding:2px 8px 10px 10px}.dr-title{flex-basis:100%;order:2}.dr-acts{margin-left:0;width:100%;order:9}.dr-menu{margin-left:0}}
 </style>
 
 <div class="app">
@@ -1017,7 +1032,7 @@ const CALC_HTML="<!doctype html><html><head><script>window.claude={use:function(
 const UNITS_RAW={"E": "0101:2,0102:2,0103:2,0104:3,0105:3,0106:3,0107:3,0108:3,0109:3,0201:2,0202:2,0203:2,0301:2,0302:2,0303:2,0304:2,0305:2,0306:2,0307:2,0308:2,0309:2,0310:2,0311:2,0401:2,0402:2,0403:2,0404:2,0405:2,0406:2,0407:2,0408:2,0409:2,0410:2,0411:2,0501:2,0502:2,0503:2,0504:1,0505:2,0506:2,0507:2,0508:2,0509:2,0510:2,0601:2,0602:2,0603:1,0604:2,0605:2,0606:2,0607:2,0608:2,0701:2,0702:2,0703:1,0704:2,0705:2,0706:2,0707:2,0708:2,0801:2,0802:2,0803:1,0804:2,0805:2,0806:2,0807:2,0808:2,0901:2,0902:2,0903:1,0904:2,0905:2,0906:2,0907:2,0908:2,1001:2,1002:2,1003:1,1004:2,1005:2,1006:2,1007:2,1008:2,1101:2,1102:2,1103:1,1104:2,1105:2,1106:2,1107:2,1108:2,1201:2,1202:2,1203:1,1204:2,1205:5,1206:2,1207:2,1208:2,1301:2,1302:2,1303:1,1304:2,1305:5,1306:2,1307:2,1308:2,1401:2,1402:2,1403:1,1404:2,1405:5,1406:2,1407:2,1408:2,1501:2,1502:2,1503:1,1504:2,1505:2,1506:2,1507:2,1508:2,1601:2,1602:2,1603:1,1604:2,1605:2,1606:2,1607:2,1608:2,1701:2,1702:2,1703:1,1704:2,1705:2,1706:2,1707:2,1708:2,1801:2,1802:2,1803:1,1804:2,1805:2,1806:2,1807:2,1808:2,1901:2,1902:2,1903:1,1904:2,1905:2,1906:2,1907:2,1908:2,2001:2,2002:2,2003:1,2004:2,2005:2,2006:2,2007:2,2008:2,2101:2,2102:2,2103:1,2104:2,2105:2,2106:2,2107:2,2108:2,2201:2,2202:2,2203:1,2204:2,2205:2,2206:2,2207:2,2208:2,2301:2,2302:2,2303:1,2304:2,2305:2,2306:2,2307:2,2308:2,2401:2,2402:2,2403:1,2404:2,2405:2,2406:2,2407:2,2408:2,2501:2,2502:2,2503:1,2504:2,2505:2,2506:2,2507:2,2508:2,2601:2,2602:2,2603:1,2604:2,2605:2,2606:2,2607:2,2608:2,2701:2,2702:2,2703:1,2704:2,2705:2,2706:2,2707:2,2708:2,2801:2,2802:2,2803:1,2804:2,2805:2,2806:2,2901:2,2902:2,2903:1,2904:2,2905:2,3001:2,3002:2,3003:1,3004:4,3101:2,3102:2,3103:1,3104:3,3105:4,3201:2,3202:2,3203:1,3204:3,3205:4,3301:2,3302:2,3303:1,3304:3,3305:4,3401:2,3402:2,3403:1,3404:3,3405:4,3501:2,3502:2,3503:1,3504:3,3505:4,3601:2,3602:2,3603:1,3604:3,3605:4,3701:2,3702:2,3703:1,3704:3,3705:4,3801:2,3802:2,3803:1,3804:3,3805:4,3901:2,3902:2,3903:1,3904:3,3905:4", "F": "0312:2,0313:2,0314:2,0315:2,0316:2,0412:2,0413:2,0414:2,0415:2,0416:2,0511:2,0512:2,0513:2,0514:2,0609:2,0610:2,0611:2,0612:2,0613:2,0614:1,0615:2,0616:2,0709:2,0710:2,0711:2,0712:2,0713:2,0714:1,0715:2,0716:2,0809:2,0810:2,0811:2,0812:2,0813:1,0814:1,0815:2,0816:2,0909:2,0910:2,0911:2,0912:2,0913:2,0914:1,0915:2,0916:2,1009:2,1010:2,1011:2,1012:2,1013:2,1014:1,1015:2,1016:1,1109:2,1110:2,1111:2,1112:2,1113:2,1114:1,1115:2,1116:2,1209:2,1210:2,1211:2,1212:2,1213:2,1214:1,1215:2,1216:2,1309:2,1310:2,1311:2,1312:2,1313:2,1314:1,1315:2,1316:2,1409:2,1410:2,1411:2,1412:2,1413:2,1414:1,1415:2,1416:2,1509:2,1510:2,1511:2,1512:2,1513:2,1514:1,1515:2,1516:2,1609:2,1610:2,1611:2,1612:2,1613:2,1614:1,1615:2,1616:1,1709:2,1710:2,1711:2,1712:2,1713:2,1714:1,1715:2,1716:2,1809:2,1810:2,1811:2,1812:2,1813:2,1814:1,1815:2,1816:2,1909:2,1910:2,1911:2,1912:2,1913:2,1914:1,1915:2,1916:2,2009:2,2010:2,2011:2,2012:2,2013:2,2014:1,2015:2,2016:2,2109:2,2110:2,2111:2,2112:2,2113:2,2114:1,2115:2,2116:2,2209:2,2210:2,2211:2,2212:2,2213:2,2214:1,2215:2,2216:2,2309:2,2310:2,2311:1,2312:2,2313:2,2409:2,2410:2,2411:1,2412:2,2413:2,2509:2,2510:2,2511:3,2512:1,2513:2,2514:2,2609:2,2610:2,2611:3,2612:1,2613:2,2614:2,2709:2,2710:2,2711:3,2712:1,2713:2,2714:2,2809:2,2810:2,2811:3,2812:1,2813:2,2814:2,2906:2,2907:2,2908:3,2909:1,2910:2,2911:2,3006:2,3007:2,3008:3,3009:1,3010:2,3011:2,3106:2,3107:2,3108:3,3109:1,3110:2,3111:2,3206:2,3207:2,3208:3,3209:1,3210:2,3211:2"};
 const VIEWS_LIST=[
   ['overview','Overview'],['site','Site diary & hours'],['details','Project details'],['cost','Cost to complete'],['claim','Progress claim'],['variations','Variations'],
-  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
+  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['drawings','Drawings'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
 ];
 const TASKS=["Temporary works","Deck work","Rough in","Fit off","Containment","Mains rough in","Riser work","Main switchboard","Commissioning","As built","Variation","Apartment QA","Fire rating","Landscape","Management & supervision","Downtime & defects"];
 const TASK_IDS=TASKS.map((_,i)=>'t'+String(i+1).padStart(2,'0'));
@@ -1083,7 +1098,7 @@ const inp=(b,val,o={})=>`<input class="f${o.num?' num':''}" id="${esc(b.replace(
 const sel=(b,val,opts,o={})=>`<select class="f${o.cls?' '+o.cls:''}" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(o.label||'')}">${opts.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(t)}</option>`}).join('')}</select>`;
 
 /* ---------- state ---------- */
-const S={invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},claim:null};
+const S={invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null};
 let UI_PDFLAB=false;try{UI_PDFLAB=localStorage.getItem('ox_pdfhidelab')==='1'}catch(e){}
 const UI={view:'overview',bld:'E',level:'all',q:'',task:'t01',open:{},armed:null,bulkStage:'',bulkPct:'100',setup:false,pdfHideLab:UI_PDFLAB,pdfHideRate:(()=>{try{return localStorage.getItem('ox_pdfhiderate')==='1'}catch(e){return false}})()};
 const crewRows=()=>S.crew.rows||CREW_DEFAULT;
@@ -1145,7 +1160,7 @@ function dataFor(p){
   if(c==='projects')return PROJ[id];
   if(c==='company')return COMPANY[id];
   if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='programme')return S.prog;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
-  if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];if(c==='itpx')return S.itpx[id];
+  if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];if(c==='itpx')return S.itpx[id];if(c==='dwgreg')return S.dreg[id];
   if(c==='tasks')return taskDoc(id);
 }
 function persist(p){
@@ -1190,7 +1205,7 @@ function applyDoc(p,data){
 }
 function onColl(name,snap){
   if(name==='tasks'&&!onColl.tk){onColl.tk=1;setTimeout(()=>{if(UI.view==='labour'||UI.view==='progress'){collapseAllTasks(UI.view);scheduleRender(0)}},0)}
-  const mapKey={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',estimates:'ests',drawings:'dwgs',site:'site',notes:'notes',itpx:'itpx'}[name];if(name==='estimates')CALC.loaded=true;
+  const mapKey={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',estimates:'ests',drawings:'dwgs',site:'site',notes:'notes',itpx:'itpx',dwgreg:'dreg'}[name];if(name==='estimates')CALC.loaded=true;
   const seen=new Set();
   const next={};let onlyMic=name==='project';let changed=false;
   for(const d of snap.docs){
@@ -2212,7 +2227,7 @@ document.addEventListener('input',e=>{if(UI.view==='variations')negIn(e.target)}
 /* in-app PDF viewer: works in Claude, the website and the desktop app */
 let PDFV=null;
 function pdfViewClose(){if(PDFV){PDFV.closed=true;PDFV.el.remove();PDFV=null}}
-async function pdfView(id,name){pdfViewClose();
+async function pdfView(id,name,errPre){pdfViewClose();
   const el=document.createElement('div');el.className='pdfv';el.setAttribute('role','dialog');el.setAttribute('aria-label',name||'Document');
   el.innerHTML=`<div class="pdfv-bar"><b class="pdfv-t"></b><span class="hint pdfv-n"></span><span style="flex:1"></span><button class="btn" type="button" data-pv="dl" disabled>Download</button><button class="btn primary" type="button" data-pv="x">Close</button></div><div class="pdfv-body"><p class="hint pdfv-msg">Opening…</p></div>`;
   el.querySelector('.pdfv-t').textContent=name||'Document';document.body.appendChild(el);const me=PDFV={el,closed:false,blob:null};
@@ -2228,7 +2243,7 @@ async function pdfView(id,name){pdfViewClose();
     for(let i=1;i<=doc.numPages;i++){if(me.closed)return;const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const sc=W/v1.width;const vp=pg.getViewport({scale:sc*dpr});
       const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=Math.round(vp.width/dpr)+'px';c.style.height=Math.round(vp.height/dpr)+'px';body.appendChild(c);
       await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
-  catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){msg('Couldn’t make the PDF: '+(dpErrMsg(err)||'try again.'));return}if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
+  catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){msg((errPre||'Couldn’t make the PDF: ')+(dpErrMsg(err)||'try again.'));return}if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PDFV)pdfViewClose()});
 /* the approved amount: Enter confirms, Escape cancels */
 document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='pc_apprv')return;if(e.key==='Enter'){e.preventDefault();UI.pcApprV=t.value;document.querySelector(`[data-act="pc-approk"][data-i="${t.dataset.pcapv}"]`)?.click()}else if(e.key==='Escape'){UI.pcAppr=null;UI.pcApprV=null;render()}});
@@ -9140,14 +9155,293 @@ function itpPdfName(ids){const R=itpRows();const L=ids.map(id=>R.find(r=>r.id===
 function itpPdfOpen(ids){if(!ids.length)return;if(window.__mcpMode){itpsNote('Making ITP PDFs needs the website or desktop app.');render();return}
   pdfView((msg,me)=>itpPdfBlob(ids,msg,me),itpPdfName(ids))}
 
+/* ---------- Drawings (Aconex) ----------
+   The job's latest electrical drawings. The "aconex" server function reads them from the builder's Aconex project by itself about
+   every hour (and when you press Sync), and keeps them in this job's list "dwgreg" (one document per drawing, with its PDF in file
+   storage); drawings can also be added here by hand (PDF uploads). They're sorted into categories (lighting, power, single line…)
+   and levels from their title; a category picked here is kept in dwgreg/_user and wins. Aconex itself is only read. Jobs with no
+   Aconex project picked are matched to one by their name and site address, so new jobs are picked up by themselves. */
+const AXC={st:null,busy:'',msg:'',err:'',mpid:'',prj:{},draft:{},apiBusy:false,apiErr:'',apiMsg:'',apiOpen:false,arm:false,delArm:'',set:null};
+const DR_CATS=[
+  ['General & legends',/\b(cover|legend|legends|symbols?|abbreviations|general\s*notes?|drawing\s*(list|register|schedule|index)|title\s*sheet)\b/i],
+  ['Switchboards, single line & schematics',/\b(single\s*line|SLD|schematics?|line\s*diagram|riser\s*diagram|block\s*diagram|distribution\s*diagram|switch\s*boards?|MSB|DB\s*schedules?|board\s*schedules?|metering|consumer\s*mains|supply\s*authority|substation|kiosk|transformer|generator)\b/i],
+  ['Fire detection & EWIS',/\b(fire\s*(detection|alarm|indicator|indication)|FIP|EWIS|smoke\s*detect\w*|OWS|occupant\s*warning)\b/i],
+  ['Security & access',/\b(security|access\s*control|cctv|intercom|card\s*readers?)\b/i],
+  ['Communications & data',/\b(comms?|communications?|data|telecom\w*|nbn|MATV|antenna|wi-?fi|structured\s*cabling)\b/i],
+  ['Lighting',/\b(lighting|luminaires?|lights?|exit\s*signs?|emergency\s*lighting)\b/i],
+  ['Power',/\b(power|GPOs?|small\s*power|sockets?|outlets?|EV\s*charg\w*|electric\s*vehicle|car\s*charg\w*)\b/i],
+  ['Containment & reticulation',/\b(cable\s*(trays?|ladders?|routes?|containment|schedules?)|containment|reticulation|sub-?mains?|conduits?|catenary|trench\w*|pits?)\b/i],
+  ['Site & external',/\b(site\s*(plan|services|layout)|external|street|landscape|civil)\b/i],
+  ['Details & schedules',/\b(details?|typical\s*details?|schedules?|sections?|elevations?|mounting|installation)\b/i]];
+const DR_OTHER='Other drawings';
+const DR_ORDER=[...DR_CATS.map(c=>c[0]),DR_OTHER];
+const DR_WEEK=7*864e5;
+const DR_BY={cl:['cat','lvl'],lc:['lvl','cat'],c:['cat'],n:[]};
+const DR_DIM={cat:'Category',lvl:'Level'};const DR_NONE={cat:DR_OTHER,lvl:'No level'};
+function drAutoCat(d){const t=`${d.title||''}`;for(const [n,re] of DR_CATS)if(re.test(t))return n;const s=`${d.disc||''}`;for(const [n,re] of DR_CATS.slice(1,7))if(re.test(s))return n;return DR_OTHER}
+function drLvl(d){const s=`${d.title||''}`;let m=s.match(/\blevels?\s*0*(\d{1,3})\s*(?:-|–|to|&)\s*(?:level\s*)?0*(\d{1,3})\b/i);if(m)return `Levels ${m[1]}–${m[2]}`;
+  m=s.match(ITP_LV_IN);if(m)return itpLvl(m[0]);if(/\btypical\s*(floor|level)s?\b/i.test(s))return 'Typical level';return ''}
+function drFresh(d){const u=Date.parse(d.upd||'');if(!u||Date.now()-u>DR_WEEK)return '';const s=Date.parse(d.seen||'');return !s||Math.abs(u-s)<6e4?'new':'upd'}
+const drUser=()=>{const u=S.dreg&&S.dreg._user;return u&&typeof u==='object'?u:{}};
+const drAx=()=>{const a=S.dreg&&S.dreg._aconex;return a&&typeof a==='object'?a:null};
+const drSet=()=>{const a=S.dreg&&S.dreg._set;return a&&typeof a==='object'?a:{}};
+function drRows(){const U=drUser();const C=U.cat||{},H=U.hide||{};const out=[];
+  for(const [id,d] of Object.entries(S.dreg||{})){if(!d||typeof d!=='object'||id[0]==='_')continue;
+    const auto=drAutoCat(d);const own=C[id]&&itpSp(C[id])?itpSp(C[id]):'';
+    out.push(Object.assign({},d,{id,auto,cat:own||auto,own:!!own,lvl:drLvl(d),hide:!!H[id],fresh:drFresh(d)}))}
+  return out}
+function drVisible(rows){const q=itpKey(UI.drQ);const sh=UI.drShow||'all';const stt=UI.drStat||'';
+  return rows.filter(r=>(sh==='hidden'?r.hide:!r.hide&&(sh!=='fresh'||r.fresh))&&(!stt||itpKey(r.status)===stt)&&(!q||[r.no,r.title,r.rev,r.status,r.cat,r.lvl,r.disc,r.type,r.fname].join(' ').toLowerCase().includes(q)))}
+const drCmpNo=(a,b)=>String(a.no||a.title||'').localeCompare(String(b.no||b.title||''),'en',{numeric:true,sensitivity:'base'});
+const drCmpCat=(a,b)=>{const x=DR_ORDER.indexOf(a),y=DR_ORDER.indexOf(b);return (x<0?DR_ORDER.length-1.5:x)-(y<0?DR_ORDER.length-1.5:y)||itpCmpTxt(a,b)};
+function drTree(rows,dims,path){if(!dims.length)return [];const k=dims[0];const M=new Map();
+  for(const r of rows){const key=itpKey(r[k]);if(!M.has(key))M.set(key,{val:r[k],rows:[]});M.get(key).rows.push(r)}
+  return [...M.values()].sort((a,b)=>k==='lvl'?itpCmpLvl(a.val,b.val):drCmpCat(a.val||DR_OTHER,b.val||DR_OTHER)).map(g=>{const set=Object.assign({},path,{[k]:g.val});
+    const kids=dims.length>1?drTree(g.rows,dims.slice(1),set):null;
+    return {dim:k,val:g.val,key:Object.entries(set).map(([a,b])=>a+'='+itpKey(b)).join('|'),rows:g.rows,kids:kids&&kids.length>1?kids:null,one:kids&&kids.length===1?kids[0]:null}})}
+/* "E-101 Rev C - Level 1 Lighting.pdf", "SAN4-EL-DWG-001[C] Lighting.pdf", "E101_C.pdf" → number, revision and title */
+function drParseName(name){const raw=String(name||'');let b=raw.replace(/\.pdf$/i,'').replace(/_/g,' ').replace(/\s+/g,' ').trim();let rev=toParseRev(raw);
+  b=b.replace(/(?:^|[\s.\-\[(])rev(?:ision)?[\s.\-]*[A-Z0-9]{1,3}\b[\])]?/i,' ').replace(/\s*[\[(][A-Z0-9]{1,2}[\])]\s*$/i,'').replace(/\s+/g,' ').trim();
+  const m=b.match(/^([A-Z0-9]+(?:[-.][A-Z0-9]+)*)/i);const no=m&&/\d/.test(m[1])&&/[A-Z]/i.test(m[1])?m[1]:'';
+  let title=b.slice(no.length).trim();const br=title.match(/^[\[(]([A-Z0-9]{1,2})[\])]\s*/i);if(br){if(!rev)rev=br[1].toUpperCase();title=title.slice(br[0].length)}
+  title=title.replace(/^[\s\-–—_.:]+/,'').trim();if(!rev&&no&&/^[A-Z0-9]{1,2}$/i.test(title)){rev=title.toUpperCase();title=''}
+  return {no,rev,title:no||title?title:b}}
+const drName=d=>`${[d.no,d.rev?'Rev '+d.rev:'',d.title].filter(Boolean).join(' - ')}`.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,150)||'Drawing';
+const drDate=s=>{const d=new Date(s||'');return isNaN(d)?'':d.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'Australia/Sydney'})};
+const drStatTag=s=>{s=itpSp(s);if(!s)return '';const c=/supersed|void|cancel|obsolete|withdrawn/i.test(s)?'bad':/construct|\bIFC\b|approved|as.?built/i.test(s)?'good':/prelim|tender|draft|comment|review|DA\b|concept|schematic\s*design/i.test(s)?'warn':'';return `<span class="tag ${c}" title="Status in Aconex">${esc(s)}</span>`};
+
+/* ---------- the server ---------- */
+const axOk=()=>!window.__mcpMode&&!!(HOSTED&&window.__sb&&window.__sb.functions&&typeof window.__sb.functions.invoke==='function');
+async function axCall(body,pid){const r=await window.__sb.functions.invoke('aconex',{body:Object.assign({project:pid||PID},body)});
+  if(r&&r.error){let m=r.error.message||'The request failed';try{const c=r.error.context;if(c&&typeof c.json==='function'){const j=await c.json();if(j&&j.error)m=j.error;else if(j&&(j.code==='NOT_FOUND'||/not found/i.test(j.message||'')))m='The Aconex connection isn’t switched on on the server yet.'}}catch(e){}
+    if(/Failed to send a request|Failed to fetch|NetworkError/i.test(m))m='Couldn’t reach the server. Check your internet connection.';throw new Error(m)}
+  return r?r.data:null}
+function axStatus(force){if(!axOk())return null;const a=AXC.st;if(!force&&a&&(a.loading||Date.now()-(a.at||0)<5*60e3))return a;
+  AXC.st=Object.assign({},a||{},{loading:1});axCall({action:'status'}).then(d=>{AXC.st=Object.assign({at:Date.now()},d||{});if(UI.view==='drawings')render()}).catch(e=>{AXC.st={at:Date.now(),err:dpErrMsg(e),off:/switched on/.test(dpErrMsg(e))};if(UI.view==='drawings')render()});return AXC.st}
+const axAdmin=()=>!!((AXC.st&&AXC.st.admin)||(window.__me&&window.__me.role==='admin'));
+function axProjects(force){const pid=PID;const c=AXC.prj[pid];if(c&&(c.loading||(!force&&c.list)))return c;
+  AXC.prj[pid]={loading:1};axCall({action:'projects'},pid).then(d=>{AXC.prj[pid]={list:(d&&d.projects)||[],suggest:d&&d.suggest,cands:(d&&d.cands)||[]};if(PID===pid)render()})
+    .catch(e=>{AXC.prj[pid]={err:dpErrMsg(e),list:null};if(PID===pid)render()});return AXC.prj[pid]}
+async function axSync(){if(AXC.busy||!axOk())return;const pid=PID;AXC.busy=pid;AXC.mpid=pid;AXC.err='';AXC.msg='';AXC.msg2='';render();
+  try{let r=await axCall({action:'sync',force:true},pid)||{};
+    if(r.need==='pick'){AXC.msg='Couldn’t tell which Aconex project is this job’s. Pick it under Aconex settings.';UI.drSetOpen=true;return}
+    if(r.off){AXC.msg='This job is set as not on Aconex. Change that under Aconex settings.';return}
+    if(r.busy){AXC.msg='Aconex is being read for this job right now (by itself). The drawings appear as they come in.';return}
+    const ch=[r.added?`${r.added} new`:'',r.revised?`${r.revised} updated`:'',r.removed?`${r.removed} no longer in Aconex`:''].filter(Boolean).join(', ');
+    AXC.msg=`Synced with Aconex: ${r.n} electrical drawing${r.n===1?'':'s'}${ch?` (${ch})`:', nothing new'}.`+(r.part?' Aconex didn’t send them all in time, so the rest come on the next sync.':'');
+    for(let i=0;i<6&&r.need>0&&PID===pid&&UI.view==='drawings';i++){const was=r.need;AXC.msg2=`Downloading the PDFs… ${r.have} of ${r.have+r.need}`;render();r=Object.assign({},r,await axCall({action:'pdfs'},pid)||{});if(r.need>=was)break}
+    AXC.msg2=r.need>0?`${r.have} of ${r.have+r.need} PDFs downloaded; the rest download by themselves (or when you open one).`:''}
+  catch(e){AXC.err=dpErrMsg(e)}
+  finally{AXC.busy='';if(PID===pid)render()}}
+async function axSaveSet(){const pid=PID;const f=id=>document.getElementById(id);const sel=f('dr_ax');if(!sel)return;
+  const v=sel.value;const body={action:'set'};const C=AXC.prj[pid]||{};
+  if(v==='off'){body.off=true}else{body.off=false;body.ax=v==='auto'?'auto':{id:v,name:((C.list||[]).find(p=>p.id===v)||{}).name||''}}
+  const boxes=[...document.querySelectorAll('input[data-drdisc]')];const A=drAx()||{};
+  if(boxes.length){const on=boxes.filter(b=>b.checked).map(b=>b.dataset.drdisc);const auto=(A.auto!==false&&!Array.isArray(drSet().discs))?(A.picked||[]):null;
+    body.discs=auto&&on.length===auto.length&&on.every(x=>auto.includes(x))?null:on}
+  if(f('dr_pre'))body.pre=f('dr_pre').value;if(f('dr_types'))body.types=f('dr_types').checked?'all':'drawings';
+  AXC.err='';AXC.mpid=pid;AXC.busy=pid;render();
+  try{await axCall(body,pid);UI.drSetOpen=false;AXC.busy=''}catch(e){AXC.err=dpErrMsg(e);AXC.busy='';render();return}
+  if(v==='off'){AXC.msg='This job won’t be synced with Aconex.';render();return}
+  axSync()}
+async function axApiSave(){const v=id=>String((document.getElementById(id)||{}).value||AXC.draft[id]||'').trim();
+  const body={action:'save',clientId:v('ax_id'),clientSecret:v('ax_secret'),userId:v('ax_user'),site:v('ax_site')||'au1.aconex.com'};
+  AXC.apiErr='';AXC.apiMsg='';AXC.apiBusy=true;render();
+  try{const d=await axCall(body);AXC.draft={};AXC.apiOpen=false;AXC.apiMsg=`Aconex is connected: the account can see ${d.projects} project${d.projects===1?'':'s'}. Each job is matched to its Aconex project and synced by itself; press Sync with Aconex to do this job now.`;AXC.st=Object.assign({},AXC.st||{},{configured:true,lastError:'',at:Date.now()})}
+  catch(e){AXC.apiErr=dpErrMsg(e)}finally{AXC.apiBusy=false;render()}}
+async function axApiClear(){if(!AXC.arm){AXC.arm=true;render();setTimeout(()=>{AXC.arm=false;render()},4000);return}AXC.arm=false;
+  try{await axCall({action:'clear'});AXC.st={configured:false,at:Date.now(),admin:true};AXC.apiOpen=false;AXC.apiMsg='Aconex disconnected. The drawings already read stay here.'}catch(e){AXC.apiErr=dpErrMsg(e)}render()}
+/* the PDF of a drawing: kept in file storage, or (not downloaded yet) fetched from Aconex by the server first */
+async function drBlob(r,msg){
+  if(r.file&&r.file.id)return fetchFile(r.file.id);
+  if(r.src!=='aconex')throw new Error('This drawing has no PDF.');
+  if(!axOk())throw new Error('This drawing’s PDF hasn’t been downloaded from Aconex yet. Open it on the website or desktop app.');
+  if(!r.big&&!r.nopdf){msg&&msg('Downloading the PDF from Aconex…');const d=await axCall({action:'file',id:r.id})||{};if(d.file&&d.file.id)return fetchFile(d.file.id);if(!d.big&&!d.nopdf)throw new Error('Aconex sent no file.')}
+  msg&&msg('Opening it from Aconex… a big drawing can take a minute.');const b=await axCall({action:'raw',id:r.id});if(!(b instanceof Blob))throw new Error('Aconex sent no file.');return b}
+const drPdfBlob=async(r,msg)=>{const b=await drBlob(r,msg);return b.type==='application/pdf'?b:new Blob([b],{type:'application/pdf'})};
+function drFind(id){return drRows().find(r=>r.id===id)}
+function drView(id){const r=drFind(id);if(!r)return;pdfView(msg=>drPdfBlob(r,msg),drName(r)+'.pdf','Couldn’t open the drawing: ')}
+async function drDownload(id){const r=drFind(id);if(!r)return;const dl=downloads||browserDownloads;
+  UP['drdl'+id]=true;render();try{const b=await drBlob(r);const ext=r.nopdf?(String(r.fname||'').match(/\.[A-Za-z0-9]{1,5}$/)||['.dwg'])[0]:'.pdf';
+    await dl.save({filename:(r.nopdf&&r.fname?r.fname:drName(r)+ext),data:b})}
+  catch(e){if(!(e&&e.code==='declined')){AXC.err='Couldn’t download it: '+dpErrMsg(e);AXC.mpid=PID}}finally{delete UP['drdl'+id];render()}}
+/* drawings added by hand: a PDF with the same drawing number becomes its next revision */
+async function drUpload(files){const list=[...files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name));AXC.mpid=PID;AXC.err='';AXC.msg='';
+  if(!list.length){AXC.err='Only PDF drawings can be added.';render();return}
+  if(!assets){AXC.err='This view can’t store files. Use the website or the desktop app.';render();return}
+  if(!S.dreg)S.dreg={};UP.drup=true;render();let n=0,rv=0;const bad=[];const me=window.__me;const by=(me&&(me.email||me.name))||'';
+  for(const f of list){if(f.size>50*1024*1024){bad.push(f.name+' (over 50 MB)');continue}
+    try{const r=await assets.upload(f,{type:'application/pdf'});const p=drParseName(f.name);const now=new Date().toISOString();const file={id:r.id,name:f.name,size:f.size};
+      const same=p.no?Object.entries(S.dreg).find(([k,d])=>k[0]==='m'&&d&&d.no&&d.no.toUpperCase()===p.no.toUpperCase()):null;
+      if(same){const [k,od]=same;S.dreg[k]=Object.assign({},od,{rev:p.rev||od.rev||'',title:p.title||od.title||'',file,upd:now,by,hist:[{rev:od.rev||'',date:od.upd||od.seen||'',file:od.file},...(od.hist||[])].slice(0,10)});deleted.delete('dwgreg/'+k);persist('dwgreg/'+k);rv++}
+      else{const id=uid('m');S.dreg[id]={src:'upload',no:p.no,rev:p.rev,title:p.title,file,seen:now,upd:now,by};persist('dwgreg/'+id)}n++}
+    catch(e){console.error(e);bad.push(f.name)}}
+  delete UP.drup;
+  AXC.msg=n?`Added ${n} drawing${n===1?'':'s'}${rv?` (${rv} as a new revision of one already here)`:''}.`:'';if(bad.length)AXC.err='Couldn’t add: '+bad.join(', ');render()}
+function drUserPut(fn){const U=JSON.parse(JSON.stringify(drUser()));fn(U);U.at=Date.now();const me=window.__me;if(me&&me.email)U.by=me.email;S.dreg._user=U;deleted.delete('dwgreg/_user');persist('dwgreg/_user')}
+function drSetCat(id,v){v=itpSp(v);const r=drFind(id);if(!r)return;drUserPut(U=>{U.cat=U.cat||{};if(!v||itpKey(v)===itpKey(r.auto))delete U.cat[id];else U.cat[id]=v})}
+function drDelete(id){const d=S.dreg[id];if(!d||id[0]!=='m')return;delete S.dreg[id];removeDoc('dwgreg/'+id);
+  const ids=[d.file&&d.file.id,...(d.hist||[]).map(h=>h.file&&h.file.id)].filter(Boolean);if(assets&&typeof assets.delete==='function')for(const f of ids)assets.delete(f).catch(()=>{});
+  drUserPut(U=>{if(U.cat)delete U.cat[id];if(U.hide)delete U.hide[id]})}
+async function drXlsx(){try{const dims=DR_BY[UI.drBy]||DR_BY.cl;const rows=drVisible(drRows());if(!rows.length)return;
+  if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Drawings');const A=drAx();
+  ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – electrical drawings`.trim()]).font={bold:true,size:13};
+  ws.addRow([A&&A.ok?`From Aconex${A.ax&&A.ax.name?' ('+A.ax.name+')':''}, synced ${new Date(A.ok).toLocaleString('en-AU',{timeZone:'Australia/Sydney'})}`:'']);ws.addRow([]);
+  const h=ws.addRow(['Category','Level','Drawing number','Title','Revision','Status','Date','Discipline','Type','From','PDF']);h.font={bold:true};
+  const flat=dims.length?[]:rows.slice().sort(drCmpNo);const walk=T=>{for(const g of T){if(g.kids)walk(g.kids);else flat.push(...g.rows.slice().sort(drCmpNo))}};if(dims.length)walk(drTree(rows,dims,{}));
+  for(const r of flat){const x=ws.addRow([r.cat,r.lvl,r.no||'',r.title||'',r.rev||'',r.status||'',drDate(r.date||r.upd),r.disc||'',r.type||'',r.src==='aconex'?'Aconex':'Uploaded',r.file&&r.file.id?'Downloaded':r.big?'In Aconex (over 20 MB)':r.nopdf?'Not a PDF':'Not downloaded yet']);
+    if(r.fresh)x.getCell(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF3CD'}}}
+  [30,16,24,46,9,20,13,16,14,10,22].forEach((w,i)=>{ws.getColumn(i+1).width=w});ws.views=[{state:'frozen',ySplit:4}];
+  const buf=await wb.xlsx.writeBuffer();const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Drawings.xlsx`;const dl=downloads||browserDownloads;
+  await dl.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
+/* every PDF shown (that's been downloaded), in a zip with a folder per category */
+async function drZip(){const rows=drVisible(drRows()).filter(r=>r.file&&r.file.id);if(!rows.length||UP.drzip)return;const pid=PID;
+  UP.drzip='0';AXC.mpid=pid;AXC.err='';render();
+  try{if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');const z=new window.JSZip();const used=new Set();let i=0,bad=0;
+    for(const r of rows){i++;UP.drzip=`${i} of ${rows.length}`;const el=document.querySelector('[data-dr="zip"]');if(el)el.textContent=`Zipping… ${UP.drzip}`;
+      try{const b=await fetchFile(r.file.id);let n=`${r.cat.replace(/[\\/:*?"<>|]+/g,' ')}/${drName(r)}.pdf`;for(let k=2;used.has(n.toLowerCase());k++)n=n.replace(/( \(\d+\))?\.pdf$/,` (${k}).pdf`);used.add(n.toLowerCase());z.file(n,b)}catch(e){bad++}}
+    const blob=await z.generateAsync({type:'blob'});const dl=downloads||browserDownloads;
+    await dl.save({filename:`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Drawings.zip`,data:blob});if(bad)AXC.err=`${bad} PDF${bad===1?'':'s'} couldn’t be read, so ${bad===1?'it’s':'they’re'} not in the zip.`}
+  catch(e){if(!(e&&e.code==='declined'))AXC.err='Couldn’t make the zip: '+dpErrMsg(e)}finally{delete UP.drzip;if(PID===pid)render()}}
+
+/* ---------- the tab ---------- */
+function drRowHtml(r,ro){const open=UI.drMenu===r.id;const pdf=r.file&&r.file.id;const dwg=r.nopdf&&!pdf;
+  const where=r.src==='aconex'?'Aconex':'Uploaded';const date=drDate(r.date||r.upd);
+  return `<div class="dr-row${r.hide?' dr-hid':''}" data-drrow="${esc(r.id)}">`
+    +`<span class="dr-no">${esc(r.no||'—')}</span><span class="dr-title">${esc(r.title||r.fname||'(no title)')}</span>`
+    +(r.rev?`<span class="tag" title="Revision">Rev ${esc(r.rev)}</span>`:'')+drStatTag(r.status)
+    +(r.fresh?`<span class="tag acc" title="${r.fresh==='new'?'Added':'New revision'} in the last 7 days">${r.fresh==='new'?'New':'Updated'}</span>`:'')
+    +`<span class="dr-meta">${esc([date,where].filter(Boolean).join(' · '))}${r.big&&!pdf?' · over 20 MB, opened from Aconex':''}</span>`
+    +`<span class="dr-acts">${dwg?`<button type="button" class="btn itp-mini" data-dr="dl" data-v="${esc(r.id)}"${UP['drdl'+r.id]?' disabled':''}>${UP['drdl'+r.id]?'Downloading…':'Download '+esc(((String(r.fname||'').match(/\.([A-Za-z0-9]{1,5})$/)||[])[1]||'file').toUpperCase())}</button>`
+      :`<button type="button" class="btn itp-mini dr-view" data-dr="view" data-v="${esc(r.id)}" aria-label="View ${esc(r.no||r.title||'drawing')} as a PDF">View PDF</button><button type="button" class="btn ghost itp-mini" data-dr="dl" data-v="${esc(r.id)}" title="Download the PDF" aria-label="Download ${esc(r.no||'the drawing')}"${UP['drdl'+r.id]?' disabled':''}>${UP['drdl'+r.id]?'…':'⤓'}</button>`}`
+    +`<button type="button" class="btn ghost itp-mini" data-dr="menu" data-v="${esc(r.id)}" aria-expanded="${open}" aria-label="More for ${esc(r.no||'this drawing')}">⋯</button></span></div>`
+    +(open?drMenuHtml(r,ro):'')}
+function drMenuHtml(r,ro){const cats=[...new Set([...DR_ORDER,...drRows().map(x=>x.cat)])];
+  const hist=(r.hist||[]).filter(h=>h&&(h.rev||h.date));
+  return `<div class="dr-menu" role="group" aria-label="${esc(r.no||'Drawing')}">`
+    +(ro?'':`<div class="dr-mrow"><label>Category <input class="f" id="dr_cat" list="dr_cats" value="${esc(r.cat)}" autocomplete="off" spellcheck="false"><datalist id="dr_cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>`
+      +`<button class="btn primary itp-mini" data-dr="cat-go" data-v="${esc(r.id)}">Move</button>${r.own?`<button class="btn ghost itp-mini" data-dr="cat-auto" data-v="${esc(r.id)}" title="Put it back in ${esc(r.auto)}">Back to ${esc(r.auto)}</button>`:''}</div>`)
+    +`<p class="hint" style="margin:0">${[r.disc?'Discipline: '+esc(r.disc):'',r.type?'Type: '+esc(r.type):'',r.fname?'File: '+esc(r.fname):'',r.src==='upload'&&r.by?'Added by '+esc(r.by):''].filter(Boolean).join(' · ')||'&nbsp;'}</p>`
+    +(hist.length?`<div><b style="font-size:12.5px">Earlier revisions</b><ul class="dr-hist">${hist.map((h,i)=>`<li>Rev ${esc(h.rev||'?')}${h.date?' · '+esc(drDate(h.date)):''}${h.status?' · '+esc(h.status):''}${h.file&&h.file.id?` <button class="rowlink" data-dr="hist" data-v="${esc(r.id)}" data-i="${i}">View</button>`:''}</li>`).join('')}</ul>${r.src==='aconex'?'<p class="hint" style="margin:0">Earlier revisions’ PDFs stay in Aconex.</p>':''}</div>`:'')
+    +(ro?'':`<div class="toolbar"><button class="btn itp-mini" data-dr="${r.hide?'unhide':'hide'}" data-v="${esc(r.id)}">${r.hide?'Show in the list again':'Hide from the list'}</button>${r.src==='upload'?`<button class="btn ghost itp-mini dr-del" data-dr="del" data-v="${esc(r.id)}">${AXC.delArm===r.id?'Click again to delete':'Delete'}</button>`:''}<button class="btn ghost itp-mini" data-dr="menu-x">Close</button></div>`)
+    +`</div>`}
+function drGroupHtml(g,depth,ro){const shut=UI.drShut.has(g.key);const n=g.rows.length,f=g.rows.filter(r=>r.fresh).length;const lab=g.val||DR_NONE[g.dim];if(depth===1)UI.drKeys1.push(g.key);
+  const head=`<div class="itp-gh itp-d${depth}"><button type="button" class="itp-tw" data-dr="tog" data-v="${esc(g.key)}" aria-expanded="${!shut}"><span class="itp-car" aria-hidden="true">${shut?'▸':'▾'}</span><span class="itp-dim">${DR_DIM[g.dim]}</span> <b>${esc(lab)}</b></button>`
+    +(g.one&&g.one.val?`<span class="dr-one">${esc(DR_DIM[g.one.dim])}: ${esc(g.one.val)}</span>`:'')+`<span class="itp-cnt">${n} drawing${n===1?'':'s'}${f?` · <span class="dr-fresh">${f} new or updated</span>`:''}</span></div>`;
+  const body=shut?'':g.kids?g.kids.map(k=>drGroupHtml(k,depth+1,ro)).join(''):`<div class="dr-list dr-l${depth}">${g.rows.slice().sort(drCmpNo).map(r=>drRowHtml(r,ro)).join('')}</div>`;
+  return `<section class="itp-g itp-g${depth}">${head}${body}</section>`}
+const AX_HOW=`<details class="dr-how"><summary>How to connect Aconex</summary><ol>
+  <li>Someone who is a <b>Lobby Admin</b> for Oxford’s Aconex organisation signs in to the Oracle Lobby (the page Aconex opens on sign-in, or constructionandengineering.oraclecloud.com).</li>
+  <li>Choose <b>OAuth Clients</b> → <b>Add</b>. Name it “Oxford Project Reporting”, Resource Application <b>Aconex</b>, Type <b>User-Bound Integration</b>, and pick an Oxford Lobby account that’s on all the builders’ projects (the drawings are read as that account). Tick Oxford under Organizations, accept the terms and click <b>Add</b>.</li>
+  <li>Click the eye icon to show the <b>Client Secret</b>, then enter the Client ID and secret here (only admins see this form). If that account is linked to more than one Aconex account, also enter its Aconex user ID.</li>
+  <li>If the Lobby has no OAuth Clients page, ask Oracle Aconex support to register the integration for Oxford’s organisation.</li></ol></details>`;
+function axApiForm(){const a=AXC.st||{};
+  return `<div class="form dp-linkf"><p class="hint" style="margin:0 0 6px">From the Oracle Lobby: <b>OAuth Clients</b> → the Oxford Project Reporting client (a User-Bound Integration for Aconex). These are kept on the server; nobody can read them back from the app.</p>
+    <label class="wide">Client ID<input class="f" id="ax_id" autocomplete="off" spellcheck="false" value="${esc(AXC.draft.ax_id||'')}"></label>
+    <label class="wide">Client secret<input class="f" id="ax_secret" type="password" autocomplete="new-password" spellcheck="false" value="${esc(AXC.draft.ax_secret||'')}" placeholder="${a.configured?'Leave blank to keep the saved one':''}"></label>
+    <label>Aconex site<input class="f" id="ax_site" autocomplete="off" spellcheck="false" value="${esc(AXC.draft.ax_site??(String(a.site||'').replace(/^https:\/\//,'')||'au1.aconex.com'))}"></label>
+    <label>Aconex user ID (only if Aconex asks for it)<input class="f" id="ax_user" inputmode="numeric" autocomplete="off" spellcheck="false" value="${esc(AXC.draft.ax_user??(a.userId||''))}"></label></div>
+    <div class="toolbar" style="margin-top:6px"><button class="btn primary" data-dr="api-save"${AXC.apiBusy?' disabled':''}>${AXC.apiBusy?'Checking…':'Save and test'}</button><button class="btn ghost" data-dr="api-open">Cancel</button>${a.configured?`<button class="btn ghost" data-dr="api-clear">${AXC.arm?'Click again to disconnect':'Disconnect'}</button>`:''}</div>
+    ${AXC.apiErr?`<p class="dp-err" role="alert">${esc(AXC.apiErr)}</p>`:''}${AX_HOW}`}
+function drSetHtml(){const A=drAx()||{};const T=drSet();const C=axProjects();const cur=T.off?'off':T.ax&&T.ax.id?T.ax.id:'auto';
+  const list=(C&&C.list)||[];const auto=A.ax&&A.ax.how==='auto'?A.ax:null;
+  const opts=`<option value="auto"${cur==='auto'?' selected':''}>Find it by itself (from the job’s name and site address)${auto?` – now ${esc(auto.name)}`:''}</option><option value="off"${cur==='off'?' selected':''}>This job isn’t on Aconex</option>`
+    +(list.length?`<optgroup label="Projects the Aconex account can see">${list.map(p=>`<option value="${esc(p.id)}"${cur===p.id?' selected':''}>${esc(p.name)}${p.short&&p.short!==p.name?` (${esc(p.short)})`:''}</option>`).join('')}</optgroup>`:cur!=='auto'&&cur!=='off'?`<option value="${esc(cur)}" selected>${esc(T.ax.name||cur)}</option>`:'');
+  const discs=Array.isArray(A.discs)?A.discs:[];const on=new Set(Array.isArray(T.discs)?T.discs:(A.picked||[]));
+  return `<div class="panel dr-set" role="group" aria-label="Aconex settings for this job"><b>Aconex settings for ${esc(S.info.job||PROJ[PID]?.name||'this job')}</b>
+    <label class="dr-sl">Aconex project <select class="f" id="dr_ax">${opts}</select></label>${C&&C.loading?'<p class="hint" style="margin:0">Reading the projects the Aconex account can see…</p>':C&&C.err?`<p class="dp-err">${esc(C.err)}</p>`:''}
+    ${C&&C.cands&&C.cands.length>1&&!auto?`<p class="hint" style="margin:0">Closest by name: ${C.cands.slice(0,4).map(c=>esc(c.name)).join(' · ')}</p>`:''}
+    <fieldset class="dr-discs"><legend>Disciplines counted as electrical</legend>${discs.length?discs.map(d=>`<label class="chk"><input type="checkbox" data-drdisc="${esc(d)}"${on.has(d)?' checked':''}> ${esc(d)}</label>`).join(''):'<span class="hint">Shown after the first sync (they’re the Aconex project’s own list).</span>'}</fieldset>
+    <label class="dr-sl">Also count drawing numbers starting with <input class="f" id="dr_pre" value="${esc(T.pre||'')}" placeholder="e.g. E-, EL (optional)" autocomplete="off" spellcheck="false"></label>
+    <label class="chk"><input type="checkbox" id="dr_types"${T.types==='all'?' checked':''}> Include other electrical documents too (specifications, schedules, reports)</label>
+    <div class="toolbar"><button class="btn primary" data-dr="set-save"${AXC.busy?' disabled':''}>Save and sync</button><button class="btn ghost" data-dr="set-x">Cancel</button></div></div>`}
+function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint dr-st">${A&&A.ax?`From Aconex (${esc(A.ax.name||'')})${A.ok?', synced '+esc(dpWhen(A.ok)):''}. `:''}The server syncs the drawings with Aconex by itself about every hour; to sync now or change the Aconex settings, use the website or desktop app.</p>`}
+  if(!axOk())return `<p class="hint dr-st">Aconex is synced by the Oxford Project Reporting server, which this copy of the app can’t reach.</p>`;
+  const a=axStatus();const admin=axAdmin();const A=drAx();const busy=AXC.busy===PID;
+  const form=AXC.apiOpen&&admin?axApiForm():'';const amsg=AXC.apiMsg?`<p class="dp-msg">${esc(AXC.apiMsg)}</p>`:'';
+  if(!a||(a.loading&&!('configured' in a)))return `<p class="hint dr-st">Checking the Aconex connection…</p>`;
+  if(!a.configured)return `<div class="panel dr-ax"><b>Aconex isn’t connected yet</b><p class="hint" style="margin:0">Once it is, the server reads each job’s latest electrical drawings from the builder’s Aconex project by itself, sorts them here and keeps their PDFs. Until then, add drawing PDFs here with <b>Add PDFs</b>.</p>`
+    +(admin?`${form?'':'<div class="toolbar"><button class="btn primary" data-dr="api-open">Connect Aconex</button></div>'}${form}${form?'':AX_HOW}`:'<p class="hint" style="margin:0">Ask an admin to connect Aconex (Drawings → Connect Aconex).</p>')+amsg+`</div>`;
+  const T=drSet();let line='';
+  if(busy)line=`<p class="hint dr-st" role="status" aria-live="polite">${esc(AXC.msg2||'Reading this job’s drawings from Aconex… this can take a minute.')}</p>`;
+  else if(T.off)line=`<p class="hint dr-st">This job is set as not on Aconex, so it isn’t synced.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`;
+  else if(A&&A.need==='pick')line=`<p class="dp-early dr-st">Couldn’t tell which Aconex project is this job’s${A.cands&&A.cands.length?` (closest: ${A.cands.slice(0,3).map(c=>esc(c.name)).join(', ')})`:''}.${ro?'':' <button class="btn" data-dr="set-open">Pick the Aconex project</button>'}</p>`;
+  else if(A&&A.ax){const pd=(A.have||0)+(A.need||0)+(A.big||0);
+    line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${A.n||0} electrical drawing${A.n===1?'':'s'}${pd?` · ${A.have||0} of ${pd} PDFs downloaded`:''}. The server syncs by itself about every hour.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
+      +(A.part?`<p class="hint dr-st">Aconex didn’t send every document in time${A.q==='all'?'; picking the electrical disciplines under Aconex settings makes it quicker':''}, so some may be missing until the next sync.</p>`:'')
+      +(A.kept?`<p class="dp-early dr-st">${A.kept} drawing${A.kept===1?' wasn’t':'s weren’t'} in Aconex’s answer this time but ${A.kept===1?'is':'are'} kept, in case Aconex sent a short list.</p>`:'')}
+  else line=`<p class="hint dr-st">Not synced with Aconex yet. The server finds this job’s Aconex project by its name and site address and syncs it by itself within the hour${ro?'':', or press Sync with Aconex now'}.</p>`;
+  const err=(A&&A.err&&!busy?`<p class="dp-err dr-st">Last sync: ${esc(A.err)}</p>`:'')+(A&&A.pdferr&&!busy?`<p class="dp-early dr-st">Some PDFs couldn’t be downloaded: ${esc(A.pdferr)}</p>`:'')+(a.lastError?`<p class="dp-early dr-st">Aconex connection: ${esc(a.lastError)}${a.lastErrorAt?` (${esc(dpWhen(a.lastErrorAt))})`:''}</p>`:'');
+  return line+err+(admin?`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="api-open">Aconex connection</button></p>`:'')+amsg+form+(UI.drSetOpen&&!ro?drSetHtml():'')}
+V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getItem('ox_dr_by')||'cl'}catch(e){UI.drBy='cl'}}if(!DR_BY[UI.drBy])UI.drBy='cl';
+  UI.drShut=UI.drShut||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;AXC.delArm=''}
+  const ro=roView('drawings');const all=drRows();const live=all.filter(r=>!r.hide);const nHid=all.length-live.length;if(UI.drShow==='hidden'&&!nHid)UI.drShow='all';
+  const vis=drVisible(all);const nFresh=live.filter(r=>r.fresh).length;const nPdf=live.filter(r=>r.file&&r.file.id).length;
+  const A=drAx();const conf=axOk()&&AXC.st&&AXC.st.configured;const busy=AXC.busy===PID;const T=drSet();
+  const acts=`<div class="toolbar">${conf&&!ro&&!T.off?`<button class="btn primary" data-dr="sync"${busy?' disabled':''}>${busy?'Syncing…':'⟳ Sync with Aconex'}</button>`:''}`
+    +(ro?'':`<label class="btn${conf?'':' primary'} dr-up"${UP.drup?' aria-disabled="true"':''}><input type="file" id="dr_files" accept="application/pdf,.pdf" multiple hidden${UP.drup?' disabled':''}>${UP.drup?'Adding…':'＋ Add PDFs'}</label>`)
+    +(all.length?`<button class="btn" data-dr="xlsx">Download Excel</button>`:'')+(nPdf?`<button class="btn" data-dr="zip"${UP.drzip?' disabled':''}>${UP.drzip?'Zipping…':'Download PDFs (zip)'}</button>`:'')+`</div>`;
+  const stats=[...new Set(live.map(r=>itpSp(r.status)).filter(Boolean))].sort(itpCmpTxt);if(UI.drStat&&!stats.some(s=>itpKey(s)===UI.drStat))UI.drStat='';
+  const msg=(AXC.mpid===PID?(AXC.err?`<p class="dp-err" role="alert">${esc(AXC.err)}</p>`:'')+(AXC.msg?`<p class="dp-msg" role="status">${esc(AXC.msg)}</p>`:'')+(AXC.msg2&&!busy?`<p class="hint" role="status">${esc(AXC.msg2)}</p>`:''):'');
+  const tools=all.length?`<div class="toolbar itp-tools"><label>Group by <select class="f" id="dr_by">${[['cl','Category › Level'],['lc','Level › Category'],['c','Category'],['n','Drawing number (no groups)']].map(([k,l])=>`<option value="${k}"${UI.drBy===k?' selected':''}>${l}</option>`).join('')}</select></label>`
+    +`<label>Show <select class="f" id="dr_show">${[['all','All'],['fresh',`New or updated this week (${nFresh})`],...(nHid?[['hidden',`Hidden (${nHid})`]]:[])].map(([k,l])=>`<option value="${k}"${(UI.drShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
+    +(stats.length>1?`<label>Status <select class="f" id="dr_stat"><option value="">Any</option>${stats.map(s=>`<option value="${esc(itpKey(s))}"${UI.drStat===itpKey(s)?' selected':''}>${esc(s)}</option>`).join('')}</select></label>`:'')
+    +`<input type="search" class="f" id="dr_q" value="${esc(UI.drQ||'')}" placeholder="Search number, title, level…" aria-label="Search drawings" autocomplete="off">`
+    +(DR_BY[UI.drBy].length?`<button class="btn ghost" data-dr="open">Expand all</button><button class="btn ghost" data-dr="shut">Collapse all</button>`:'')+`</div>`:'';
+  const dims=DR_BY[UI.drBy];
+  const groups=!all.length?`<div class="panel empty"><b>No drawings yet</b>${conf?'Press “Sync with Aconex” to read this job’s electrical drawings, or add PDFs.':'Add drawing PDFs with “Add PDFs” above, or drop them here. The drawing number, revision and title are read from each file name.'}</div>`
+    :!vis.length?`<div class="panel empty"><b>Nothing matches</b>Change the search or the filters.</div>`
+    :dims.length?drTree(vis,dims,{}).map(g=>drGroupHtml(g,1,ro)).join(''):`<section class="itp-g itp-g1"><div class="dr-list dr-l1">${vis.slice().sort(drCmpNo).map(r=>drRowHtml(r,ro)).join('')}</div></section>`;
+  return `<div class="stack itp-tab dr-tab">${head('Drawings','The job’s latest electrical drawings from Aconex, sorted by category and level. Press <b>View PDF</b> to open one.'+(ro?'':' Drawing PDFs can also be added here by hand.'),acts)}
+    ${drAxHtml(ro)}${msg}
+    ${all.length?`<div class="statgrid"><div class="mini"><span class="l">Drawings</span><span class="v">${live.length}</span></div><div class="mini"><span class="l">New or updated this week</span><span class="v">${nFresh}</span></div><div class="mini"><span class="l">PDFs ready</span><span class="v">${nPdf}</span></div><div class="mini"><span class="l">Categories</span><span class="v">${new Set(live.map(r=>r.cat)).size}</span></div></div>`:''}
+    ${tools}<div class="itp-groups">${groups}</div></div>`};
+document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest)return;const b=e.target.closest('[data-dr]');if(!b)return;const a=b.dataset.dr,v=b.dataset.v;
+  if(a==='tog'){UI.drShut.has(v)?UI.drShut.delete(v):UI.drShut.add(v);render();return}
+  if(a==='open'){UI.drShut=new Set();render();return}
+  if(a==='shut'){UI.drShut=new Set(UI.drKeys1);render();return}
+  if(a==='view'){drView(v);return}
+  if(a==='dl'){drDownload(v);return}
+  if(a==='hist'){const r=drFind(v);const h=r&&(r.hist||[]).filter(h=>h&&(h.rev||h.date))[+b.dataset.i];if(h&&h.file&&h.file.id)pdfView(h.file.id,drName(Object.assign({},r,{rev:h.rev}))+'.pdf');return}
+  if(a==='xlsx'){drXlsx();return}
+  if(a==='zip'){drZip();return}
+  if(a==='menu'){UI.drMenu=UI.drMenu===v?null:v;AXC.delArm='';render();if(UI.drMenu)setTimeout(()=>{const el=document.getElementById('dr_cat');if(el)el.focus()},0);return}
+  if(a==='menu-x'){UI.drMenu=null;render();return}
+  if(a==='api-open'){AXC.apiOpen=!AXC.apiOpen;AXC.apiErr='';render();return}
+  if(a==='api-save'){axApiSave();return}
+  if(a==='api-clear'){axApiClear();return}
+  if(roView('drawings'))return;
+  if(a==='sync'){axSync();return}
+  if(a==='set-open'){UI.drSetOpen=!UI.drSetOpen;if(UI.drSetOpen)axProjects(true);render();return}
+  if(a==='set-x'){UI.drSetOpen=false;render();return}
+  if(a==='set-save'){axSaveSet();return}
+  if(a==='cat-go'){const el=document.getElementById('dr_cat');if(el)drSetCat(v,el.value);UI.drMenu=null;render();return}
+  if(a==='cat-auto'){drSetCat(v,'');UI.drMenu=null;render();return}
+  if(a==='hide'||a==='unhide'){drUserPut(U=>{U.hide=U.hide||{};if(a==='hide')U.hide[v]=1;else delete U.hide[v]});UI.drMenu=null;render();return}
+  if(a==='del'){if(AXC.delArm!==v){AXC.delArm=v;render();setTimeout(()=>{if(AXC.delArm===v){AXC.delArm='';render()}},4000);return}AXC.delArm='';UI.drMenu=null;drDelete(v);render();return}});
+document.addEventListener('change',e=>{if(UI.view!=='drawings')return;const t=e.target;if(!t)return;
+  if(t.id==='dr_files'){const fs=[...(t.files||[])];t.value='';if(fs.length)drUpload(fs);return}
+  if(t.id==='dr_by'){UI.drBy=DR_BY[t.value]?t.value:'cl';try{localStorage.setItem('ox_dr_by',UI.drBy)}catch(x){}UI.drShut=new Set();render();return}
+  if(t.id==='dr_show'){UI.drShow=t.value;render();return}
+  if(t.id==='dr_stat'){UI.drStat=t.value;render();return}});
+document.addEventListener('input',e=>{if(UI.view!=='drawings')return;const t=e.target;if(!t)return;
+  if(t.id==='dr_q'){UI.drQ=t.value;clearTimeout(AXC.qt);AXC.qt=setTimeout(render,220);return}
+  if(/^ax_(id|secret|user|site)$/.test(t.id||''))AXC.draft[t.id]=t.value});
+document.addEventListener('keydown',e=>{if(UI.view!=='drawings')return;const t=e.target;
+  if(e.key==='Enter'&&t&&t.id==='dr_cat'){e.preventDefault();const b=document.querySelector('[data-dr="cat-go"]');if(b)b.click();return}
+  if(e.key==='Escape'&&UI.drMenu&&!PDFV){UI.drMenu=null;render()}});
+/* drop PDFs anywhere on the tab to add them */
+document.addEventListener('dragover',e=>{if(UI.view!=='drawings'||roView('drawings')||!e.dataTransfer||![...(e.dataTransfer.types||[])].includes('Files'))return;if(!e.target.closest||!e.target.closest('.dr-tab'))return;e.preventDefault();try{e.dataTransfer.dropEffect='copy'}catch(x){}});
+document.addEventListener('drop',e=>{if(UI.view!=='drawings'||roView('drawings')||!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length)return;if(!e.target.closest||!e.target.closest('.dr-tab'))return;e.preventDefault();drUpload([...e.dataTransfer.files])});
 /* ---------- projects ---------- */
 let unsubs=[];
-function blankState(){Object.assign(S,{invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},claim:null})}
+function blankState(){Object.assign(S,{invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
   if(!db)return;const err=e=>{console.error(e)};
-  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>onColl(name,s),err));
+  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx','dwgreg'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>onColl(name,s),err));
 }
 async function switchProject(id){
   if(id===PID)return;

@@ -66,6 +66,13 @@ Site diary & hours shows who signed in and out on Dashpivot each day. The **Pull
 - The first time, a Dashpivot window opens for you to sign in to Dashpivot (Sitemate). The desktop app remembers that sign-in; **File → Open Dashpivot (sign in)** and **File → Sign out of Dashpivot** manage it. Nothing is ever changed in Dashpivot: it only reads registers and forms.
 - Jobs are matched to Dashpivot by the **job number** in Project details (e.g. OX63 → the "OX63 - …" folder). If a job can't be found, paste the link of its Sign In or Out register (and Weekly Timesheet register) when asked.
 
+### Drawings from Aconex
+The **Drawings** tab lists each job's latest electrical drawings, sorted by category (lighting, power, single line…) and level, and opens them as PDFs. The server function `supabase/functions/aconex` reads them from the builder's Aconex project about every hour (and when you press **Sync with Aconex**) and keeps their PDFs in file storage. Drawing PDFs can also be added by hand.
+
+- Connecting it needs an **OAuth client** from Oxford's Oracle Lobby (OAuth Clients → Add → Resource Application *Aconex*, Type *User-Bound Integration*, bound to an Oxford account that's on the builders' projects). An admin enters its client ID and secret once in the Drawings tab (**Connect Aconex**); they're kept on the server in `public.ax_api` (see `supabase-aconex.sql`).
+- Each job, new ones included, is matched to its Aconex project by its name and site address. If it can't tell, the tab asks you to pick it (**Aconex settings**), where you can also choose which disciplines count as electrical.
+- Aconex is only read; nothing is changed there.
+
 ## 5. Publishing to app stores
 Claude can't publish to an app store for you. Each store needs its own developer account in your company's name, and it reviews the app first. Everything else is ready:
 
