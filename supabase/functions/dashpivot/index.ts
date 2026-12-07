@@ -4,7 +4,7 @@
 // app and able to see the project. See dp.js for the parsing and the request handling.
 // Dashpivot can also be read by this function itself through the Sitemate Open API, with credentials kept in public.dp_api.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { handle } from './dp.js';
+import { handle, imgOk } from './dp.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? '';
 const keyFrom = (single: string, many: string): string => {
@@ -76,6 +76,8 @@ async function apiToken(force = false): Promise<{ token: string; base: string }>
 }
 // every form of an app created between two instants, oldest first, following the "next" links (only to Sitemate's own API hosts)
 async function apiForms(app: string, start: number, end: number) {
+  // nothing to ask for (e.g. a day still in the future): Sitemate refuses a range that ends before it starts
+  if (!(end > start)) return { forms: [], complete: true };
   let { token, base } = await apiToken();
   const q = new URLSearchParams({ createdAt: JSON.stringify({ startDate: Math.round(start), endDate: Math.round(end) }), order: 'asc', pageSize: '100' });
   let url = `${base}/apps/${app}/forms?${q}`; const forms: any[] = []; let retried = false;
@@ -85,8 +87,9 @@ async function apiForms(app: string, start: number, end: number) {
     if (r.status === 403) throw new Error('Sitemate says the API credentials can’t see this register. Check the Flowsite workspace is the Oxford one and has access to Dashpivot.');
     if (r.status === 404) throw new Error('Sitemate couldn’t find that Dashpivot register. Check the link pasted for this job.');
     if (r.status === 429) throw new Error('Sitemate is limiting requests right now. Try again in a minute.');
-    if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); throw new Error(`Sitemate answered with an error (${r.status})` + (t ? `: ${t}` : '.')); }
+    if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); console.error('Sitemate', r.status, `app ${app}`, new Date(start).toISOString(), new Date(end).toISOString(), t); throw new Error(`Sitemate answered with an error (${r.status})` + (t ? `: ${t}` : '.')); }
     const j: any = await r.json();
+    if (errMaybe) { errMaybe = false; await server.from('dp_api').update({ last_error: '' }).eq('id', 1).neq('last_error', ''); } // a read worked: the last problem is over
     const page = Array.isArray(j.data) ? j.data : [];
     forms.push(...page);
     if (!sampled && page[0]) { sampled = true; await server.from('dp_api').update({ sample: { at: new Date().toISOString(), app, form: page[0] } }).eq('id', 1); }
@@ -138,9 +141,11 @@ async function apiRegisters(job: string) {
   const ts = pick((n) => /weekly\s*timesheet/i.test(n)); if (si) apps.signin = si; if (ts) apps.timesheet = ts;
   const v = { job, folder: String(jobF.name || ''), registers, apps }; regCache.set(job, { at: Date.now(), v }); return v;
 }
-let sampled = false;
+let sampled = false; let errMaybe = true;
 const api = {
-  status: async () => { const r = await apiRow(); return r ? { configured: !!(r.client_id && r.client_secret), subdomain: r.subdomain || '', updatedAt: r.updated_at, lastError: r.last_error || '' } : { configured: false }; },
+  // the last problem is kept as "<when> <what>", and cleared when a read next works
+  status: async () => { const r = await apiRow(); if (!r) return { configured: false }; const m = String(r.last_error || '').match(/^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([\s\S]*)$/);
+    return { configured: !!(r.client_id && r.client_secret), subdomain: r.subdomain || '', updatedAt: r.updated_at, lastError: m ? m[2] : (r.last_error || ''), lastErrorAt: m ? m[1] : '' }; },
   save: async (c: { clientId: string; clientSecret: string; subdomain: string; by: string }) => {
     const prev = await apiRow(); const secret = c.clientSecret || (prev && prev.client_secret) || '';
     const t = await newToken(c.clientId, secret); // check the credentials before keeping them
@@ -150,7 +155,19 @@ const api = {
   clear: async () => { const { error } = await server.from('dp_api').delete().eq('id', 1); if (error) throw error; },
   forms: apiForms,
   registers: apiRegisters,
-  error: async (m: string) => { await server.from('dp_api').update({ last_error: m }).eq('id', 1); },
+  // a picture from Dashpivot's picture stores (dp.js only passes their addresses), as base64 with its type read from the bytes
+  img: async (u: string) => {
+    const r = await fetch(u, { signal: AbortSignal.timeout(25000) });
+    if (!r.ok) throw new Error(`Dashpivot’s picture store answered ${r.status}.`);
+    if (!imgOk(r.url)) throw new Error('That picture moved somewhere unexpected.');
+    if (+(r.headers.get('content-length') || 0) > 8e6) throw new Error('That picture is too big.');
+    const a = new Uint8Array(await r.arrayBuffer()); if (a.length > 8e6) throw new Error('That picture is too big.');
+    const type = a[0] === 0xff && a[1] === 0xd8 ? 'image/jpeg' : a[0] === 0x89 && a[1] === 0x50 ? 'image/png' : a[0] === 0x52 && a[8] === 0x57 ? 'image/webp' : a[0] === 0x47 && a[1] === 0x49 ? 'image/gif' : '';
+    if (!type) throw new Error('That isn’t a picture.');
+    let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000));
+    return { type, data: btoa(s) };
+  },
+  error: async (m: string) => { errMaybe = true; await server.from('dp_api').update({ last_error: `${new Date().toISOString()} ${m}` }).eq('id', 1); },
 };
 
 Deno.serve((req: Request) => handle(req, {

@@ -972,6 +972,7 @@ tr.sel td{background:var(--accent-soft)}
 .itp-no{font-weight:600;font-variant-numeric:tabular-nums}.itp-meta{color:var(--muted)}.itp-sig{font-size:12px;color:var(--muted)}
 .itp-acts{margin-left:auto;display:inline-flex;align-items:center;gap:12px}.itp-mini{padding:2px 9px;font-size:12px}
 @media (max-width:700px){.itp-list{padding:2px 8px 10px 12px}.itp-gh.itp-d2{padding-left:18px}.itp-gh.itp-d3{padding-left:24px}.itp-acts{margin-left:0;width:100%}.itp-cnt{margin-left:0;width:100%}}
+.site-dow{align-self:center;font-weight:600;white-space:nowrap;margin-left:4px}
 </style>
 
 <div class="app">
@@ -1059,6 +1060,8 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const clone=o=>JSON.parse(JSON.stringify(o||{}));
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmtDate=s=>{if(!s)return '';const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})};
+/* "Monday" (or "Mon") for a yyyy-mm-dd day */
+const dayName=(s,w)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return '';const d=new Date(s+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('en-AU',{weekday:w==='short'?'short':'long'})};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
@@ -2204,7 +2207,7 @@ async function pdfView(id,name){pdfViewClose();
   el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-pv]');if(ev.target===el||(b&&b.dataset.pv==='x')){pdfViewClose();return}
     if(b&&b.dataset.pv==='dl'&&me.blob){let fn=name||'document.pdf';if(me.img){if(!/\.(jpe?g|png|webp)$/i.test(fn))fn+=me.img==='image/png'?'.png':me.img==='image/webp'?'.webp':'.jpg'}else if(!/\.pdf$/i.test(fn))fn+='.pdf';try{if(downloads)await downloads.save({filename:fn,data:me.blob});else await browserDownloads.save({filename:fn,data:me.blob})}catch(err){if(!(err&&err.code==='declined'))setSave('error','Could not download the file')}}});
   const msg=t=>{const m=el.querySelector('.pdfv-msg');if(m)m.textContent=t};
-  try{const blob=await fileBlob({id});if(me.closed)return;if(!blob)throw new Error('missing');me.blob=blob;el.querySelector('[data-pv="dl"]').disabled=false;
+  try{const blob=typeof id==='function'?await id(msg,me):await fileBlob({id});if(me.closed)return;if(!blob)throw new Error('missing');me.blob=blob;el.querySelector('[data-pv="dl"]').disabled=false;
     const imt=await blobImgType(blob);if(imt){me.img=imt;const body=el.querySelector('.pdfv-body');body.innerHTML='';const im=document.createElement('img');im.alt=name||'Photo';im.style.cssText='max-width:min(980px,100%);height:auto;display:block;margin:0 auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25)';
       const u=URL.createObjectURL(imt===blob.type?blob:new Blob([blob],{type:imt}));im.src=u;body.appendChild(im);el.querySelector('.pdfv-n').textContent='photo';return}
     const lib=await pdfLib();const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;if(me.closed)return;
@@ -2213,7 +2216,7 @@ async function pdfView(id,name){pdfViewClose();
     for(let i=1;i<=doc.numPages;i++){if(me.closed)return;const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const sc=W/v1.width;const vp=pg.getViewport({scale:sc*dpr});
       const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=Math.round(vp.width/dpr)+'px';c.style.height=Math.round(vp.height/dpr)+'px';body.appendChild(c);
       await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
-  catch(err){console.error(err);if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
+  catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){msg('Couldn’t make the PDF: '+(dpErrMsg(err)||'try again.'));return}if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PDFV)pdfViewClose()});
 /* the approved amount: Enter confirms, Escape cancels */
 document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='pc_apprv')return;if(e.key==='Enter'){e.preventDefault();UI.pcApprV=t.value;document.querySelector(`[data-act="pc-approk"][data-i="${t.dataset.pcapv}"]`)?.click()}else if(e.key==='Escape'){UI.pcAppr=null;UI.pcApprV=null;render()}});
@@ -3676,7 +3679,7 @@ function dpApiForm(){const a=DP.api||{};
 function dpApiNote(){const a=dpApiStatus();if(!a||a.loading&&!('configured' in a))return '';
   const admin=!!(a.admin||(window.__me&&window.__me.role==='admin'));
   const msg=DP.apiMsg?`<p class="dp-msg">${esc(DP.apiMsg)}</p>`:'';
-  if(a.configured)return `Reads Dashpivot from the server with the Sitemate API, so it works here on the website and on phones, and saves it for everyone.${admin?` <button class="rowlink" data-act="dp-api-open">Dashpivot connection</button>`:''}${a.lastError?` <span class="dp-early">Last problem: ${esc(a.lastError)}</span>`:''}${msg}${DP.apiOpen?dpApiForm():''}`;
+  if(a.configured)return `Reads Dashpivot from the server with the Sitemate API, so it works here on the website and on phones, and saves it for everyone.${admin?` <button class="rowlink" data-act="dp-api-open">Dashpivot connection</button>`:''}${a.lastError?` <span class="dp-early">Last problem${a.lastErrorAt?` (${esc(dpWhen(a.lastErrorAt))})`:''}: ${esc(a.lastError)}${a.lastErrorAt?'':' (this may be old: it clears the next time Dashpivot is read without a problem)'}</span>`:''}${msg}${DP.apiOpen?dpApiForm():''}`;
   if(admin)return `To pull from Dashpivot here on the website and on phones, connect it once with your Flowsite developer credentials. <button class="btn" data-act="dp-api-open">Connect Dashpivot</button>${msg}${DP.apiOpen?dpApiForm():''}`;
   return 'To pull from Dashpivot here on the website, ask an admin to connect Dashpivot (Site diary & hours → Connect Dashpivot).'}
 async function dpApiSave(){const v=id=>String((document.getElementById(id)||{}).value||DP.apiDraft[id]||'').trim();const body={action:'apisave',clientId:v('dp_api_id'),clientSecret:v('dp_api_secret'),subdomain:v('dp_api_sub')};
@@ -4000,14 +4003,14 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
 function siteListHtml(){try{if(dpOk()&&dpStatus()&&DP.st[PID].linked)dpEvents(todayISO())}catch(e){}const days=new Map();for(const [,x] of Object.entries(S.site)){if(!x||!x.date||(x.kind!=='diary'&&x.kind!=='time'))continue;const d=days.get(x.date)||{date:x.date,dia:[],h:0,ph:0};if(x.kind==='diary'){d.dia.push(x);d.ph+=(x.photos||[]).length}else d.h+=num(x.hrs);days.set(x.date,d)}
   const rows=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date));
   return `<div class="panel">${rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Weather</th><th class="n">On site</th><th>Work done</th><th class="n">Photos</th><th class="n">Hours</th></tr></thead><tbody>${rows.map(d=>{const w=d.dia.map(x=>(SITE_WX.find(v=>v[0]===x.weather)||['',''])[1]).filter(Boolean);const on=d.dia.reduce((a,x)=>Math.max(a,num(x.onsite)),0)||siteOnsite(null,d.date).n;
-    return `<tr><td><button class="rowlink" data-act="site-go" data-v="${esc(d.date)}">${esc(fmtDate(d.date))}</button></td><td>${esc([...new Set(w)].join(' '))}</td><td class="n">${on||''}</td><td style="min-width:240px">${d.dia.map(x=>x.work?`<div>${x.byName?`<b>${esc(x.byName)}:</b> `:''}${esc(x.work.length>160?x.work.slice(0,160)+'…':x.work)}</div>`:'').join('')}${d.dia.some(x=>x.issues)?`<div class="hint">${d.dia.map(x=>esc(x.issues||'')).filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${d.ph||''}</td><td class="n money">${d.h?hrs(d.h):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No site entries yet</b>Open Today to fill in the first diary entry and hours.</div>'}</div>`}
+    return `<tr><td><button class="rowlink" data-act="site-go" data-v="${esc(d.date)}">${esc(dayName(d.date,'short'))} ${esc(fmtDate(d.date))}</button></td><td>${esc([...new Set(w)].join(' '))}</td><td class="n">${on||''}</td><td style="min-width:240px">${d.dia.map(x=>x.work?`<div>${x.byName?`<b>${esc(x.byName)}:</b> `:''}${esc(x.work.length>160?x.work.slice(0,160)+'…':x.work)}</div>`:'').join('')}${d.dia.some(x=>x.issues)?`<div class="hint">${d.dia.map(x=>esc(x.issues||'')).filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${d.ph||''}</td><td class="n money">${d.h?hrs(d.h):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No site entries yet</b>Open Today to fill in the first diary entry and hours.</div>'}</div>`}
 function siteRatesHtml(){const st=siteSet();const [def,src]=siteLabRate();return `<div class="panel site-card"><h3>Rates for site hours</h3><p class="hint" style="margin:2px 0 12px">Used to cost the hours entered on site. Leave blank to use the current labour rate: ${money2(def)}/h (${esc(src)}).</p>
   <div class="form"><label>Oxford / subcontractor ($/h)<div class="cur">${inp('sites|rateOx',st.rateOx||'',{num:1,label:'Oxford / subcontractor rate',ph:def?def.toFixed(2):''})}</div></label><label>Labour hire ($/h)<div class="cur">${inp('sites|rateHire',st.rateHire||'',{num:1,label:'Labour hire rate',ph:def?def.toFixed(2):''})}</div></label></div></div>`}
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
   <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
-  ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
+  ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
   ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
@@ -8936,7 +8939,7 @@ function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);co
     +`<span class="tag ${r.ok?'good':'warn'}" title="Where it is in its Dashpivot workflow">${esc(r.step||(r.ok?'Approved':'Not approved yet'))}</span>`
     +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')+(r.arch?'<span class="tag bad">Archived in Dashpivot</span>':'')
     +(r.moved?`<span class="tag acc" title="${esc(was)}">Moved</span>`+(ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="reset" data-v="${esc(r.id)}" title="Put back where Dashpivot has it (${esc(was)})" aria-label="Put ${esc(sh)} back where Dashpivot has it">↺</button>`):'')
-    +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''}</span></div>`}
+    +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${window.__mcpMode?(link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''):`<button type="button" class="btn itp-mini itp-pdf" data-itp="pdf" data-v="${esc(r.id)}" aria-label="PDF of ${esc(sh||'this ITP')}">PDF</button>`}</span></div>`}
 function itpGroupHtml(g,depth,ro){const shut=UI.itpShut.has(g.key);const n=g.rows.length,ok=g.rows.filter(r=>r.ok).length;const lab=g.val||ITP_NONE[g.dim];
   ITP.gk[g.key]=g.rows.map(r=>r.id);if(depth===1)ITP.keys1.push(g.key);const all=g.rows.every(r=>UI.itpSel.has(r.id));
   const head=`<div class="itp-gh itp-d${depth}"${ro?'':` data-itpdrop="${esc(encodeURIComponent(JSON.stringify(g.set)))}"`}>`
@@ -8975,10 +8978,10 @@ V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem
     +`<label>Show <select class="f" id="itp_show">${[['all','All'],['ok','Approved'],['open','Not approved yet'],...(nArch?[['arch',`Archived in Dashpivot (${nArch})`]]:[])].map(([k,l])=>`<option value="${k}"${(UI.itpShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
     +`<input type="search" class="f" id="itp_q" value="${esc(UI.itpQ||'')}" placeholder="Search number, unit, area, person…" aria-label="Search ITPs" autocomplete="off">`
     +`<button class="btn ghost" data-itp="open">Expand all</button><button class="btn ghost" data-itp="shut">Collapse all</button></div>`:'';
-  const selbar=!ro&&UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button><button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
+  const selbar=UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button>${window.__mcpMode?'':'<button class="btn" data-itp="pdfsel">One PDF of the ticked ITPs</button>'}<button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
   const tree=itpTree(vis,dims,{});
   const groups=all.length?(vis.length?tree.map(g=>itpGroupHtml(g,1,ro)).join(''):`<div class="panel empty"><b>Nothing matches</b>Change the search or the Show filter.</div>`):'';
-  return `<div class="stack itp-tab">${head('Submitted ITPs','The ITPs submitted in this job’s Dashpivot folder, grouped by ITP, level and area.'+(ro?'':' Drag an ITP onto another group (or tick some and press Move…) to move it; moves are kept here and don’t change Dashpivot.'),acts)}
+  return `<div class="stack itp-tab">${head('Submitted ITPs','The ITPs submitted in this job’s Dashpivot folder, grouped by ITP, level and area.'+(window.__mcpMode?'':' Press PDF on an ITP to see it as a PDF, or tick several to make one PDF of them.')+(ro?'':' Drag an ITP onto another group (or tick some and press Move…) to move it; moves are kept here and don’t change Dashpivot.'),acts)}
     ${st}${msg}
     ${all.length?`<div class="statgrid"><div class="mini"><span class="l">ITPs</span><span class="v">${live.length}</span></div><div class="mini"><span class="l">Approved</span><span class="v">${nOk}</span></div><div class="mini"><span class="l">Not approved yet</span><span class="v">${live.length-nOk}</span></div><div class="mini"><span class="l">Moved here</span><span class="v">${nMv}</span></div></div>`:''}
     ${tools}${selbar}${itpMoveHtml(all)}<div class="itp-groups">${groups}</div></div>`};
@@ -9003,6 +9006,8 @@ document.addEventListener('click',e=>{if(UI.view!=='itps'||!e.target.closest)ret
   if(a==='tog'){UI.itpShut.has(v)?UI.itpShut.delete(v):UI.itpShut.add(v);render();return}
   if(a==='open'){UI.itpShut=new Set();render();return}
   if(a==='shut'){UI.itpShut=new Set(ITP.keys1);render();return}
+  if(a==='pdf'){itpPdfOpen([v]);return}
+  if(a==='pdfsel'){const shown=[...document.querySelectorAll('.itp-row[data-itprow]')].map(e=>e.dataset.itprow).filter(i=>UI.itpSel.has(i));itpPdfOpen([...shown,...[...UI.itpSel].filter(i=>!shown.includes(i))]);return}
   if(roView('itps'))return;
   if(a==='mv1'){UI.itpMv={ids:[v],v:{}};render();itpMvFocus();return}
   if(a==='mvsel'){UI.itpMv={ids:[...UI.itpSel],v:{}};render();itpMvFocus();return}
@@ -9034,6 +9039,86 @@ document.addEventListener('dragend',()=>{if(!ITP.drag&&!document.querySelector('
 document.addEventListener('drop',e=>{if(UI.view!=='itps'||!ITP.drag)return;const ids=ITP.drag;ITP.drag=null;const t=itpDropAt(e.target);document.querySelectorAll('.itp-over,.itp-row.dragging').forEach(x=>x.classList.remove('itp-over','dragging'));if(!t)return;e.preventDefault();
   if(t.classList.contains('itp-row')){const id=t.dataset.itprow;if(ids.includes(id))return;const r=itpRows().find(x=>x.id===id);if(!r)return;const set={};(ITP_ORD[UI.itpBy]||ITP_ORD.ila).forEach(k=>set[k]=r[k]);itpMove(ids,set,id);return}
   let set=null;try{set=JSON.parse(decodeURIComponent(t.dataset.itpdrop))}catch(x){}if(set&&typeof set==='object')itpMove(ids,set)});
+
+/* ---------- ITP PDFs ----------
+   Each ITP's PDF is made here from the ITP as Dashpivot gives it (the server's "itpdoc" action): its details, every check
+   (Yes in green, No in red, N/A in grey), text, photos, signatures and tables, in the template's order. Photos and signatures
+   come through the server ("itpimg"), because Dashpivot's picture stores don't let browsers read them. Opens in the app's
+   PDF viewer, with Download; ticked ITPs can be made into one PDF. */
+const ITP_DOCS=new Map();
+async function itpDoc(r){const k=r.app+'/'+r.id;if(ITP_DOCS.has(k))return ITP_DOCS.get(k);const d=await dpCall({action:'itpdoc',id:r.id,app:r.app});if(!d||!d.doc)throw new Error((d&&d.error)||'Dashpivot didn’t give this ITP back.');ITP_DOCS.set(k,d.doc);return d.doc}
+async function itpPool(list,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(i<list.length){const x=list[i++];await fn(x)}}))}
+/* a picture from the server, made smaller for the PDF (photos at most 1400 px, as JPEG) */
+async function itpImg(u,sig){const d=await dpCall({action:'itpimg',url:u});if(!d||!d.data)throw new Error((d&&d.error)||'No picture');
+  const src=`data:${d.type||'image/jpeg'};base64,${d.data}`;const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Bad picture'));i.src=src});
+  const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h)throw new Error('Bad picture');
+  const max=sig?900:1400;const s=Math.min(1,max/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const g=c.getContext('2d');
+  if(!sig){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)}g.drawImage(im,0,0,c.width,c.height);
+  return sig?{data:c.toDataURL('image/png'),fmt:'PNG',w:c.width,h:c.height}:{data:c.toDataURL('image/jpeg',0.82),fmt:'JPEG',w:c.width,h:c.height}}
+const itpWhen=ms=>{if(!ms)return '';const d=new Date(ms);return isNaN(d)?'':d.toLocaleString('en-AU',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Australia/Sydney'})};
+/* one ITP onto the PDF, from a new page */
+function itpPdfOne(doc,r,d,imgs){const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight(),M=14,CW=W-2*M,BOT=Hh-16;const short=itpShort(d.num||r.num)||'ITP';
+  pdfHeader(doc,'');let y=46;const first=doc.getNumberOfPages();const seen=new Set();
+  const cont=()=>{const p=doc.internal.getCurrentPageInfo().pageNumber;if(p<=first||seen.has(p))return;seen.add(p);const f=doc.getFont(),fs=doc.getFontSize(),tc=doc.getTextColor();doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text(`${short} · ${d.itp||r.itp} (continued)`,M,10);doc.setFont(f.fontName,f.fontStyle);doc.setFontSize(fs);doc.setTextColor(tc)};
+  const need=h=>{if(y+h>BOT){doc.addPage();cont();y=16}};
+  const ok=((d.steps||[]).length&&d.stepN>=d.steps.length)||/approv|complete|closed|final|accepted/i.test(d.step||'');const badge=d.arch?'Archived in Dashpivot':(d.step||(ok?'Approved':'Not approved yet'));
+  doc.setFont('helvetica','bold');doc.setFontSize(9);const bw=Math.min(70,doc.getTextWidth(badge)+8);
+  const col=d.arch?[150,60,60]:ok?[30,125,60]:[196,128,20];doc.setFillColor(...col);doc.roundedRect(W-M-bw,y-5,bw,7.5,2,2,'F');doc.setTextColor(255);doc.text(badge,W-M-bw/2,y,{align:'center'});
+  doc.setTextColor(0);doc.setFontSize(15);const tl=doc.splitTextToSize(d.itp||r.itp||'ITP',CW-bw-6);doc.text(tl,M,y);y+=tl.length*6.2;
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(90);doc.text(doc.splitTextToSize(d.num||r.num||'',CW),M,y);y+=5;doc.setTextColor(0);
+  const proj=[S.info.job,PROJ[PID]&&PROJ[PID].name||S.info.name].filter(Boolean).join(' · ');
+  const steps=(d.steps||[]).length?d.steps.map((s,i)=>i+1===d.stepN?`[${s}]`:s).join(' › ')+(d.stepN?`  (step ${d.stepN} of ${d.steps.length})`:''):(d.step||'');
+  const info=[['Project',proj],['Level',r.level||ITP_NONE.level],['Area',r.area||ITP_NONE.area],['Unit',r.unit],['Drawing ref',r.ref],['Started',[itpWhen(d.at),d.by].filter(Boolean).join(' by ')],['Last updated',itpWhen(d.upd)],['Workflow',steps]].filter(x=>x[1]);
+  if(r.moved)info.push(['In Dashpivot',`${r.d.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`]);
+  doc.autoTable({startY:y,body:info,theme:'plain',styles:{fontSize:9,cellPadding:{top:1,bottom:1,left:0,right:2},overflow:'linebreak'},columnStyles:{0:{fontStyle:'bold',textColor:90,cellWidth:30}},margin:{left:M,right:M}});
+  y=doc.lastAutoTable.finalY+2;const L=itpLink(d.app?d:r);if(L){doc.setFontSize(8.5);doc.setTextColor(30,90,170);doc.textWithLink('Open this ITP in Dashpivot',M,y+2,{url:L});doc.setTextColor(0);y+=5}
+  doc.setDrawColor(210);doc.setLineWidth(.3);doc.line(M,y,W-M,y);y+=5;
+  const heading=t=>{if(!t)return;doc.setFont('helvetica','bold');doc.setFontSize(10.5);const ls=doc.splitTextToSize(t,CW);need(ls.length*5+6);doc.text(ls,M,y);y+=ls.length*4.8+1.5;doc.setFont('helvetica','normal')};
+  const RES={yes:['Yes',[30,125,60]],no:['No',[200,40,40]],na:['N/A',[120,120,120]],'':['—',[150,150,150]]};
+  const items=d.items||[];
+  for(let i=0;i<items.length;i++){const it=items[i];
+    if(it.k==='check'||it.k==='text'){const run=[];let j=i;while(j<items.length&&items[j].k===it.k){run.push(items[j]);j++}i=j-1;
+      if(it.k==='check'){doc.autoTable({startY:y,head:[['Check','Result']],body:run.map(c=>[c.label||'',RES[c.value||''][0]]),theme:'grid',styles:{fontSize:8.8,cellPadding:1.6,overflow:'linebreak'},headStyles:{fillColor:[51,51,51]},
+        columnStyles:{1:{cellWidth:20,halign:'center',fontStyle:'bold'}},margin:{left:M,right:M,top:16,bottom:16},didDrawPage:cont,
+        didParseCell:h=>{if(h.section==='body'&&h.column.index===1){const v=run[h.row.index]&&run[h.row.index].value||'';h.cell.styles.textColor=RES[v][1]}}})}
+      else doc.autoTable({startY:y,body:run.map(t=>[t.label||'',t.value||'—']),theme:'grid',styles:{fontSize:8.8,cellPadding:1.6,overflow:'linebreak'},columnStyles:{0:{fontStyle:'bold',cellWidth:58,fillColor:[246,246,246]}},margin:{left:M,right:M,top:16,bottom:16},didDrawPage:cont});
+      y=doc.lastAutoTable.finalY+5;continue}
+    if(it.k==='info'){const t=[it.label,it.text].filter(Boolean).join('\n');if(!t)continue;doc.setFontSize(9);const ls=doc.splitTextToSize(t,CW-6);const h=ls.length*4.2+4;need(h+2);
+      doc.setFillColor(253,244,236);doc.rect(M,y-3.5,CW,h,'F');doc.setFillColor(176,84,28);doc.rect(M,y-3.5,1.2,h,'F');doc.setFont('helvetica','bold');doc.text(ls,M+4,y+.5);doc.setFont('helvetica','normal');y+=h+3;continue}
+    if(it.k==='photos'){heading(it.label||'Photos');const P=it.photos||[];if(!P.length){doc.setFontSize(9);doc.setTextColor(120);need(6);doc.text('No photos',M,y);doc.setTextColor(0);y+=7;continue}
+      const gw=(CW-6)/2,gh=66;for(let k=0;k<P.length;k+=2){const row=P.slice(k,k+2);const cap=row.map(p=>doc.splitTextToSize([p.d,itpWhen(p.at)].filter(Boolean).join(' · '),gw));const ch=Math.max(...cap.map(c=>c.length))*3.6+2;need(gh+ch+3);
+        row.forEach((p,n)=>{const x=M+n*(gw+6);const im=imgs.get(p.u);
+          if(im){const s=Math.min(gw/im.w,gh/im.h);const w=im.w*s,h=im.h*s;try{doc.addImage(im.data,im.fmt,x+(gw-w)/2,y+(gh-h)/2,w,h,undefined,'FAST')}catch(e){}}
+          else{doc.setDrawColor(200);doc.rect(x,y,gw,gh);doc.setFontSize(8.5);doc.setTextColor(140);doc.text('This photo couldn’t be loaded',x+gw/2,y+gh/2,{align:'center'});doc.setTextColor(0)}
+          doc.setFontSize(7.8);doc.setTextColor(90);doc.text(cap[n],x,y+gh+3.6);doc.setTextColor(0)});
+        y+=gh+ch+4}
+      y+=1;continue}
+    if(it.k==='sig'){heading(it.label||'Signature');const G=it.sigs||[];if(!G.length){doc.setFontSize(9);doc.setTextColor(120);need(6);doc.text('Not signed',M,y);doc.setTextColor(0);y+=7;continue}
+      for(const g of G){need(24);const im=g.u&&imgs.get(g.u);if(im){const s=Math.min(55/im.w,20/im.h);try{doc.addImage(im.data,im.fmt,M,y-2,im.w*s,im.h*s,undefined,'FAST')}catch(e){}}else{doc.setDrawColor(200);doc.rect(M,y-2,55,20)}
+        doc.setFontSize(9.5);doc.setFont('helvetica','bold');doc.text(g.name||'—',M+62,y+5);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);doc.text(g.at?'Signed '+itpWhen(g.at):'',M+62,y+10);doc.setTextColor(0);y+=24}
+      continue}
+    if(it.k==='table'){heading(it.label);if(!(it.rows||[]).length){doc.setFontSize(9);doc.setTextColor(120);need(6);doc.text('Nothing filled in',M,y);doc.setTextColor(0);y+=7;continue}
+      doc.autoTable({startY:y,head:it.head&&it.head.some(Boolean)?[it.head]:undefined,body:it.rows,theme:'grid',styles:{fontSize:7.6,cellPadding:1.2,overflow:'linebreak'},headStyles:{fillColor:[51,51,51],fontSize:7.4},margin:{left:M,right:M,top:16,bottom:16},didDrawPage:cont});y=doc.lastAutoTable.finalY+5;continue}}
+}
+function itpPdfFooter(doc){const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();const t=`Made from Dashpivot by Oxford Project Reporting, ${itpWhen(Date.now())}`;
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);doc.text(t,14,H-8);doc.text(`Page ${i} of ${n}`,W-14,H-8,{align:'right'})}doc.setTextColor(0)}
+/* the PDF of one or more ITPs, as a Blob; msg shows progress; stops if the viewer is closed */
+async function itpPdfBlob(ids,msg,me){if(!window.jspdf||!window.jspdf.jsPDF)throw new Error('The PDF tool didn’t load. Reload the page and try again.');
+  const R=itpRows();const L=ids.map(id=>R.find(r=>r.id===id)).filter(Boolean);if(!L.length)throw new Error('Those ITPs aren’t in this job’s list any more.');
+  const docs=[];for(let i=0;i<L.length;i++){msg(L.length>1?`Reading ITP ${i+1} of ${L.length} from Dashpivot…`:'Reading the ITP from Dashpivot…');docs.push([L[i],await itpDoc(L[i])]);if(me&&me.closed)return null}
+  const want=new Map();for(const [,d] of docs)for(const it of d.items||[]){if(it.k==='photos')for(const p of it.photos||[])want.set(p.u,false);if(it.k==='sig')for(const g of it.sigs||[])if(g.u)want.set(g.u,true)}
+  const imgs=new Map();let done=0,bad=0;const U=[...want.keys()];
+  if(U.length)msg(`Loading photos and signatures… 0 of ${U.length}`);
+  await itpPool(U,4,async u=>{if(me&&me.closed)return;try{imgs.set(u,await itpImg(u,want.get(u)))}catch(e){bad++}done++;msg(`Loading photos and signatures… ${done} of ${U.length}`)});
+  if(me&&me.closed)return null;msg('Laying out the PDF…');
+  const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4',compress:true}));
+  docs.forEach(([r,d],i)=>{if(i)doc.addPage();itpPdfOne(doc,r,d,imgs)});itpPdfFooter(doc);
+  if(bad)setSave('error',`${bad} picture${bad===1?'':'s'} couldn’t be loaded, so ${bad===1?'its':'their'} place is marked in the PDF`);
+  return doc.output('blob')}
+function itpPdfName(ids){const R=itpRows();const L=ids.map(id=>R.find(r=>r.id===id)).filter(Boolean);const job=(S.info.job||'').trim();
+  const base=L.length===1?`${job?job+' ':''}${itpShort(L[0].num)||'ITP'} ${L[0].itp}`:`${job?job+' ':''}ITPs (${L.length})`;return base.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim().slice(0,120)+'.pdf'}
+function itpPdfOpen(ids){if(!ids.length)return;if(window.__mcpMode){itpsNote('Making ITP PDFs needs the website or desktop app.');render();return}
+  pdfView((msg,me)=>itpPdfBlob(ids,msg,me),itpPdfName(ids))}
 
 /* ---------- projects ---------- */
 let unsubs=[];

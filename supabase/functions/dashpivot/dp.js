@@ -468,6 +468,51 @@ export function apiItps(forms, reg) {
   }
   return out;
 }
+/* one ITP in full, for the app to make its PDF: the header, then every field in order as
+   { k:'info', label, text } (template text), { k:'text', label, value, multi }, { k:'check', label, value:'yes'|'no'|'na'|'' },
+   { k:'photos', label, photos:[{ u, d, at }] }, { k:'sig', label, sigs:[{ name, at, u }] }, { k:'table', label, head, rows }.
+   Fields shown only by a logic rule are left out when empty. Pictures are links to Dashpivot's own picture stores only. */
+const IMG_OK = /^https:\/\/(?:dashpivot-image-(?:thumbnail|compressed|original)-production|sitemate-user-signature-storage-production|ccapp-signatures)\.s3(?:[.-][a-z0-9-]+)*\.amazonaws\.com\/[^\s?#]+$/i;
+export const imgOk = (u) => typeof u === 'string' && u.length < 600 && IMG_OK.test(u);
+const photoUrl = (p) => { const u = p && p.url; if (typeof u === 'string') return imgOk(u) ? u : ''; if (u && typeof u === 'object') for (const k of ['compressedFile', 'thumbnail', 'originalFile']) if (imgOk(u[k])) return u[k]; return ''; };
+const cellText = (c) => { if (!c || typeof c !== 'object') return plainText(txt(c)); if (Array.isArray(c.selectedItems)) return txt(c.selectedItems); if (c.kind === 'signature') return c.fullName || (c.signatureUrl ? 'Signed' : ''); if (/^date/.test(c.kind || '') && c.value) { const d = Date.parse(c.value); return isNaN(d) ? plainText(txt(c.value)) : dayTime(d); } return plainText(txt(c.value ?? c.content ?? c.text ?? '')); };
+export function apiItpDoc(f, reg) {
+  const items = [];
+  for (const i of itemsOf(f)) {
+    const k = String(i.kind || ''); const label = str(plainText(i.description), 400); const dep = !!i.dependsOn;
+    if (k === 'pageBreak' || k === 'repeatingGroup') continue;
+    if (k === 'preFilledText' || k === 'prefilledText') { const t = str(plainText(i.content), 3000); if (t || label) items.push({ k: 'info', label, text: t }); continue; }
+    if (k === 'yesNoCheckbox') {
+      const v = String(i.checked == null ? '' : i.checked).toLowerCase().replace(/[\s/_-]/g, '');
+      const value = /^(yes|true|y)$/.test(v) ? 'yes' : /^(no|false|n)$/.test(v) ? 'no' : /^(na|notapplicable)$/.test(v) ? 'na' : '';
+      if (dep && !value) continue; items.push({ k: 'check', label, value }); continue;
+    }
+    if (k === 'photo' || k === 'sketch') {
+      const P = (Array.isArray(i.photos) ? i.photos : Array.isArray(i.data) ? i.data : []).filter((p) => p && !p.isVideo).map((p) => ({ u: photoUrl(p), d: str(plainText(p.description), 200), at: Date.parse(p.createdAt) || 0 })).filter((p) => p.u);
+      if (dep && !P.length) continue; items.push({ k: 'photos', label, photos: P.slice(0, 80) }); continue;
+    }
+    if (k === 'signature' || k === 'signatureArray') {
+      const L = k === 'signature' ? [i] : (Array.isArray(i.signatures) ? i.signatures : []);
+      const sigs = L.filter((s) => s && (s.signatureUrl || s.fullName)).map((s) => ({ name: str(s.fullName, 80), at: Date.parse(s.signedOn) || 0, u: imgOk(s.signatureUrl) ? s.signatureUrl : '' }));
+      if (dep && !sigs.length) continue; items.push({ k: 'sig', label, sigs: sigs.slice(0, 20) }); continue;
+    }
+    if (k === 'table' || k === 'prefilledTable') {
+      const H = Array.isArray(i.columns) ? i.columns : []; const head = H.map((c) => str(plainText(c.heading || c.description || ''), 80));
+      const rows = (Array.isArray(i.rows) ? i.rows : []).map((r) => { const C = Array.isArray(r && r.columns) ? r.columns : []; return (H.length ? H : C).map((h, n) => str(cellText(C.find((x) => x && (x.headerColumnId === h.id || x.id === h.id)) || C[n]), 300)); }).filter((r) => r.some(Boolean));
+      if (!rows.length && dep) continue; items.push({ k: 'table', label, head, rows: rows.slice(0, 300) }); continue;
+    }
+    if (k === 'signonTable') {
+      const rows = (Array.isArray(i.entries) ? i.entries : []).map((e) => [str((e && (e.fullName || e.name)) || cellText(e), 80), e && e.signedOn ? dayTime(Date.parse(e.signedOn)) : '']).filter((r) => r[0] || r[1]);
+      if (!rows.length) continue; items.push({ k: 'table', label, head: ['Name', 'Signed'], rows: rows.slice(0, 200) }); continue;
+    }
+    const t = str(itemText(i), 4000); if (dep && !t) continue;
+    items.push({ k: 'text', label, value: t, ...(k === 'multiLineInput' ? { multi: true } : {}) });
+  }
+  const c = Array.isArray(f.columns) ? f.columns : []; const n = Math.max(0, Math.round(+f.isInColumn || 0));
+  const st = String(f.state || '').toLowerCase();
+  return { id: String(f.id || '').toLowerCase(), app: String(reg.id || ''), itp: str(reg.name, 120) || 'ITP', num: str(f.automatedFormNumber, 120), at: Date.parse(f.createdAt) || 0, upd: Date.parse(f.updatedAt) || 0, by: str(nameOf(f), 80),
+    steps: c.map((x) => str((x && (x.name || x.title)) || '', 60)), stepN: n, step: n && c.length ? str((c[n - 1] && (c[n - 1].name || c[n - 1].title)) || `Step ${n}`, 60) : '', arch: f.archived === true || st === 'archived' || st === 'deleted', items };
+}
 // read every ITP register of the job and keep the lot with the job (cache.itps). A register that can't be read in time, or
 // answers with an error, keeps what was read from it before.
 export async function pullItps(deps, pid, job, now, left) {
@@ -715,7 +760,7 @@ export async function handle(req, deps) {
        Dashpivot window gives, and the page then saves them with "push" as usual. */
     if (act === 'apistatus') {
       const a = deps.api ? await deps.api.status() : null;
-      return json({ configured: !!(a && a.configured), subdomain: (a && a.subdomain) || '', updatedAt: (a && a.updatedAt) || '', lastError: (a && a.lastError) || '', admin: deps.isAdmin ? await deps.isAdmin(jwt).catch(() => false) : false });
+      return json({ configured: !!(a && a.configured), subdomain: (a && a.subdomain) || '', updatedAt: (a && a.updatedAt) || '', lastError: (a && a.lastError) || '', lastErrorAt: (a && a.lastErrorAt) || '', admin: deps.isAdmin ? await deps.isAdmin(jwt).catch(() => false) : false });
     }
     if (act === 'apisave' || act === 'apiclear') {
       if (!deps.isAdmin || !(await deps.isAdmin(jwt).catch(() => false))) return json({ error: 'Only an admin can change the Dashpivot connection.' }, 403);
@@ -773,6 +818,28 @@ export async function handle(req, deps) {
       const t0 = Date.now();
       try { return json({ itps: await pullItps(deps, pid, job, now, () => 120000 - (Date.now() - t0)) }); }
       catch (e) { const m = String((e && e.message) || e).slice(0, 300); return json({ error: m }, 502); }
+    }
+    if (act === 'itpdoc') {
+      // one ITP in full (only one of this job's pulled ITPs), for its PDF
+      if (!deps.api || !(await deps.api.status()).configured) return json({ error: 'Dashpivot isn’t connected for the website yet.', notConfigured: true }, 400);
+      const id = String(b.id || '').toLowerCase(); const app = String(b.app || '').toLowerCase();
+      if (!HEX24.test(id) || !HEX24.test(app)) return json({ error: 'Unknown ITP.' }, 400);
+      const row = await deps.db.get(pid); const L = (row && row.cache && row.cache.itps && Array.isArray(row.cache.itps.forms)) ? row.cache.itps.forms : [];
+      const F = L.find((x) => x && x.id === id && x.app === app);
+      if (!F) return json({ error: 'That ITP isn’t in this job’s pulled ITPs any more. Pull from Dashpivot and try again.' }, 404);
+      try {
+        const G = await deps.api.forms(app, (+F.at || 0) - 5000, (+F.at || 0) + 5000);
+        const raw = (G.forms || []).find((x) => String((x && x.id) || '').toLowerCase() === id);
+        if (!raw) return json({ error: 'Dashpivot didn’t give this ITP back. It may have been deleted there.' }, 404);
+        return json({ doc: apiItpDoc(raw, { id: app, name: F.itp }) });
+      } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 502); }
+    }
+    if (act === 'itpimg') {
+      // a photo or signature from Dashpivot's own picture stores, for the ITP PDF (the browser can't read them itself)
+      const u = String(b.url || ''); if (!imgOk(u)) return json({ error: 'That isn’t a Dashpivot picture.' }, 400);
+      if (!deps.api || !deps.api.img) return json({ error: 'Reading pictures isn’t set up on the server.' }, 400);
+      try { const p = await deps.api.img(u); return json({ type: p.type, data: p.data }); }
+      catch (e) { return json({ error: String((e && e.message) || e).slice(0, 200) }, 502); }
     }
     if (act === 'apiread') {
       if (!deps.api) return json({ error: 'Reading Dashpivot from the server isn’t set up.' }, 400);
