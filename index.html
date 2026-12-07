@@ -9720,7 +9720,7 @@ V.notes=()=>{if(!S.notes)S.notes={};nbSaveNow();nbPick();if(UI.nbTodo===undefine
   const binN=nbSecs(true).length+Object.values(S.notes).filter(d=>d&&d.kind==='page'&&d.del&&!(S.notes[d.sec]&&S.notes[d.sec].del)).length;
   const q=String(UI.nbQ||'').trim().toLowerCase();
   const top=`<div class="nb-top"><h2 class="nb-h">To Do List</h2><span class="hint">${esc(PROJ[PID]?.name||S.info.name||'Project')} notebook</span><span style="flex:1"></span>
-    <button type="button" class="btn nb-todob${UI.nbTodo?' on':''}" data-nb="todo" aria-pressed="${!!UI.nbTodo}" title="${UI.nbTodo?'Hide':'Show'} the to-do list">☑ To-do list${tdDoc()&&tdLeft()?` <span class="nb-todon">${tdLeft()}</span>`:''}</button><input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`+(UI.nbTodo?tdHtml(ro):'');
+    <button type="button" class="btn nb-todob${UI.nbTodo?' on':''}" data-nb="todo" aria-pressed="${!!UI.nbTodo}" title="${UI.nbTodo?'Hide':'Show'} the to-do list">☑ To-do list${tdDoc()&&tdLeft()?` <span class="nb-todon">${tdLeft()}</span>`:''}</button>${nbDlBtn(secs,sid,pid)}<input type="search" class="nb-q" id="nb_q" placeholder="Search notes" value="${esc(UI.nbQ||'')}" aria-label="Search notes"><button type="button" class="btn${UI.nbBin?' primary':''}" data-nb="bin">Deleted notes${binN?` (${binN})`:''}</button></div>`+(UI.nbTodo?tdHtml(ro):'');
   const tabs=`<div class="nb-tabs" role="tablist">${secs.map(([id,s])=>{const on=id===sid&&!UI.nbBin;const c=nbColor(id);
       return `<div class="nb-tab${on?' on':''}" style="--tc:${c}" data-nbtab="${id}"${ro?'':' draggable="true"'}>${UI.nbRen===id&&!ro?`<input class="nb-ren" id="nb_ren" data-id="${id}" value="${esc(s.name||'')}" aria-label="Section name">`:`<button type="button" class="nb-tabb" role="tab" aria-selected="${on}" data-nb="sec" data-id="${id}" title="${esc(s.name||'Untitled section')}">${esc(s.name||'Untitled section')}</button>`}${on&&!ro&&UI.nbRen!==id?`<button type="button" class="nb-more" data-nb="menu" data-v="sec:${id}" aria-label="Section options" title="Section options">⋯</button>`:''}${UI.nbMenu==='sec:'+id?nbMenuHtml('sec',id):''}</div>`}).join('')}${ro?'':`<button type="button" class="nb-tab nb-tadd" data-nb="secadd" title="Add a section" aria-label="Add a section">+</button>`}</div>`;
   if(UI.nbBin)return `<div class="nb" style="--nbc:#6b7a8a">${top}${tabs}<div class="nb-body nb-binb">${nbBinHtml(ro)}</div></div>`;
@@ -9806,6 +9806,62 @@ function nbNewPage(sec,after){const P=nbPages(sec);const id=uid('np');const me=n
   S.notes[id]={kind:'page',sec,title:'',html:'',order,lvl:0,created:now,updated:now,by:me,editedBy:me};persist('notes/'+id);return id}
 function nbNewSec(name){const L=nbSecs();const id=uid('ns');const used=new Set(L.map(([,s])=>s.color));const c=(NB_COLORS.find(([x])=>!used.has(x))||NB_COLORS[L.length%NB_COLORS.length])[0];
   S.notes[id]={kind:'sec',name:name||'New section',color:c,order:L.length?num(L[L.length-1][1].order)+1:1,created:Date.now(),by:nbMe()};persist('notes/'+id);return id}
+/* ---- downloading notes as a PDF: this page, this section or the whole notebook ----
+   Each page is drawn as it looks on screen (text, text boxes, tables, pictures and pen drawings, on white) and placed on A4
+   pages under a heading with its section, title and date; a long page carries on over the next A4 page. */
+const H2C_URL='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';let H2C_P=null;
+function h2c(){if(window.html2canvas)return Promise.resolve(window.html2canvas);if(!H2C_P)H2C_P=loadScript(H2C_URL).then(()=>window.html2canvas);H2C_P.catch(()=>{H2C_P=null});return H2C_P}
+function nbDlBtn(secs,sid,pid){if(!secs.length)return '';const busy=UI.nbPdfBusy;const open=UI.nbMenu==='dl'&&!busy;const pg=pid&&S.notes[pid];const sec=sid&&S.notes[sid];
+  return `<span style="position:relative;display:inline-block"><button type="button" class="btn" data-nb="menu" data-v="dl" aria-haspopup="menu" aria-expanded="${open}"${busy?' disabled':''}>${busy?esc(busy):'⤓ Download notes'}</button>${open?`<div class="nb-menu" role="menu"><div class="nb-mh">Download as PDF</div>${pg&&!UI.nbBin?`<button type="button" data-nb="nbpdf" data-v="page" role="menuitem">This page: ${esc(pg.title||'Untitled page')}</button>`:''}${sec&&!UI.nbBin?`<button type="button" data-nb="nbpdf" data-v="sec" role="menuitem">This section: ${esc(sec.name||'Untitled section')} (${nbPages(sid).length} page${nbPages(sid).length===1?'':'s'})</button>`:''}<button type="button" data-nb="nbpdf" data-v="all" role="menuitem">All notes (${secs.length} section${secs.length===1?'':'s'})</button></div>`:''}</span>`}
+async function nbPageCanvas(id,W){const p=S.notes[id];const host=document.createElement('div');
+  host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;color:#1a1a1a;--ink:#1a1a1a;--surface:#fff;--muted:#666;--line:#ddd;--soft:#f4f4f4;padding:0`;
+  host.innerHTML=`<div class="nb-edwrap" style="position:relative;min-height:0;cursor:default"><div class="nb-ed" style="min-height:0;padding-bottom:8px;color:#1a1a1a">${nbClean(p.html)}</div>${nbBoxes(p).map(b=>nbBoxHtml(b,id,true)).join('')}<svg class="nb-ink" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:#1a1a1a">${nbInkSvg(p)}</svg></div>`;
+  document.body.appendChild(host);
+  try{host.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));host.querySelectorAll('[data-ph]').forEach(e=>e.removeAttribute('data-ph'));
+    /* pictures kept with the notes are fetched first, so they're in the PDF */
+    await Promise.all([...host.querySelectorAll('img[data-file]')].map(async im=>{const f=im.dataset.file;try{if(!NB_URL[f])NB_URL[f]=URL.createObjectURL(await fetchFile(f));im.src=NB_URL[f]}catch(e){im.remove()}}));
+    await Promise.all([...host.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,8000)})));
+    const w=host.firstElementChild;const ed=w.querySelector(':scope > .nb-ed');let bot=ed.offsetTop+ed.offsetHeight;w.querySelectorAll(':scope > .nb-box').forEach(b=>{bot=Math.max(bot,b.offsetTop+b.offsetHeight)});
+    bot=Math.max(bot,nbInkMaxY(p)+12,40);w.style.height=Math.ceil(bot)+'px';
+    const H=await h2c();return await H(w,{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false,width:W,height:Math.ceil(bot),windowWidth:W})}
+  finally{host.remove()}}
+async function nbPdf(which){if(UI.nbPdfBusy)return;nbSaveNow();
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  const sid=UI.nbSec,pid=UI.nbPage;let list=[];
+  if(which==='page'&&pid&&S.notes[pid])list=[pid];
+  else if(which==='sec'&&sid)list=nbPages(sid).map(([id])=>id);
+  else if(which==='all')for(const [s] of nbSecs())list.push(...nbPages(s).map(([id])=>id));
+  if(!list.length){setSave('error','There are no pages to download.');return}
+  const tell=t=>{UI.nbPdfBusy=t;render()};tell('Making PDF…');
+  try{await h2c();const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4'}));const PW=doc.internal.pageSize.getWidth(),PH=doc.internal.pageSize.getHeight();
+    const proj=PROJ[PID]?.name||S.info.name||'';const M=14,CW=PW-2*M,W=760,mmPx=CW/W;
+    const what=which==='page'?(S.notes[pid].title||'Untitled page'):which==='sec'?(S.notes[sid].name||'Untitled section'):'All notes';
+    pdfHeader(doc,'Notes: '+what);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(0);
+    doc.text([proj?'Project: '+proj:'',S.info.job?'Job no.: '+S.info.job:'','Printed: '+fmtDate(todayISO()),`${list.length} page${list.length===1?'':'s'}`].filter(Boolean).join('   '),M,53);
+    let y=60,lastSec=null;
+    for(let n=0;n<list.length;n++){const id=list[n];const p=S.notes[id];const sec=S.notes[p.sec]||{};tell(`Making PDF… ${n+1} of ${list.length}`);
+      const cv=await nbPageCanvas(id,W);
+      if(n>0){doc.addPage();y=16}
+      if(lastSec!==p.sec&&which!=='page'){const c=nbColor(p.sec);const rgb=/^#([0-9a-f]{6})$/i.test(c)?[0,2,4].map(i=>parseInt(c.slice(1+i,3+i),16)):[79,127,209];
+        doc.setFillColor(...rgb);doc.rect(M,y-4,3,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...rgb);doc.text(String(sec.name||'Untitled section'),M+5,y+0.6);y+=7;lastSec=p.sec}
+      doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(14);const tl=doc.splitTextToSize(String(p.title||'Untitled page'),CW);doc.text(tl,M,y+2);y+=tl.length*6;
+      doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);doc.text([nbWhen(p.created),p.by||''].filter(Boolean).join(' · '),M,y);doc.setTextColor(0);y+=3;
+      doc.setDrawColor(220);doc.setLineWidth(.3);doc.line(M,y,PW-M,y);y+=4;
+      /* the page's picture, cut across A4 pages where it's long */
+      const pxPerMm=cv.width/CW;let sy=0;
+      while(sy<cv.height){let room=PH-14-y;if(room<20){doc.addPage();y=16;room=PH-14-y}
+        let hPx=Math.min(cv.height-sy,Math.floor(room*pxPerMm));
+        /* break in a blank strip between lines, not through a line of text */
+        if(sy+hPx<cv.height){const look=Math.min(hPx-1,Math.round(140*cv.width/W/2));const d=cv.getContext('2d').getImageData(0,sy+hPx-look,cv.width,look).data;
+          for(let r=look-1;r>=0;r--){let blank=true;for(let x=0;x<cv.width;x+=3){const i=(r*cv.width+x)*4;if(d[i]<245||d[i+1]<245||d[i+2]<245){blank=false;break}}if(blank){hPx=hPx-look+r+1;break}}}const part=document.createElement('canvas');part.width=cv.width;part.height=hPx;
+        part.getContext('2d').drawImage(cv,0,sy,cv.width,hPx,0,0,cv.width,hPx);
+        doc.addImage(part.toDataURL('image/jpeg',0.88),'JPEG',M,y,CW,hPx/pxPerMm,undefined,'FAST');y+=hPx/pxPerMm;sy+=hPx;
+        if(sy<cv.height){doc.addPage();y=16}}}
+    const N=doc.internal.getNumberOfPages();for(let i=1;i<=N;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,'Notes',`page ${i} of ${N}`].filter(Boolean).join(' · '),PW/2,PH-7,{align:'center'});doc.setTextColor(0)}
+    const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - Notes - ${String(what).replace(/[^\w .-]+/g,'').trim()||'Notes'} ${todayISO()}.pdf`;
+    try{await (downloads||browserDownloads).save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
+  catch(e){console.error(e);setSave('error',/html2canvas|load https/.test(String(e&&e.message))?'The PDF drawing tool didn’t load. Check the internet connection and try again.':'Could not make the notes PDF')}
+  finally{UI.nbPdfBusy=false;render()}}
 function nbDo(act,id,v,btn){if(act==='todo'||/^td/.test(act))return tdDo(act,id,v);const N=S.notes;const ro=roView('notes');
   if(act==='bin'){UI.nbBin=!UI.nbBin;UI.nbMenu=null;UI.nbSure=null;return nbGo()}
   if(act==='qclear'){UI.nbQ='';return nbGo()}
@@ -9813,6 +9869,7 @@ function nbDo(act,id,v,btn){if(act==='todo'||/^td/.test(act))return tdDo(act,id,
   if(act==='page'){const p=N[id];if(!p)return;UI.nbSec=p.sec;UI.nbPage=id;UI.nbMenu=null;UI.nbList=false;nbMem(true);return nbGo()}
   if(act==='list'){UI.nbList=true;return nbGo()}
   if(act==='menu'){UI.nbMenu=UI.nbMenu===v?null:v;return nbGo()}
+  if(act==='nbpdf'){UI.nbMenu=null;nbPdf(v);return}
   if(ro)return;
   if(act==='secadd'){const s=nbNewSec();const p=nbNewPage(s);UI.nbBin=false;UI.nbQ='';UI.nbSec=s;UI.nbPage=p;UI.nbRen=s;nbMem(true);return nbGo()}
   if(act==='pageadd'){if(!UI.nbSec)return;const p=nbNewPage(UI.nbSec,UI.nbPage);UI.nbQ='';UI.nbPage=p;UI.nbList=false;UI.nbFocus='nb_title';nbMem(true);return nbGo()}
