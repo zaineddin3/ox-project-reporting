@@ -9956,6 +9956,7 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
   const head=`<thead><tr><th class="td-c">Done</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
   const nArch=its.filter(it=>tdDone(it)).length;const left0=its.length-nArch;const arch=!!UI.tdArch&&!ed;
   const archTile=`<button type="button" class="td-archt${arch?' on':''}" data-nb="tdarch" aria-pressed="${arch}" title="${arch?'Back to the to-do list':'Ticked tasks are archived here'}"><span class="td-archi" aria-hidden="true">🗄</span><span class="td-archl"><b>Archived</b><small>${nArch} completed</small></span></button>`;
+  const pdfTile=`<button type="button" class="td-archt" data-nb="tdpdf" title="Download the to-do list as a PDF"${UI.tdPdfBusy?' disabled':''}><span class="td-archi" aria-hidden="true">📄</span><span class="td-archl"><b>${UI.tdPdfBusy?'Making PDF…':'Download PDF'}</b><small>${left0} task${left0===1?'':'s'} to do</small></span></button>`;
   const msg=UI.tdMsg&&its.some(it=>it.id===UI.tdMsg.id)?`<div class="td-msg" role="status">${esc(UI.tdMsg.t)} <button type="button" class="rowlink" data-nb="tdundo" data-id="${esc(UI.tdMsg.id)}">Undo</button></div>`:'';
   if(arch){const A=its.filter(it=>tdDone(it)).sort((a,b)=>(b.done.at||0)-(a.done.at||0));const gname=id=>(G.find(g=>g.id===id)||{}).name||'';
     const body=A.length?`<div class="td-wrap"><table class="td-t td-arch"><thead><tr><th>Task</th><th>Group</th><th>Completed</th><th>Comes back</th><th class="td-acts"></th></tr></thead><tbody>${A.map(it=>{const id=esc(it.id);const bk=tdBack(it);
@@ -9966,14 +9967,45 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
     return `<div class="td-group"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name">`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
       ${R.length?`<div class="td-wrap"><table class="td-t">${head}<tbody>${R.map(row).join('')}</tbody></table></div>`:''}${ed?`<button type="button" class="btn td-add" data-nb="tdadd" data-v="${esc(g.id)}">+ Add a task to ${esc(g.name||'this group')}</button>`:''}</div>`}).join('');
   return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b>${d.sub?`<div class="hint">${esc(d.sub)}</div>`:''}</div><span style="flex:1"></span>
-    <span class="td-count">${left0} to do</span>${ed?'':archTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
+    <span class="td-count">${left0} to do</span>${ed?'':archTile+pdfTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
     ${ed?`<p><input class="td-in td-titin" id="td_title" data-tdt="title" value="${esc(d.title||'')}" aria-label="List title"> <input class="td-in td-titin" id="td_sub" data-tdt="sub" value="${esc(d.sub||'')}" placeholder="Note under the title" aria-label="Note under the title"></p>`:''}
     ${groups||(its.length&&!ed?'<p class="hint td-alldone">Everything’s done. Completed tasks are in Archived.</p>':'<p class="hint">No tasks yet.</p>')}${ed?`<p><button type="button" class="btn" data-nb="tdgadd">+ Add a group</button></p>`:''}</section>`}
 /* the to-do list's text boxes grow and shrink with what's in them, so a long task or reason shows in full while it's edited */
 function tdFit(el){if(!el||el.tagName!=='TEXTAREA')return;const y=scrollY;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';if(scrollY!==y)scrollTo(scrollX,y)}
 function tdFitAll(){if(!viewEl)return;viewEl.querySelectorAll('.td-panel textarea.td-in').forEach(tdFit)}
+/* the to-do list as a PDF: the tasks still to do, by group, with a box to tick on paper */
+async function tdPdf(){const d=tdDoc();if(!d||UI.tdPdfBusy)return;
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  UI.tdPdfBusy=true;render();
+  try{const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4',orientation:'landscape'}));const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+    const proj=PROJ[PID]?.name||S.info.name||'';const title=String(d.title||'To-do list');pdfHeader(doc,title);
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(0);
+    doc.text([proj?'Project: '+proj:'',S.info.job?'Job no.: '+S.info.job:'','Printed: '+fmtDate(todayISO())].filter(Boolean).join('   '),14,53);
+    let y=58;if(d.sub){const L=doc.splitTextToSize(String(d.sub),W-28);doc.setTextColor(90);doc.text(L,14,y);doc.setTextColor(0);y+=L.length*4.2+2}
+    const its=Array.isArray(d.items)?d.items:[];const G=Array.isArray(d.groups)&&d.groups.length?d.groups:TD_GROUPS;
+    const fq={week:'weekly',fortnight:'fortnightly',month:'monthly'};let any=false;
+    for(const g of G){const R=its.filter(it=>it.g===g.id&&!tdDone(it));if(!R.length)continue;any=true;
+      if(y>H-40){doc.addPage();y=18}
+      doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(176,84,28);doc.text(`${g.name||'Tasks'}  (${R.length})`,14,y+4);doc.setTextColor(0);
+      doc.autoTable({startY:y+6,margin:{left:14,right:14},head:[['','Task','When','Where in the app','Why it helps']],
+        body:R.map(it=>{const at=it.done&&it.done.at;const w=[it.when||'',it.freq?`(repeats ${fq[it.freq]||''})`:''].filter(Boolean).join(' ');
+          const where=it.where||(tdTab(it.go)?(VIEWS_LIST.find(([k])=>k===it.go)||[])[1]||'':'');
+          return ['',String(it.task||'')+(at?`\nLast done ${nbShort(at)}${it.done.by?' · '+it.done.by:''}`:''),w,where,String(it.why||'')]}),
+        styles:{font:'helvetica',fontSize:9,cellPadding:2,valign:'top',overflow:'linebreak',lineColor:[220,220,220],lineWidth:.2},
+        headStyles:{fillColor:[176,84,28],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[248,246,243]},
+        columnStyles:{0:{cellWidth:9},1:{cellWidth:85},2:{cellWidth:38},3:{cellWidth:45},4:{cellWidth:'auto'}},
+        /* an empty box in the first column, to tick on paper */
+        didDrawCell:c=>{if(c.section==='body'&&c.column.index===0){doc.setDrawColor(90);doc.setLineWidth(.3);doc.rect(c.cell.x+2.2,c.cell.y+2.2,4.2,4.2)}}});
+      y=doc.lastAutoTable.finalY+8}
+    if(!any){doc.setFontSize(11);doc.text(its.length?'Everything’s done. Completed tasks are in Archived.':'No tasks yet.',14,y+6)}
+    const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,title,`page ${i} of ${n}`].filter(Boolean).join(' · '),W/2,H-7,{align:'center'});doc.setTextColor(0)}
+    const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - ${title.replace(/[^\w .-]+/g,'').trim()||'To-do list'} ${todayISO()}.pdf`;
+    try{await (downloads||browserDownloads).save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
+  catch(e){console.error(e);setSave('error','Could not make the to-do list PDF')}
+  finally{UI.tdPdfBusy=false;render()}}
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
+  if(act==='tdpdf'){tdPdf();return}
   if(act==='tdgo'){const t=tdTab(v);if(t){UI.view=t;try{history.replaceState(null,'','#'+t)}catch(e){}render();scrollTo(0,0)}return}
   if(roView('notes'))return;
   if(act==='tdnew'){S.notes.todo={kind:'todo',title:'To-do list',sub:'',groups:TD_GROUPS.map(g=>({...g})),items:[],created:Date.now(),by:nbMe()};UI.tdEdit=true;tdSave();return nbGo()}
