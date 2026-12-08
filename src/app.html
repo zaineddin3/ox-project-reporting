@@ -9209,8 +9209,11 @@ const axAdmin=()=>!!((AXC.st&&AXC.st.admin)||(window.__me&&window.__me.role==='a
 function axProjects(force){const pid=PID;const c=AXC.prj[pid];if(c&&(c.loading||(!force&&c.list)))return c;
   AXC.prj[pid]={loading:1};axCall({action:'projects'},pid).then(d=>{AXC.prj[pid]={list:(d&&d.projects)||[],suggest:d&&d.suggest,cands:(d&&d.cands)||[]};if(PID===pid)render()})
     .catch(e=>{AXC.prj[pid]={err:dpErrMsg(e),list:null};if(PID===pid)render()});return AXC.prj[pid]}
-async function axSync(){if(AXC.busy||!axOk())return;const pid=PID;AXC.busy=pid;AXC.mpid=pid;AXC.err='';AXC.msg='';AXC.msg2='';render();
-  try{let r=await axCall({action:'sync',force:true},pid)||{};
+/* quiet: the check the tab makes by itself when it's opened (the drawings may be 20 minutes old or more); it only says something if
+   it found new or changed drawings, and leaves the PDFs to the server */
+async function axSync(quiet){if(AXC.busy||!axOk())return;const pid=PID;AXC.busy=pid;AXC.quiet=!!quiet;AXC.mpid=pid;AXC.err='';if(!quiet){AXC.msg='';AXC.msg2=''}render();
+  try{let r=await axCall({action:'sync',force:!quiet},pid)||{};
+    if(quiet){if(r.added||r.revised||r.removed)AXC.msg=`New from Aconex: ${[r.added?`${r.added} new`:'',r.revised?`${r.revised} updated`:'',r.removed?`${r.removed} no longer in Aconex`:''].filter(Boolean).join(', ')}.`;return}
     if(r.need==='pick'){AXC.msg='Couldn’t tell which Aconex project is this job’s. Pick it under Aconex settings.';UI.drSetOpen=true;return}
     if(r.off){AXC.msg='This job is set as not on Aconex. Change that under Aconex settings.';return}
     if(r.busy){AXC.msg='Aconex is being read for this job right now (by itself). The drawings appear as they come in.';return}
@@ -9219,7 +9222,7 @@ async function axSync(){if(AXC.busy||!axOk())return;const pid=PID;AXC.busy=pid;A
     for(let i=0;i<6&&r.need>0&&PID===pid&&UI.view==='drawings';i++){const was=r.need;AXC.msg2=`Downloading the PDFs… ${r.have} of ${r.have+r.need}`;render();r=Object.assign({},r,await axCall({action:'pdfs'},pid)||{});if(r.need>=was)break}
     AXC.msg2=r.need>0?`${r.have} of ${r.have+r.need} PDFs downloaded; the rest download by themselves (or when you open one).`:''}
   catch(e){AXC.err=dpErrMsg(e)}
-  finally{AXC.busy='';if(PID===pid)render()}}
+  finally{AXC.busy='';AXC.quiet=false;if(PID===pid)render()}}
 async function axSaveSet(){const pid=PID;const f=id=>document.getElementById(id);const sel=f('dr_ax');if(!sel)return;
   const v=sel.value;const body={action:'set'};const C=AXC.prj[pid]||{};
   if(v==='off'){body.off=true}else{body.off=false;body.ax=v==='auto'?'auto':{id:v,name:((C.list||[]).find(p=>p.id===v)||{}).name||''}}
@@ -9231,7 +9234,7 @@ async function axSaveSet(){const pid=PID;const f=id=>document.getElementById(id)
   AXC.err='';AXC.mpid=pid;AXC.busy=pid;render();
   try{await axCall(body,pid);UI.drSetOpen=false;AXC.busy=''}catch(e){AXC.err=dpErrMsg(e);AXC.busy='';render();return}
   if(v==='off'){AXC.msg='This job won’t be synced with Aconex.';render();return}
-  axSync()}
+  axSync(false)}
 async function axApiSave(){const v=id=>String((document.getElementById(id)||{}).value||AXC.draft[id]||'').trim();
   const body={action:'save',clientId:v('ax_id'),clientSecret:v('ax_secret'),userId:v('ax_user'),site:v('ax_site')||'au1.aconex.com'};
   AXC.apiErr='';AXC.apiMsg='';AXC.apiBusy=true;render();
@@ -9356,11 +9359,11 @@ function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint
   if(!a.configured)return `<div class="panel dr-ax"><b>Aconex isn’t connected yet</b><p class="hint" style="margin:0">Once it is, the server reads each job’s latest electrical drawings from the builder’s Aconex project by itself, sorts them here and keeps their PDFs. Until then, add drawing PDFs here with <b>Add PDFs</b>.</p>`
     +(admin?`${form?'':'<div class="toolbar"><button class="btn primary" data-dr="api-open">Connect Aconex</button></div>'}${form}${form?'':AX_HOW}`:'<p class="hint" style="margin:0">Ask an admin to connect Aconex (Drawings → Connect Aconex).</p>')+amsg+`</div>`;
   const T=drSet();let line='';
-  if(busy)line=`<p class="hint dr-st" role="status" aria-live="polite">${esc(AXC.msg2||'Reading this job’s drawings from Aconex… this can take a minute.')}</p>`;
+  if(busy)line=`<p class="hint dr-st" role="status" aria-live="polite">${esc(AXC.quiet?'Checking Aconex for new drawings…':AXC.msg2||'Reading this job’s drawings from Aconex… this can take a minute.')}</p>`;
   else if(T.off)line=`<p class="hint dr-st">This job is set as not on Aconex, so it isn’t synced.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`;
   else if(A&&A.need==='pick')line=`<p class="dp-early dr-st">Couldn’t tell which Aconex project is this job’s${A.cands&&A.cands.length?` (closest: ${A.cands.slice(0,3).map(c=>esc(c.name)).join(', ')})`:''}.${ro?'':' <button class="btn" data-dr="set-open">Pick the Aconex project</button>'}</p>`;
   else if(A&&A.ax){const pd=(A.have||0)+(A.need||0)+(A.big||0);const all=A.scope==='all';
-    line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${all?`${A.n||0} drawing${A.n===1?'':'s'} across every discipline, ${A.nel||0} electrical`:`${A.n||0} electrical drawing${A.n===1?'':'s'}`}${pd?` · ${A.have||0} of ${pd} electrical PDFs downloaded`:''}${all?' (other disciplines’ PDFs download when opened)':''}. The server syncs by itself about every hour, or press Sync with Aconex.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
+    line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${all?`${A.n||0} drawing${A.n===1?'':'s'} across every discipline, ${A.nel||0} electrical`:`${A.n||0} electrical drawing${A.n===1?'':'s'}`}${pd?` · ${A.have||0} of ${pd} electrical PDFs downloaded`:''}${all?' (other disciplines’ PDFs download when opened)':''}. New drawings and disciplines come in by themselves (every hour, and when this tab is opened), or press Sync with Aconex.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
       +(A.part?`<p class="hint dr-st">Aconex didn’t send every document in time${A.q==='all'?'; picking the electrical disciplines under Aconex settings makes it quicker':''}, so some may be missing until the next sync.</p>`:'')
       +(A.kept?`<p class="dp-early dr-st">${A.kept} drawing${A.kept===1?' wasn’t':'s weren’t'} in Aconex’s answer this time but ${A.kept===1?'is':'are'} kept, in case Aconex sent a short list.</p>`:'')}
   else line=`<p class="hint dr-st">Not synced with Aconex yet. The server finds this job’s Aconex project by its name and site address and syncs it by itself within the hour${ro?'':', or press Sync with Aconex now'}.</p>`;
@@ -9373,7 +9376,9 @@ V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getIt
   const vis=drVisible(all);const nFresh=live.filter(r=>r.fresh).length;const nPdf=live.filter(r=>r.file&&r.file.id).length;const nEl=live.filter(r=>r.el).length;
   const A=drAx();const conf=axOk()&&AXC.st&&AXC.st.configured;const busy=AXC.busy===PID;const T=drSet();
   /* a job never synced with Aconex: its first sync starts by itself when the tab is opened (after that the server syncs every hour) */
-  AXC.first=AXC.first||{};if(conf&&!ro&&!T.off&&!A&&!AXC.busy&&!AXC.first[PID]){AXC.first[PID]=1;setTimeout(axSync,0)}
+  AXC.first=AXC.first||{};if(conf&&!ro&&!T.off&&!A&&!AXC.busy&&!AXC.first[PID]){AXC.first[PID]=1;setTimeout(()=>axSync(),0)}
+  /* opened and the last sync is 20 minutes old or more: check Aconex now, so new drawings and new disciplines show straight away */
+  AXC.fresh=AXC.fresh||{};if(conf&&!ro&&!T.off&&A&&A.ax&&!AXC.busy&&!(Date.now()-(AXC.fresh[PID]||0)<20*60e3)&&!(Date.now()-Date.parse(A.ok||A.at||0)<20*60e3)){AXC.fresh[PID]=Date.now();setTimeout(()=>axSync(true),0)}
   const acts=`<div class="toolbar">${conf&&!ro&&!T.off?`<button class="btn primary" data-dr="sync"${busy?' disabled':''}>${busy?'Syncing…':'⟳ Sync with Aconex'}</button>`:''}`
     +(ro?'':`<label class="btn${conf?'':' primary'} dr-up"${UP.drup?' aria-disabled="true"':''}><input type="file" id="dr_files" accept="application/pdf,.pdf" multiple hidden${UP.drup?' disabled':''}>${UP.drup?'Adding…':'＋ Add PDFs'}</label>`)
     +(all.length?`<button class="btn" data-dr="xlsx">Download Excel</button>`:'')+(nPdf?`<button class="btn" data-dr="zip"${UP.drzip?' disabled':''}>${UP.drzip?'Zipping…':'Download PDFs (zip)'}</button>`:'')+`</div>`;
@@ -9410,7 +9415,7 @@ document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest
   if(a==='api-save'){axApiSave();return}
   if(a==='api-clear'){axApiClear();return}
   if(roView('drawings'))return;
-  if(a==='sync'){axSync();return}
+  if(a==='sync'){axSync(false);return}
   if(a==='set-open'){UI.drSetOpen=!UI.drSetOpen;if(UI.drSetOpen)axProjects(true);render();return}
   if(a==='set-x'){UI.drSetOpen=false;render();return}
   if(a==='set-save'){axSaveSet();return}
@@ -9499,7 +9504,8 @@ function makeSbDb(sb){
   const parent=p=>p.split('/').slice(0,-1).join('/');const T='docs';const U=()=>OFF.user+'|';
   const listeners={};
   async function overlay(c,rows){const box=(await offOutbox()).filter(x=>x.coll===c);if(!box.length)return rows;const m=new Map(rows.map(r=>[r.path,r]));for(const x of box){if(x.del)m.delete(x.p);else m.set(x.p,{path:x.p,data:x.data})}return [...m.values()]}
-  async function fetchColl(c){let rows;try{const {data,error}=await sb.from(T).select('path,data').eq('coll',c);if(error)throw error;rows=data;offPut('colls',U()+c,data)}
+  /* a list is read in pages of 1,000: one request only ever brings back the first 1,000 (a job's Drawings can have thousands) */
+  async function fetchColl(c){let rows;try{rows=[];for(let from=0;;from+=1000){const {data,error}=await sb.from(T).select('path,data').eq('coll',c).order('path').range(from,from+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break}offPut('colls',U()+c,rows)}
     catch(e){if(!offIsNet(e))throw e;rows=await offGet('colls',U()+c);if(!rows)throw e}
     return overlay(c,rows)}
   async function cacheRow(p,data,del){const k=U()+parent(p);const rows=(await offGet('colls',k))||null;if(!rows)return;const i=rows.findIndex(r=>r.path===p);if(del){if(i>=0)rows.splice(i,1)}else if(i>=0){rows[i]={path:p,data}}else rows.push({path:p,data});await offPut('colls',k,rows)}
@@ -9896,7 +9902,9 @@ function makeMcpDb(mcp){
     if(!body)return [];try{const v=JSON.parse(body);return Array.isArray(v)?v:[]}catch(e){if(/error/i.test(body))throw {code:'tool_error',message:body.slice(0,200)};return []}}
   const listeners={},sig={};let want=new Set(),timer=null;
   const snap=rows=>{const docs=rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data}));return {docs,metadata:{fromCache:false,hasPendingWrites:false},size:docs.length,empty:!docs.length}};
-  async function fetchColls(cs){if(!cs.length)return;const rows=await q(`select path, coll, data from public.docs where coll in (${cs.map(lit).join(',')})`);
+  const BIGC=c=>/(^|\/)dwgreg$/.test(c);
+  async function fetchColls(cs){if(!cs.length)return;const small=cs.filter(c=>!BIGC(c));const rows=small.length?await q(`select path, coll, data from public.docs where coll in (${small.map(lit).join(',')})`):[];
+    for(const c of cs.filter(BIGC))for(let off=0;;off+=1500){const part=await q(`select path, coll, data from public.docs where coll = ${lit(c)} order by path limit 1500 offset ${off}`);rows.push(...part);if(part.length<1500)break}
     const by={};for(const c of cs)by[c]=[];for(const r of rows)if(by[r.coll])by[r.coll].push({path:r.path,data:typeof r.data==='string'?JSON.parse(r.data):r.data});
     if(cs.includes('projects'))diag('projects rows',by.projects.length);
     for(const c of cs){const L=listeners[c];if(L)for(const f of L)f.next(snap(by[c]))}}
