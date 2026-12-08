@@ -151,8 +151,8 @@ const qv = (s) => String(s).replace(/["\\]/g, ' ').trim();
 const enc = encodeURIComponent;
 function axErr(r, what) {
   const why = readError(r.text); const s = r.status;
-  const m = s === 401 ? 'Aconex didn’t accept the app’s sign-in. Check the Aconex connection (client ID and secret).'
-    : s === 403 ? `The Aconex account the app uses can’t ${what === 'projects' ? 'list projects' : 'read this project’s documents'}. Check it’s been invited to the project with access to its document register.`
+  const m = s === 401 ? 'Aconex didn’t accept the sign-in. Sign in with Aconex again (Drawings → Aconex accounts).'
+    : s === 403 ? `The signed-in Aconex account can’t ${what === 'projects' ? 'list projects' : 'read this project’s documents'}. Check it’s been invited to the project with access to its document register.`
     : s === 404 ? 'Aconex couldn’t find that project. Pick the job’s Aconex project again.'
     : s === 429 ? 'Aconex is limiting requests right now. It tries again by itself later.'
     : `Aconex answered with an error (${s})` + (why ? `: ${why}` : '.');
@@ -224,6 +224,7 @@ export async function storePdf(deps, pid, prj, d) {
 }
 let PROJ_CACHE = null;
 async function axProjects(deps) {
+  if (deps.ax.projects) return deps.ax.projects(); // every signed-in Aconex account's projects together (kept fresh by the server)
   if (PROJ_CACHE && deps.now() - PROJ_CACHE.at < 5 * 60000) return PROJ_CACHE.list;
   const r = await deps.ax.get('/api/projects'); if (r.status !== 200) throw axErr(r, 'projects');
   const list = readProjects(r.text); PROJ_CACHE = { at: deps.now(), list }; return list;
@@ -384,6 +385,19 @@ export async function handle(req, deps) {
   const admin = () => deps.isAdmin(jwt).catch(() => false);
   try {
     if (act === 'status') { const a = await deps.ax.status(); return json({ ...a, admin: await admin() }); }
+    if (act === 'login') {
+      const sc0 = await deps.scope(jwt).catch(() => ''); if (sc0 === 'packages') return json({ error: 'You don’t have access to the drawings.' }, 403);
+      const p0 = ID.test(String(b.project || '')) ? String(b.project) : '';
+      return json(await deps.ax.login({ id: user.id, email: user.email || '' }, p0));
+    }
+    if (act === 'acctdel') { await deps.ax.acctDel(String(b.id || ''), user, await admin()); resetCache(); return json({ ok: true }); }
+    if (act === 'websave' || act === 'webclear') {
+      if (!(await admin())) return json({ error: 'Only an admin can change the Aconex sign-in client.' }, 403);
+      if (act === 'webclear') { await deps.ax.webClear(); return json({ web: false }); }
+      const clientId = String(b.clientId || '').trim().slice(0, 300), clientSecret = String(b.clientSecret || '').trim().slice(0, 500);
+      if (!clientId) return json({ error: 'Enter the client ID from the Oracle Lobby (OAuth Clients).' }, 400);
+      await deps.ax.webSave({ clientId, clientSecret, by: user.id }); return json({ web: true });
+    }
     if (act === 'save' || act === 'clear') {
       if (!(await admin())) return json({ error: 'Only an admin can change the Aconex connection.' }, 403);
       if (act === 'clear') { await deps.ax.clear(); resetCache(); return json({ configured: false }); }
@@ -402,10 +416,10 @@ export async function handle(req, deps) {
     const [ok, sc] = await Promise.all([deps.canSee(jwt, pid).catch(() => false), deps.scope(jwt).catch(() => '')]);
     if (!ok || sc === 'packages') return json({ error: 'You don’t have access to this project’s drawings.' }, 403);
     const jobs = await deps.projects(); const job = jobs.find((j) => j.id === pid) || { id: pid, name: '', addr: '' };
-    if (!(await deps.ax.configured())) return json({ error: 'Aconex isn’t connected yet. An admin connects it once in the Drawings tab.' }, 400);
+    if (!(await deps.ax.configured())) return json({ error: 'No Aconex account is signed in yet. Press Sign in with Aconex in the Drawings tab.' }, 400);
     if (act === 'projects') {
       const list = await axProjects(deps); const m = bestMatch(job, list);
-      return json({ projects: list.map((p) => ({ id: p.id, name: p.name, short: p.short })).sort((a, z) => a.name.localeCompare(z.name)), suggest: m.pick, cands: m.cands });
+      return json({ projects: list.map((p) => ({ id: p.id, name: p.name, short: p.short, acct: p.acct || '' })).sort((a, z) => a.name.localeCompare(z.name)), suggest: m.pick, cands: m.cands });
     }
     if (act === 'set') {
       const D = await deps.docs.list(pid, ['_set', '_aconex']); const cur = D._set || {}; const next = { ...cur };

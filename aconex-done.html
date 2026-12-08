@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aconex sign-in · Project Reporting</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1ec;color:#1c2732;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{background:#fff;border-radius:14px;box-shadow:0 6px 30px rgba(0,0,0,.12);padding:26px 28px;max-width:440px;margin:16px}
+h1{font-size:20px;margin:0 0 8px}.ok{color:#2e7d4f}.bad{color:#b3261e}p{margin:6px 0}
+a{color:#b5541c;font-weight:600}
+</style>
+</head>
+<body>
+<main id="m"><h1>Aconex sign-in</h1><p>One moment…</p></main>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),m=document.getElementById('m');
+  var ok=q.get('ok')==='1',who=q.get('who')||'',n=q.get('n')||'0',err=q.get('err')||'';
+  function t(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+  m.innerHTML=ok
+    ?'<h1 class="ok">Signed in to Aconex</h1><p>'+(who?'<b>'+t(who)+'</b> ':'This account ')+'can see '+t(n)+' Aconex project'+(n==='1'?'':'s')+'.</p><p>Go back to Project Reporting: the Drawings tab now reads each job from whichever signed-in account is on its Aconex project.</p><p>You can close this window.</p>'
+    :'<h1 class="bad">Aconex sign-in didn’t work</h1><p>'+t(err||'Something went wrong.')+'</p><p>Close this window and try <b>Sign in with Aconex</b> again in the Drawings tab.</p>';
+  m.innerHTML+='<p><a href="./">Open Project Reporting</a></p>';
+  try{if(window.opener)window.opener.postMessage({aconex:ok?'ok':'err',who:who,n:+n,err:err},'*')}catch(e){}
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  if(ok&&window.opener)setTimeout(function(){try{window.close()}catch(e){}},2500);
+})();
+</script>
+</body>
+</html>
