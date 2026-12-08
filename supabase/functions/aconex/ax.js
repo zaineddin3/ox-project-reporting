@@ -6,7 +6,9 @@
 //                    and the stored PDF (file) once it has been downloaded into the app's file storage
 //   _aconex          what the last sync did (written here): the Aconex project, when, how many, any problem
 //   _set             the job's Aconex settings (written here, through the "set" action): the Aconex project picked for the job, or
-//                    that the job isn't on Aconex, which disciplines count as electrical, extra drawing-number prefixes
+//                    that the job isn't on Aconex, every discipline's drawings (the default) or the electrical ones only, which
+//                    disciplines count as electrical, extra drawing-number prefixes
+// Electrical drawings (el) have their PDFs downloaded ahead; other disciplines' PDFs are downloaded the first time they're opened.
 // Drawings added by hand (m…) and the categories people pick (_user) are written by the app itself and never touched here.
 // A job with no Aconex project picked is matched to one by its name and site address, so every new job is linked by itself.
 
@@ -63,8 +65,10 @@ export function readSchema(text) {
   const R = xmlParse(text); const S = find(R, 'SearchSchemaFields'); const out = {};
   for (const f of (S ? S.c : [])) {
     if (!/SchemaField$/.test(f.n)) continue; const id = xt(kid(f, 'Identifier')); if (!id) continue;
-    const at = kid(f, 'Attributes'); const attrs = (at ? xt(at) + ' ' + JSON.stringify(at.a) : '') + ' ' + JSON.stringify(f.a);
-    const known = !!at || Object.keys(f.a).length > 0;
+    // Aconex marks the fields a search can send back with an empty <SearchResultField sortable="…"/> element inside <Attributes>
+    const at = kid(f, 'Attributes'); const names = (el) => el ? el.c.map((c) => c.n + ' ' + names(c)).join(' ') : '';
+    const attrs = at ? `${names(at)} ${xt(at)} ${JSON.stringify(at.a)}` : JSON.stringify(f.a);
+    const known = !!(at && (at.c.length || at.t.trim())) || Object.keys(f.a).length > 0;
     out[id.toLowerCase()] = { id, name: xt(kid(f, 'FieldName')), multi: /^Multi/.test(f.n), ret: known ? /SearchResultField/i.test(attrs) : null,
       values: findAll(f, 'SchemaValue').map((v) => ({ id: xt(kid(v, 'Id')), v: xt(kid(v, 'Value')) })).filter((v) => v.v) };
   }
@@ -94,7 +98,7 @@ export function ruleOf(set, schema) {
   const discs = Array.isArray(set.discs) ? set.discs.map((s) => String(s).trim()).filter(Boolean).slice(0, 40) : allDisc.filter((v) => ELEC_DISC.test(v));
   const dts = schema.doctype ? schema.doctype.values.map((v) => v.v).filter((v) => DRAW_TYPE.test(v)) : [];
   const own = String(set.pre || '').split(/[,;\s]+/).map((s) => s.trim().toUpperCase()).filter((s) => /^[A-Z0-9][A-Z0-9_.-]{0,15}$/.test(s)).slice(0, 12);
-  return { discs, discsL: discs.map(lc), allDisc, dts, dtsL: dts.map(lc), pre: own, preSet: own.length > 0, types: set.types === 'all' ? 'all' : 'drawings' };
+  return { discs, discsL: discs.map(lc), allDisc, dts, dtsL: dts.map(lc), pre: own, preSet: own.length > 0, types: set.types === 'all' ? 'all' : 'drawings', scope: set.scope === 'elec' ? 'elec' : 'all' };
 }
 // "E-101", "E101", "SAN4-EL-DWG-001", "XX-ELEC-1001" (a prefix on its own before a number or DWG/DR/SK), or a number starting with one of the job's own prefixes
 export function preHit(no, pre) {
@@ -136,7 +140,8 @@ const WANT_F = ['docno', 'title', 'revision', 'doctype', 'discipline', 'statusid
 export const SAFE_F = ['docno', 'title', 'revision', 'doctype', 'statusid', 'filename', 'fileSize', 'registered', 'trackingid'];
 export function returnFields(schema) {
   if (!schema || !Object.keys(schema).length) return [...SAFE_F, 'discipline'];
-  return WANT_F.filter((w) => { const f = schema[w.toLowerCase()]; return f ? f.ret !== false : SAFE_F.includes(w); });
+  const f = WANT_F.filter((w) => { const x = schema[w.toLowerCase()]; return x ? x.ret !== false : SAFE_F.includes(w); });
+  return f.includes('docno') && f.includes('title') ? f : [...SAFE_F, 'discipline'];
 }
 const qv = (s) => String(s).replace(/["\\]/g, ' ').trim();
 const enc = encodeURIComponent;
@@ -166,7 +171,7 @@ async function searchAll(deps, prj, q, fields, deadline) {
 // of everything, whichever Aconex takes and finds something with, then sorted out here
 export async function findDrawings(deps, prj, schema, rule, deadline) {
   let fields = returnFields(schema); const qs = [];
-  if (rule.discs.length) qs.push({ kind: 'disc', q: rule.discs.map((d) => `discipline:"${qv(d)}"`).join(' OR ') });
+  if (rule.discs.length && rule.scope === 'elec') qs.push({ kind: 'disc', q: rule.discs.map((d) => `discipline:"${qv(d)}"`).join(' OR ') });
   if (rule.dts.length && rule.types !== 'all') qs.push({ kind: 'type', q: rule.dts.map((d) => `doctype:"${qv(d)}"`).join(' OR ') });
   qs.push({ kind: 'all', q: '' });
   let res = null, used = null;
@@ -185,15 +190,19 @@ export async function findDrawings(deps, prj, schema, rule, deadline) {
     const t = qs.find((x) => x.kind === 'type') || qs.find((x) => x.kind === 'all');
     try { const r2 = await searchAll(deps, prj, t.q, fields, deadline); res.docs.push(...r2.docs.filter((d) => preHit(d.no, rule.pre))); res.part = res.part || r2.part; } catch (e) { if (e.status !== 400) throw e; }
   }
-  const seen = new Set(); const out = [];
-  for (const d of res.docs) { if (seen.has(d.axid)) continue; seen.add(d.axid); if (keepType(d, rule) && isElec(d, rule)) out.push(d); }
-  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind };
+  const seen = new Set(); const keep = [];
+  for (const d of res.docs) { if (seen.has(d.axid)) continue; seen.add(d.axid); if (!keepType(d, rule)) continue; const el = isElec(d, rule); if (el || rule.scope === 'all') keep.push({ ...d, el: el ? 1 : 0 }); }
+  const pdf = (d) => /\.pdf$/i.test(d.fname || '') || /pdf/i.test(d.ftype || '');
+  const nos = new Set(keep.filter(pdf).map((d) => lc(d.no))); const tr = new Set(keep.filter(pdf).map((d) => lc(d.title) + '|' + lc(d.rev)));
+  const cad = (d) => !pdf(d) && !!d.fname && (nos.has(lc(d.no).replace(/[-_.\s]*(dwg|cad|dxf|rvt|native)$/i, '')) || (!!d.title && tr.has(lc(d.title) + '|' + lc(d.rev))));
+  const out = keep.filter((d) => !cad(d));
+  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind, cad: keep.length - out.length };
 }
 
 /* ---------- keeping the job's drawings ---------- */
 const safeId = (s) => String(s || '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60);
 export const keyOf = (d) => d.trk ? 'a' + safeId(d.trk) : d.no ? 'n' + safeId(d.no) : 'd' + d.axid;
-const META = ['axid', 'no', 'title', 'rev', 'type', 'disc', 'status', 'fname', 'fsize', 'ftype', 'date', 'rdate', 'trk'];
+const META = ['axid', 'no', 'title', 'rev', 'type', 'disc', 'status', 'fname', 'fsize', 'ftype', 'date', 'rdate', 'trk', 'el'];
 const isPdf = (b) => b && b.length > 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // %PDF
 const fileName = (d, name) => { const n = String(name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim(); if (n && /\.pdf$/i.test(n)) return n.slice(0, 160);
   return `${[d.no, d.rev ? 'Rev ' + d.rev : '', d.title].filter(Boolean).join(' - ')}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 150) + '.pdf'; };
@@ -266,9 +275,11 @@ export async function syncJob(deps, job, o = {}) {
     // drawings no longer found (or from another Aconex project): taken away, unless the search came back short or most would go
     const gone = mine.filter(([id, d]) => !found.has(id) || d.axp !== P.ax.id);
     const other = gone.filter(([, d]) => d.axp !== P.ax.id);
-    const safe = !F.part && (found.size >= mine.length * 0.5 || mine.length <= 10);
+    // (a change of settings since the last sync, e.g. electrical only, is allowed to take many away)
+    const changed = (st0.scope || 'elec') !== rule.scope || !!(set.at && st0.ok && set.at > st0.ok);
+    const safe = !F.part && (found.size >= mine.length * 0.5 || mine.length <= 10 || changed);
     for (const [id, d] of (safe ? gone : other)) { if (d.file && d.file.id) delFiles.push(d.file.id); if (!found.has(id)) drop.push(id); }
-    st.n = found.size; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
+    st.n = found.size; st.nel = F.docs.filter((d) => d.el).length; st.scope = rule.scope; st.cad = F.cad || 0; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
     st.discs = rule.allDisc.slice(0, 60); st.picked = rule.discs; st.auto = !Array.isArray(set.discs);
     st.kept = !safe && gone.length > other.length ? gone.length - other.length : 0;
     st.added = added; st.revised = revised; st.removed = drop.length;
@@ -290,7 +301,7 @@ export async function syncJob(deps, job, o = {}) {
   }
 }
 export async function fetchPdfs(deps, pid, prj, all, by) {
-  const want = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && !(d.file && d.file.id) && !d.nopdf && !d.big)
+  const want = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && d.el !== 0 && !(d.file && d.file.id) && !d.nopdf && !d.big)
     .sort((a, b) => String(b[1].upd || '').localeCompare(String(a[1].upd || '')) || String(a[1].no).localeCompare(String(b[1].no)));
   let err = ''; const puts = [];
   for (const [id, d] of want) {
@@ -300,7 +311,7 @@ export async function fetchPdfs(deps, pid, prj, all, by) {
     if (puts.length >= 10) await deps.docs.put(pid, puts.splice(0));
   }
   if (puts.length) await deps.docs.put(pid, puts);
-  const mine = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj).map(([, d]) => d);
+  const mine = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && d.el !== 0).map(([, d]) => d);
   return { have: mine.filter((d) => d.file && d.file.id).length, need: mine.filter((d) => !(d.file && d.file.id) && !d.nopdf && !d.big).length, big: mine.filter((d) => d.big).length, err };
 }
 
@@ -368,6 +379,7 @@ export async function handle(req, deps) {
       if ('discs' in b) { if (b.discs == null) delete next.discs; else if (Array.isArray(b.discs)) next.discs = b.discs.map((s) => String(s).trim().slice(0, 100)).filter(Boolean).slice(0, 40); }
       if ('pre' in b) next.pre = String(b.pre || '').slice(0, 200);
       if ('types' in b) next.types = b.types === 'all' ? 'all' : 'drawings';
+      if ('scope' in b) next.scope = b.scope === 'elec' ? 'elec' : 'all';
       next.at = iso(deps); next.by = user.email || user.id;
       const puts = [{ id: '_set', data: next }];
       // a different project (or none, or back to matching by itself): the old match is forgotten
