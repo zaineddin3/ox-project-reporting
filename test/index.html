@@ -202,7 +202,7 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .dp-tbl td{vertical-align:top}.dp-tbl tr.dp-bad td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.dp-tbl tr.dp-warn td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
 .dp-map{text-decoration:none;font-size:12px}.dp-err{color:var(--bad);margin:0 0 8px;font-weight:600}.dp-msg{color:var(--good);margin:0 0 8px;font-weight:600}
 .dp-steps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.dp-tile{padding-top:12px;padding-bottom:12px}.dp-tile-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.dp-tile-txt{min-width:0;flex:1 1 240px}
-.dp-early{color:var(--warn,#a33a2a);font-weight:500}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
+.dp-early{color:var(--warn,#a33a2a);font-weight:500}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.ax-list{margin:6px 0;padding-left:18px}.ax-acct{margin:4px 0}.ax-accts .toolbar{margin-top:6px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
 .site-time.dp-nosign{box-shadow:inset 3px 0 0 var(--bad);border-radius:6px}
 /* on a phone each person is a small card instead of a wide table */
 @media (max-width:640px){.dp-card .tw{overflow:visible;max-height:none}.dp-tbl thead{display:none}.dp-tbl,.dp-tbl tbody{display:block;width:100%}
@@ -993,6 +993,10 @@ tr.sel td{background:var(--accent-soft)}
 @media (max-width:700px){.itp-list{padding:2px 8px 10px 12px}.itp-gh.itp-d2{padding-left:18px}.itp-gh.itp-d3{padding-left:24px}.itp-acts{margin-left:0;width:100%}.itp-cnt{margin-left:0;width:100%}}
 .site-dow{align-self:center;font-weight:600;white-space:nowrap;margin-left:4px}
 label.po-notes .hint{text-transform:none;letter-spacing:normal;font-size:12.5px}
+#pdfv-print{display:none}
+@media print{body.pv-printing>*:not(#pdfv-print){display:none!important}body.pv-printing #pdfv-print{display:block!important}#pdfv-print img{display:block;width:100%;height:auto;margin:0;break-after:page;page-break-after:always}#pdfv-print img:last-child{break-after:auto;page-break-after:auto}@page{margin:0}}
+.sp-btn{margin-left:auto}.sp-box{display:flex;flex-direction:column;gap:10px;border-color:var(--accent);margin:0 0 4px}.sp-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.sp-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}.sp-row .f{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--surface)}.sp-q{display:inline-flex;gap:6px;flex-wrap:wrap}
 .dr-st{margin:0 0 4px}.dr-ax{display:flex;flex-direction:column;gap:8px}.dr-ax .toolbar{margin:0}
 .dr-how{font-size:13px}.dr-how summary{cursor:pointer;font-weight:600}.dr-how ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .dr-set{display:flex;flex-direction:column;gap:10px;border-color:var(--accent);margin-top:6px}.dr-sl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;max-width:560px}
@@ -2239,24 +2243,34 @@ document.addEventListener('input',e=>{if(UI.view==='variations')negIn(e.target)}
 /* in-app PDF viewer: works in Claude, the website and the desktop app */
 let PDFV=null;
 function pdfViewClose(){if(PDFV){PDFV.closed=true;PDFV.el.remove();PDFV=null}}
-async function pdfView(id,name,errPre){pdfViewClose();
+async function pdfView(id,name,errPre,opt={}){pdfViewClose();
   const el=document.createElement('div');el.className='pdfv';el.setAttribute('role','dialog');el.setAttribute('aria-label',name||'Document');
-  el.innerHTML=`<div class="pdfv-bar"><b class="pdfv-t"></b><span class="hint pdfv-n"></span><span style="flex:1"></span><button class="btn" type="button" data-pv="dl" disabled>Download</button><button class="btn primary" type="button" data-pv="x">Close</button></div><div class="pdfv-body"><p class="hint pdfv-msg">Opening…</p></div>`;
-  el.querySelector('.pdfv-t').textContent=name||'Document';document.body.appendChild(el);const me=PDFV={el,closed:false,blob:null};
+  el.innerHTML=`<div class="pdfv-bar"><b class="pdfv-t"></b><span class="hint pdfv-n"></span><span style="flex:1"></span><button class="btn" type="button" data-pv="pr" disabled title="Print (Ctrl+P)">Print</button><button class="btn" type="button" data-pv="dl" disabled>Download</button><button class="btn primary" type="button" data-pv="x">Close</button></div><div class="pdfv-body"><p class="hint pdfv-msg">Opening…</p></div>`;
+  el.querySelector('.pdfv-t').textContent=name||'Document';document.body.appendChild(el);const me=PDFV={el,closed:false,blob:null,pages:[],autoPrint:!!opt.print};
   el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-pv]');if(ev.target===el||(b&&b.dataset.pv==='x')){pdfViewClose();return}
+    if(b&&b.dataset.pv==='pr'&&me.pages.length){pvPrint(me);return}
     if(b&&b.dataset.pv==='dl'&&me.blob){let fn=name||'document.pdf';if(me.img){if(!/\.(jpe?g|png|webp)$/i.test(fn))fn+=me.img==='image/png'?'.png':me.img==='image/webp'?'.webp':'.jpg'}else if(!/\.pdf$/i.test(fn))fn+='.pdf';try{if(downloads)await downloads.save({filename:fn,data:me.blob});else await browserDownloads.save({filename:fn,data:me.blob})}catch(err){if(!(err&&err.code==='declined'))setSave('error','Could not download the file')}}});
   const msg=t=>{const m=el.querySelector('.pdfv-msg');if(m)m.textContent=t};
   try{const blob=typeof id==='function'?await id(msg,me):await fileBlob({id});if(me.closed)return;if(!blob)throw new Error('missing');me.blob=blob;el.querySelector('[data-pv="dl"]').disabled=false;
     const imt=await blobImgType(blob);if(imt){me.img=imt;const body=el.querySelector('.pdfv-body');body.innerHTML='';const im=document.createElement('img');im.alt=name||'Photo';im.style.cssText='max-width:min(980px,100%);height:auto;display:block;margin:0 auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25)';
-      const u=URL.createObjectURL(imt===blob.type?blob:new Blob([blob],{type:imt}));im.src=u;body.appendChild(im);el.querySelector('.pdfv-n').textContent='photo';return}
+      const u=URL.createObjectURL(imt===blob.type?blob:new Blob([blob],{type:imt}));im.src=u;body.appendChild(im);el.querySelector('.pdfv-n').textContent='photo';
+      me.pages=[u];el.querySelector('[data-pv="pr"]').disabled=false;if(me.autoPrint){await new Promise(r=>{im.onload=r;im.onerror=r});pvPrint(me)}return}
     const lib=await pdfLib();const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;if(me.closed)return;
     el.querySelector('.pdfv-n').textContent=doc.numPages+' page'+(doc.numPages===1?'':'s');const body=el.querySelector('.pdfv-body');body.innerHTML='';
     const W=Math.min(980,body.clientWidth-24);const dpr=Math.min(2,window.devicePixelRatio||1);
     for(let i=1;i<=doc.numPages;i++){if(me.closed)return;const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const sc=W/v1.width;const vp=pg.getViewport({scale:sc*dpr});
       const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=Math.round(vp.width/dpr)+'px';c.style.height=Math.round(vp.height/dpr)+'px';body.appendChild(c);
-      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;me.pages.push(c)}
+    if(me.closed)return;el.querySelector('[data-pv="pr"]').disabled=false;if(me.autoPrint)pvPrint(me)}
   catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){msg((errPre||'Couldn’t make the PDF: ')+(dpErrMsg(err)||'try again.'));return}if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PDFV)pdfViewClose()});
+/* print what the viewer shows: its pages as pictures, one to a sheet, with everything else hidden while printing */
+function pvPrint(me){if(!me||!me.pages.length)return;me.autoPrint=false;document.getElementById('pdfv-print')?.remove();
+  const box=document.createElement('div');box.id='pdfv-print';box.setAttribute('aria-hidden','true');
+  for(const pg of me.pages){const im=document.createElement('img');im.alt='';im.src=typeof pg==='string'?pg:pg.toDataURL('image/jpeg',0.92);box.appendChild(im)}
+  document.body.appendChild(box);document.body.classList.add('pv-printing');
+  const done=()=>{document.body.classList.remove('pv-printing');box.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);
+  setTimeout(()=>{try{window.print()}catch(e){done();setSave('error','Printing isn’t allowed here: download the PDF and print it')}setTimeout(()=>{if(!matchMedia('print').matches&&document.getElementById('pdfv-print')===box)done()},60000)},60)}
 /* the approved amount: Enter confirms, Escape cancels */
 document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='pc_apprv')return;if(e.key==='Enter'){e.preventDefault();UI.pcApprV=t.value;document.querySelector(`[data-act="pc-approk"][data-i="${t.dataset.pcapv}"]`)?.click()}else if(e.key==='Escape'){UI.pcAppr=null;UI.pcApprV=null;render()}});
 async function fileBlob(f){if(!f||!f.id)return null;return fetchFile(f.id)}
@@ -4045,12 +4059,131 @@ function siteListHtml(){try{if(dpOk()&&dpStatus()&&DP.st[PID].linked)dpEvents(to
     return `<tr><td><button class="rowlink" data-act="site-go" data-v="${esc(d.date)}">${esc(dayName(d.date,'short'))} ${esc(fmtDate(d.date))}</button></td><td>${esc([...new Set(w)].join(' '))}</td><td class="n">${on||''}</td><td style="min-width:240px">${d.dia.map(x=>x.work?`<div>${x.byName?`<b>${esc(x.byName)}:</b> `:''}${esc(x.work.length>160?x.work.slice(0,160)+'…':x.work)}</div>`:'').join('')}${d.dia.some(x=>x.issues)?`<div class="hint">${d.dia.map(x=>esc(x.issues||'')).filter(Boolean).join(' · ')}</div>`:''}</td><td class="n">${d.ph||''}</td><td class="n money">${d.h?hrs(d.h):''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><b>No site entries yet</b>Open Today to fill in the first diary entry and hours.</div>'}</div>`}
 function siteRatesHtml(){const st=siteSet();const [def,src]=siteLabRate();return `<div class="panel site-card"><h3>Rates for site hours</h3><p class="hint" style="margin:2px 0 12px">Used to cost the hours entered on site. Leave blank to use the current labour rate: ${money2(def)}/h (${esc(src)}).</p>
   <div class="form"><label>Oxford / subcontractor ($/h)<div class="cur">${inp('sites|rateOx',st.rateOx||'',{num:1,label:'Oxford / subcontractor rate',ph:def?def.toFixed(2):''})}</div></label><label>Labour hire ($/h)<div class="cur">${inp('sites|rateHire',st.rateHire||'',{num:1,label:'Labour hire rate',ph:def?def.toFixed(2):''})}</div></label></div></div>`}
+/* ---------- Site diary → PDF ----------
+   One day, or a range of days: each day's diary entries (weather, people on site, work done, delays and issues), photos, hours
+   (name, type, hours, task and line, note) with their cost and, when Dashpivot is linked, who signed in and out. A range starts
+   with a summary of the days. Opens in the PDF viewer, to print or download. */
+const SPX={open:false,from:'',to:'',photos:true,err:''};
+/* the PDF fonts only have Western characters: emoji and the like are left out */
+const spTxt=s=>String(s??'').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ–—‘’“”•…€]/gu,'').replace(/[ \t]+([.,;:!?])/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n').trim();
+const spWx=v=>spTxt((SITE_WX.find(w=>w[0]===v)||['',''])[1]);
+const spCat=v=>(SITE_CAT.find(c=>c[0]===(v||'ox'))||SITE_CAT[0])[1];
+function spLine(t){const tid=siteTid(t);if(!tid)return '';const i=TASK_IDS.indexOf(tid);const task=i>=0?TASKS[i]:'';let line='';
+  if(t.line){const x=taskNodes(tid).find(x=>x.n.id&&x.n.id===t.line);line=x?nodeLabel(x.n)+(x.par?' ('+nodeLabel(x.par)+')':''):'line no longer there'}
+  return [task,line].filter(Boolean).join(' · ')}
+/* what the PDF covers to start with: the day shown, the timesheet's week, or the last 7 days */
+function spDefaults(){const tab=UI.siteTab||'day';const t=todayISO();
+  if(tab==='day'){const d=UI.siteDate||t;return [d,d]}
+  if(tab==='ts'){const m=UI.tsWeek||tsLastWeek();return [m,isoAddDays(m,6)]}
+  return [isoAddDays(t,-6),t]}
+const spMon=d=>{const x=new Date(d+'T00:00:00');const k=(x.getDay()+6)%7;return isoAddDays(d,-k)};
+/* the days in a range with a diary entry or hours */
+function spDays(from,to){const M=new Set();for(const x of Object.values(S.site)){if(x&&x.date&&x.date>=from&&x.date<=to&&(x.kind==='diary'||x.kind==='time'))M.add(x.date)}return [...M].sort()}
+async function spImg(id){const b=String(id).startsWith('pend-')?await offBlobGet(id):await fetchFile(id);if(!b)throw new Error('No photo');
+  const url=URL.createObjectURL(b);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Bad photo'));i.src=url});
+    const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(!w||!h)throw new Error('Bad photo');const s=Math.min(1,1400/Math.max(w,h));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    return {data:c.toDataURL('image/jpeg',0.82),w:c.width,h:c.height}}finally{URL.revokeObjectURL(url)}}
+/* the day's figures, as on the Today page */
+function spDay(date,R){const dia=siteDiaries(date).map(([,x])=>x);const T=siteTimes(date).map(([id,t])=>[id,t]);let DPD=null;
+  try{const s=dpOk()&&DP.st[PID];DPD=s&&s.linked&&DP.ev[PID]&&!DP.ev[PID].loading?dpDay(date):null}catch(e){DPD=null}
+  const h={ox:0,hire:0,pm:0,cost:0};for(const [,t] of T){const n=num(t.hrs);if(t.cat==='hire'){h.hire+=n;h.cost+=n*R.hire}else if(t.cat==='pm')h.pm+=n;else{h.ox+=n;h.cost+=n*R.ox}}
+  const on=dia.reduce((a,x)=>Math.max(a,num(x.onsite)),0)||siteOnsite(null,date).n;
+  return {date,dia,T,DPD,h,hrs:h.ox+h.hire+h.pm,on,wx:[...new Set(dia.map(x=>spWx(x.weather)).filter(Boolean))].join(', '),ph:dia.reduce((a,x)=>a+(x.photos||[]).length,0)}}
+const spH=n=>hrsNice(n);
+const spHrsTxt=h=>[h.ox?`Oxford / subcontractor ${spH(h.ox)} h`:'',h.hire?`labour hire ${spH(h.hire)} h`:'',h.pm?`project management ${spH(h.pm)} h`:''].filter(Boolean).join(', ');
+async function spPdfBlob(o,msg,me){if(!window.jspdf||!window.jspdf.jsPDF)throw new Error('The PDF tool didn’t load. Reload the page and try again.');
+  const dates=spDays(o.from,o.to);
+  if(!dates.length)throw new Error(o.from===o.to?`There’s no diary entry or hours for ${dayName(o.from)} ${fmtDate(o.from)}.`:`There are no diary entries or hours from ${fmtDate(o.from)} to ${fmtDate(o.to)}.`);
+  const R=siteRates();const D=dates.map(d=>spDay(d,R));
+  const ids=o.photos?D.flatMap(d=>d.dia.flatMap(x=>(x.photos||[]).map(p=>p.id))):[];const imgs=new Map();let bad=0,done=0;
+  if(ids.length){msg(`Loading photos… 0 of ${ids.length}`);await itpPool(ids,4,async id=>{if(me&&me.closed)return;try{imgs.set(id,await spImg(id))}catch(e){bad++}done++;msg(`Loading photos… ${done} of ${ids.length}`)})}
+  if(me&&me.closed)return null;msg('Laying out the PDF…');
+  const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4',compress:true}));const W=210,Hh=297,M=14,CW=W-2*M,BOT=Hh-16;
+  const job=spTxt([S.info.job,PROJ[PID]&&PROJ[PID].name||S.info.name].filter(Boolean).join(' · '));
+  const range=o.from===o.to?`${dayName(o.from)} ${fmtDate(o.from)}`:`${dayName(o.from,'short')} ${fmtDate(o.from)} to ${dayName(o.to,'short')} ${fmtDate(o.to)}`;
+  let y=0,cur='';const top=()=>{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120);doc.text(spTxt(`Site diary · ${S.info.job||''} · ${cur}`)+' (continued)',M,10);doc.setTextColor(0);y=17};
+  const need=h=>{if(y+h>BOT){doc.addPage();top()}};
+  const para=(label,text)=>{const t=spTxt(text);if(!t)return;need(10);doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(label,M,y);y+=4.6;doc.setFont('helvetica','normal');doc.setFontSize(10);
+    for(const ln of doc.splitTextToSize(t,CW)){need(5);doc.text(ln,M,y);y+=4.7}y+=2};
+  const tbl=(head,body,opt={})=>{doc.autoTable(Object.assign({startY:y,head:[head],body,margin:{left:M,right:M,top:17,bottom:18},styles:{fontSize:8.6,cellPadding:1.6,overflow:'linebreak',valign:'top'},headStyles:{fillColor:[61,74,92],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[246,244,240]},
+    didParseCell:c=>{if(c.section!=='body'&&(opt.right||[]).includes(c.column.index))c.cell.styles.halign='right'}},opt));y=doc.lastAutoTable.finalY+5};
+  /* first page: who, where and when */
+  pdfHeader(doc,'Site diary');y=55;doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text(job||'—',M,y);y+=5.5;
+  doc.setFontSize(9.5);doc.setTextColor(90);doc.text(doc.splitTextToSize(spTxt([range,S.info.siteAddr].filter(Boolean).join(' · ')),CW),M,y);doc.setTextColor(0);y+=8;
+  /* a range: the days at a glance */
+  if(D.length>1){cur=range;const T={ox:0,hire:0,pm:0,cost:0};D.forEach(d=>{T.ox+=d.h.ox;T.hire+=d.h.hire;T.pm+=d.h.pm;T.cost+=d.h.cost});
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(`${D.length} days`,M,y);y+=3;
+    tbl(['Date','Weather','On site','Work done','Photos','Hours'],D.map(d=>[`${dayName(d.date,'short')} ${fmtDate(d.date)}`,d.wx,d.on?String(d.on):'',spTxt(d.dia.map(x=>x.work).filter(Boolean).join('\n\n')).slice(0,600),d.ph?String(d.ph):'',d.hrs?spH(d.hrs):'']),
+      {foot:[['Total','','','',String(D.reduce((a,d)=>a+d.ph,0)||''),spH(T.ox+T.hire+T.pm)]],footStyles:{fillColor:[236,232,226],textColor:0,fontStyle:'bold'},columnStyles:{0:{cellWidth:27},1:{cellWidth:22},2:{cellWidth:14,halign:'right'},4:{cellWidth:14,halign:'right'},5:{cellWidth:16,halign:'right'}},right:[2,4,5]});
+    need(10);doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text(doc.splitTextToSize(`Hours: ${spHrsTxt(T)||'none'}. Cost ${money(T.cost)}.`,CW),M,y);y+=8}
+  /* each day (a range: each from a new page) */
+  D.forEach((d,i)=>{cur=`${dayName(d.date,'short')} ${fmtDate(d.date)}`;if(D.length>1){doc.addPage();top();y=20}
+    doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(`${dayName(d.date)} ${fmtDate(d.date)}`,M,y);y+=6;
+    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(90);doc.text(spTxt([d.wx?'Weather: '+d.wx:'',d.on?`${d.on} on site`:'',d.hrs?`${spH(d.hrs)} h worked`:'',d.ph?`${d.ph} photo${d.ph===1?'':'s'}`:''].filter(Boolean).join(' · '))||'No diary entry',M,y);doc.setTextColor(0);y+=7;
+    for(const x of d.dia){need(14);doc.setFillColor(176,84,28);doc.rect(M,y-3.6,1.2,4.8,'F');doc.setFont('helvetica','bold');doc.setFontSize(10.5);
+      doc.text(spTxt(`Diary by ${x.byName||x.by||'someone'}`),M+3,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);
+      const meta=[spWx(x.weather),String(x.onsite??'').trim()?`${num(x.onsite)} on site`:''].filter(Boolean).join(' · ');if(meta)doc.text(meta,W-M,y,{align:'right'});doc.setTextColor(0);y+=6;
+      para('Work done',x.work);para('Delays, issues or instructions',x.issues);
+      const P=o.photos?(x.photos||[]):[];if(P.length){const cw=(CW-6)/2;let col=0,rowH=0;
+        P.forEach((p,k)=>{const im=imgs.get(p.id);let w=cw,h=im?Math.min(cw*im.h/im.w,70):24;if(im&&h<cw*im.h/im.w)w=h*im.w/im.h;
+          if(col===0){need(h+8);rowH=0}const x0=M+col*(cw+6);
+          if(im)doc.addImage(im.data,'JPEG',x0,y,w,h);else{doc.setDrawColor(190);doc.rect(x0,y,cw,h);doc.setFontSize(8.5);doc.setTextColor(120);doc.text('Photo couldn’t be loaded',x0+cw/2,y+h/2,{align:'center'});doc.setTextColor(0)}
+          doc.setFontSize(8);doc.setTextColor(110);doc.text(`Photo ${k+1}`,x0,y+h+3.6);doc.setTextColor(0);rowH=Math.max(rowH,h+6);
+          if(col===1||k===P.length-1){y+=rowH+2;col=0}else col=1});y+=1}
+      y+=2}
+    if(!d.dia.length){doc.setFontSize(9.5);doc.setTextColor(120);doc.text('No diary entry for this day.',M,y);doc.setTextColor(0);y+=7}
+    /* hours */
+    if(d.T.length){need(16);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Hours',M,y);y+=2.5;
+      tbl(['Name','Type','Hours','Task and line','Note'],d.T.map(([,t])=>[spTxt(t.who)||'—',spCat(t.cat),num(t.hrs)?spH(num(t.hrs)):'',spTxt(spLine(t)),spTxt(t.note)]),
+        {foot:[['Total','',spH(d.hrs),'','']],footStyles:{fillColor:[236,232,226],textColor:0,fontStyle:'bold'},columnStyles:{0:{cellWidth:38},1:{cellWidth:34},2:{cellWidth:15,halign:'right'},3:{cellWidth:55}},right:[2]});
+      need(8);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);
+      doc.text(doc.splitTextToSize(`${spHrsTxt(d.h)}. Cost ${money(d.h.cost)}, at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire; project management hours aren’t costed.`,CW),M,y);doc.setTextColor(0);y+=9}
+    /* Dashpivot sign in / out */
+    const DP_=d.DPD;if(DP_&&(DP_.ppl.length||DP_.none.length)){need(16);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Sign in / out (Dashpivot)',M,y);y+=2.5;
+      const rows=DP_.ppl.map(p=>[spTxt(p.name),p.first?dpT(p.first.time):'—',p.last?dpT(p.last.time):p.stillIn?'—':'',p.onsite?dpH(p.onsite)+' h':'',p.entered?dpH(p.entered)+' h':'',spTxt(dpCheck(p,DP_)[1]||'OK')]);
+      for(const n of DP_.none)rows.push([spTxt(n.name),'','','',dpH(n.hrs)+' h',n.unsure?'More than one Dashpivot name matches':'No Dashpivot sign in']);
+      tbl(['Name','Signed in','Signed out','On site','Hours entered','Check'],rows,{columnStyles:{1:{cellWidth:20},2:{cellWidth:20},3:{cellWidth:18,halign:'right'},4:{cellWidth:22,halign:'right'}},right:[3,4]})}
+  });
+  /* footer on every page */
+  const n=doc.getNumberOfPages();const made=`Site diary · ${spTxt(S.info.job||'')} · made by Oxford Project Reporting, ${itpWhen(Date.now())}`;
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(130);doc.text(made,M,Hh-8);doc.text(`Page ${i} of ${n}`,W-M,Hh-8,{align:'right'})}doc.setTextColor(0);
+  if(bad)setSave('error',`${bad} photo${bad===1?'':'s'} couldn’t be loaded`);
+  return doc.output('blob')}
+function spPdfName(o){const job=(S.info.job||'').trim();return `${job?job+' ':''}Site diary ${o.from===o.to?o.from:o.from+' to '+o.to}`.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf'}
+function spMake(){const f=document.getElementById('sp_from'),t=document.getElementById('sp_to'),ph=document.getElementById('sp_photos');
+  let from=(f&&f.value)||SPX.from,to=(t&&t.value)||SPX.to;if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)){SPX.err='Pick the first and last day.';render();return}
+  if(to<from)[from,to]=[to,from];if((Date.parse(to)-Date.parse(from))/864e5>92){SPX.err='Pick up to three months at a time.';render();return}
+  SPX.from=from;SPX.to=to;SPX.photos=!ph||ph.checked;SPX.err='';
+  const o={from,to,photos:SPX.photos};pdfView((msg,me)=>spPdfBlob(o,msg,me),spPdfName(o),'Couldn’t make the PDF: ')}
+/* the "Print PDF" box under the site diary's tabs */
+function spPanel(){if(!SPX.open)return '';const t=todayISO();const lw=isoAddDays(spMon(t),-7);
+  const quick=[['Today',t,t],['This week',spMon(t),isoAddDays(spMon(t),6)],['Last week',lw,isoAddDays(lw,6)]];
+  return `<div class="panel sp-box" role="group" aria-label="Print the site diary as a PDF"><b>Print the site diary as a PDF</b>
+    <div class="sp-row"><label>From<input class="f" type="date" id="sp_from" value="${esc(SPX.from)}"></label><label>To<input class="f" type="date" id="sp_to" value="${esc(SPX.to)}"></label>
+      <span class="sp-q">${quick.map(([l,a,b])=>`<button type="button" class="btn ghost itp-mini" data-sp="set" data-a="${a}" data-b="${b}">${l}</button>`).join('')}</span></div>
+    <label class="chk"><input type="checkbox" id="sp_photos"${SPX.photos?' checked':''}> Include photos</label>
+    <p class="hint" style="margin:0">Each day’s diary (weather, people on site, work done, delays and issues)${SPX.photos?', photos':''}, hours with their cost and, where Dashpivot is linked, who signed in and out. More than one day starts with a summary.</p>
+    ${SPX.err?`<p class="dp-err" role="alert">${esc(SPX.err)}</p>`:''}
+    <div class="toolbar"><button type="button" class="btn primary" data-sp="make">Make PDF</button><button type="button" class="btn ghost" data-sp="close">Cancel</button></div></div>`}
+document.addEventListener('click',e=>{if(UI.view!=='site'||!e.target.closest)return;const b=e.target.closest('[data-sp]');if(!b)return;const a=b.dataset.sp;
+  if(a==='open'){SPX.open=!SPX.open;if(SPX.open){const [f,t]=spDefaults();SPX.from=f;SPX.to=t;SPX.err=''}render();if(SPX.open)setTimeout(()=>{const el=document.querySelector('[data-sp="make"]');if(el)el.focus()},0);return}
+  if(a==='close'){SPX.open=false;render();return}
+  if(a==='set'){SPX.from=b.dataset.a;SPX.to=b.dataset.b;SPX.err='';const ph=document.getElementById('sp_photos');if(ph)SPX.photos=ph.checked;render();return}
+  if(a==='make'){spMake();return}});
+document.addEventListener('change',e=>{if(UI.view!=='site')return;const t=e.target;if(!t)return;if(t.id==='sp_from')SPX.from=t.value;else if(t.id==='sp_to')SPX.to=t.value;else if(t.id==='sp_photos')SPX.photos=t.checked});
+/* Ctrl+P (Cmd+P on a Mac): with a PDF open, print it; on the Site diary tab, make the site diary PDF (the day shown, the timesheet's
+   week, or the days picked under Print PDF) and print it */
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||String(e.key).toLowerCase()!=='p')return;
+  if(PDFV){e.preventDefault();if(PDFV.pages&&PDFV.pages.length)pvPrint(PDFV);else PDFV.autoPrint=true;return}
+  if(UI.view!=='site')return;e.preventDefault();const [f,t]=SPX.open&&SPX.from&&SPX.to?[SPX.from,SPX.to]:spDefaults();const o={from:f<=t?f:t,to:f<=t?t:f,photos:SPX.photos!==false};
+  pdfView((msg,me)=>spPdfBlob(o,msg,me),spPdfName(o),'Couldn’t make the PDF: ',{print:true})});
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
-  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
-  ${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
+  ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
    list (and so their boxes keep their ids): a row moves into place when you leave its date, and you stay in the box you were in. */
@@ -9280,6 +9413,65 @@ async function axApiSave(){const v=id=>String((document.getElementById(id)||{}).
   catch(e){AXC.apiErr=dpErrMsg(e)}finally{AXC.apiBusy=false;render()}}
 async function axApiClear(){if(!AXC.arm){AXC.arm=true;render();setTimeout(()=>{AXC.arm=false;render()},4000);return}AXC.arm=false;
   try{await axCall({action:'clear'});AXC.st={configured:false,at:Date.now(),admin:true};AXC.apiOpen=false;AXC.apiMsg='Aconex disconnected. The drawings already read stay here.'}catch(e){AXC.apiErr=dpErrMsg(e)}render()}
+/* ---------- Aconex accounts: "Sign in with Aconex" (each job is read with whichever signed-in account is on its Aconex project) ---------- */
+const axAccts=()=>((AXC.st&&AXC.st.accounts)||[]);
+const axSig=()=>axAccts().map(a=>a.id+':'+a.n+':'+(a.err?1:0)).join('|');
+function axLoginDone(ok,txt){const L=AXC.login;if(!L)return;clearInterval(L.t);AXC.login=null;try{if(L.w&&!L.w.closed)L.w.close()}catch(e){}
+  if(!ok){AXC.loginErr=txt||'Aconex sign-in didn’t finish.';render();return}
+  AXC.prj={};AXC.loginErr='';AXC.loginMsg=txt;render();
+  const A=drAx();if(UI.view==='drawings'&&L.pid===PID&&!drSet().off&&(!A||!A.ax||A.need==='pick'||A.err))axSync(false)}
+async function axLogin(){if(AXC.login)return;AXC.loginErr='';AXC.loginMsg='';
+  /* the window opens straight away (so it isn't blocked), then goes to the Oracle sign-in once the server has made the link */
+  let w=null;try{w=window.open('','ox_aconex','width=520,height=760')}catch(e){}
+  try{if(w)w.document.write('<p style="font:16px system-ui;margin:24px">Opening the Aconex sign-in…</p>')}catch(e){}
+  const pid=PID;AXC.login={pid,w,sig:axSig(),t0:Date.now()};render();
+  let d;try{d=await axCall({action:'login'},pid)}catch(e){try{w&&w.close()}catch(x){}AXC.login=null;AXC.loginErr=dpErrMsg(e);render();return}
+  if(w&&!w.closed){try{w.location.href=d.url}catch(e){AXC.login.url=d.url}}else AXC.login.url=d.url;
+  render();
+  /* watch for the new account (the sign-in page also tells this window when it's done) */
+  AXC.login.t=setInterval(async()=>{const L=AXC.login;if(!L)return;if(Date.now()-L.t0>10*60e3){axLoginDone(false,'The Aconex sign-in timed out. Try again.');return}
+    try{const s=await axCall({action:'status'});AXC.st=Object.assign({at:Date.now()},s||{});if(axSig()!==L.sig){axLoginDone(true,'Signed in to Aconex.');return}}catch(e){}
+    if(L.w&&L.w.closed&&!L.url&&Date.now()-L.t0>5000&&!L.closedAt)L.closedAt=Date.now();
+    if(L.closedAt&&Date.now()-L.closedAt>8000){axLoginDone(false,'The Aconex sign-in window was closed before signing in.');return}
+    if(UI.view==='drawings')render()},3000)}
+window.addEventListener('message',e=>{const d=e&&e.data;if(!d||typeof d!=='object'||!d.aconex||!AXC.login)return;
+  if(!/^https:\/\/zaineddin3\.github\.io$/.test(e.origin))return;
+  if(d.aconex==='ok'){axCall({action:'status'}).then(s=>{AXC.st=Object.assign({at:Date.now()},s||{});axLoginDone(true,`Signed in to Aconex${d.who?' as '+d.who:''}: it can see ${d.n} project${d.n===1?'':'s'}.`)}).catch(()=>axLoginDone(true,'Signed in to Aconex.'))}
+  else axLoginDone(false,d.err||'Aconex sign-in didn’t work.')});
+async function axAcctDel(id){if(AXC.delAcct!==id){AXC.delAcct=id;render();setTimeout(()=>{if(AXC.delAcct===id){AXC.delAcct='';render()}},4000);return}AXC.delAcct='';
+  try{await axCall({action:'acctdel',id});AXC.prj={};AXC.st=Object.assign({},AXC.st,{accounts:axAccts().filter(a=>a.id!==id)});axStatus(true)}catch(e){AXC.loginErr=dpErrMsg(e)}render()}
+async function axWebSave(){const v=id=>String((document.getElementById(id)||{}).value||AXC.draft[id]||'').trim();
+  const body={action:'websave',clientId:v('axw_id'),clientSecret:v('axw_secret')};AXC.webErr='';AXC.webBusy=true;render();
+  try{await axCall(body);AXC.draft={};AXC.webOpen=false;AXC.st=Object.assign({},AXC.st||{},{web:true});AXC.loginMsg='Aconex sign-in is set up. Anyone can now press Sign in with Aconex.'}
+  catch(e){AXC.webErr=dpErrMsg(e)}finally{AXC.webBusy=false;render()}}
+const AXW_HOW=r=>`<details class="dr-how"${AXC.webOpen?' open':''}><summary>How to set up Aconex sign-in (once, by a Lobby Admin)</summary><ol>
+  <li>A <b>Lobby Admin</b> for Oxford’s organisation signs in to the Oracle Lobby (constructionandengineering.oraclecloud.com).</li>
+  <li><b>OAuth Clients</b> → <b>Add</b>. Name “Oxford Project Reporting sign-in”, Resource Application <b>Aconex</b>, Type <b>Web Server Application</b>.</li>
+  <li>Redirect URL, exactly: <code style="user-select:all;word-break:break-all">${esc(r||'')}</code></li>
+  <li>Tick Oxford under Organizations, accept the terms and click <b>Add</b>. Show the <b>Client Secret</b> (eye icon) and enter the Client ID and secret here.</li></ol></details>`;
+function axWebForm(){const a=AXC.st||{};
+  return `<div class="form dp-linkf"><p class="hint" style="margin:0 0 6px">The Oracle Lobby’s <b>Web Server Application</b> client that people sign in through. Kept on the server; nobody can read it back from the app.</p>
+    <label class="wide">Client ID<input class="f" id="axw_id" autocomplete="off" spellcheck="false" value="${esc(AXC.draft.axw_id||'')}"></label>
+    <label class="wide">Client secret<input class="f" id="axw_secret" type="password" autocomplete="new-password" spellcheck="false" value="${esc(AXC.draft.axw_secret||'')}" placeholder="${a.web?'Leave blank to keep the saved one':''}"></label></div>
+    <div class="toolbar" style="margin-top:6px"><button class="btn primary" data-dr="web-save"${AXC.webBusy?' disabled':''}>${AXC.webBusy?'Checking…':'Save'}</button><button class="btn ghost" data-dr="web-open">Cancel</button></div>
+    ${AXC.webErr?`<p class="dp-err" role="alert">${esc(AXC.webErr)}</p>`:''}`}
+function axAcctHtml(ro){const a=AXC.st||{};const admin=axAdmin();const L=AXC.accts=AXC.accts||{};const list=axAccts();const me=window.__me||{};
+  const rows=list.map(x=>{const open=L[x.id];return `<li class="ax-acct"><b>${esc(x.label||x.email||'Aconex account')}</b>${x.email&&x.email!==x.label?` <span class="hint">${esc(x.email)}</span>`:''} · ${x.n} project${x.n===1?'':'s'}`
+    +` <button class="rowlink" data-dr="acct-tog" data-v="${esc(x.id)}">${open?'Hide projects':'Show projects'}</button>`
+    +(x.by?` <span class="hint">· signed in by ${esc(x.by)}</span>`:'')
+    +(!ro&&(admin||(me.email&&me.email===x.by))?` <button class="rowlink" data-dr="acct-del" data-v="${esc(x.id)}">${AXC.delAcct===x.id?'Click again to sign out':'Sign out'}</button>`:'')
+    +(x.err?`<div class="dp-err">${esc(x.err)}</div>`:'')+(open?`<div class="hint">${(x.names||[]).map(esc).join(' · ')||'No projects.'}</div>`:'')+`</li>`}).join('');
+  const L2=AXC.login;
+  const btn=ro?'':a.web?`<button class="btn${list.length||a.main?'':' primary'}" data-dr="ax-login"${L2?' disabled':''}>${L2?'Waiting for Aconex sign-in…':'Sign in with Aconex'}</button>`:'';
+  return `<div class="panel dr-ax ax-accts" role="group" aria-label="Aconex accounts"><b>Aconex accounts</b>
+    <p class="hint" style="margin:0">Each job’s drawings are read from its Aconex project with whichever signed-in account is on that project, so sign in with every Aconex account between you that covers a job. If your Oracle login has more than one Aconex account, Oracle asks which one; sign in again for each.</p>
+    ${a.main?`<p class="hint" style="margin:0">Also used: the app’s own Aconex connection (set up by an admin).</p>`:''}
+    ${rows?`<ul class="ax-list">${rows}</ul>`:''}
+    ${a.web?'':admin?(AXC.webOpen?axWebForm():`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in</button></div>`)+AXW_HOW(a.redirect):'<p class="hint" style="margin:0">Aconex sign-in isn’t set up yet. Ask an admin to set it up here (Drawings → Aconex accounts).</p>'}
+    <div class="toolbar">${btn}${a.web&&admin&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>
+    ${a.web&&admin&&AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}
+    ${L2&&L2.url?`<p class="dp-early">Your browser blocked the sign-in window. <a href="${esc(L2.url)}" target="_blank" rel="noopener">Open the Aconex sign-in</a>, then come back here.</p>`:L2?'<p class="hint" role="status">Sign in to Aconex in the window that opened; this page picks it up by itself.</p>':''}
+    ${AXC.loginErr?`<p class="dp-err" role="alert">${esc(AXC.loginErr)}</p>`:''}${AXC.loginMsg?`<p class="dp-msg" role="status">${esc(AXC.loginMsg)}</p>`:''}</div>`}
 /* the PDF of a drawing: kept in file storage, or (not downloaded yet) fetched from Aconex by the server first */
 async function drBlob(r,msg){
   if(r.file&&r.file.id)return fetchFile(r.file.id);
@@ -9379,7 +9571,7 @@ function axApiForm(){const a=AXC.st||{};
 function drSetHtml(){const A=drAx()||{};const T=drSet();const C=axProjects();const cur=T.off?'off':T.ax&&T.ax.id?T.ax.id:'auto';
   const list=(C&&C.list)||[];const auto=A.ax&&A.ax.how==='auto'?A.ax:null;
   const opts=`<option value="auto"${cur==='auto'?' selected':''}>Find it by itself (from the job’s name and site address)${auto?` – now ${esc(auto.name)}`:''}</option><option value="off"${cur==='off'?' selected':''}>This job isn’t on Aconex</option>`
-    +(list.length?`<optgroup label="Projects the Aconex account can see">${list.map(p=>`<option value="${esc(p.id)}"${cur===p.id?' selected':''}>${esc(p.name)}${p.short&&p.short!==p.name?` (${esc(p.short)})`:''}</option>`).join('')}</optgroup>`:cur!=='auto'&&cur!=='off'?`<option value="${esc(cur)}" selected>${esc(T.ax.name||cur)}</option>`:'');
+    +(list.length?`<optgroup label="Projects the signed-in Aconex accounts can see">${list.map(p=>`<option value="${esc(p.id)}"${cur===p.id?' selected':''}>${esc(p.name)}${p.short&&p.short!==p.name?` (${esc(p.short)})`:''}${p.acct?` – via ${esc(p.acct)}`:''}</option>`).join('')}</optgroup>`:cur!=='auto'&&cur!=='off'?`<option value="${esc(cur)}" selected>${esc(T.ax.name||cur)}</option>`:'');
   const discs=Array.isArray(A.discs)?A.discs:[];const on=new Set(Array.isArray(T.discs)?T.discs:(A.picked||[]));
   return `<div class="panel dr-set" role="group" aria-label="Aconex settings for this job"><b>Aconex settings for ${esc(S.info.job||PROJ[PID]?.name||'this job')}</b>
     <label class="dr-sl">Aconex project <select class="f" id="dr_ax">${opts}</select></label>${C&&C.loading?'<p class="hint" style="margin:0">Reading the projects the Aconex account can see…</p>':C&&C.err?`<p class="dp-err">${esc(C.err)}</p>`:''}
@@ -9394,19 +9586,20 @@ function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint
   const a=axStatus();const admin=axAdmin();const A=drAx();const busy=AXC.busy===PID;
   const form=AXC.apiOpen&&admin?axApiForm():'';const amsg=AXC.apiMsg?`<p class="dp-msg">${esc(AXC.apiMsg)}</p>`:'';
   if(!a||(a.loading&&!('configured' in a)))return `<p class="hint dr-st">Checking the Aconex connection…</p>`;
-  if(!a.configured)return `<div class="panel dr-ax"><b>Aconex isn’t connected yet</b><p class="hint" style="margin:0">Once it is, the server reads each job’s latest electrical drawings from the builder’s Aconex project by itself, sorts them here and keeps their PDFs. Until then, add drawing PDFs here with <b>Add PDFs</b>.</p>`
-    +(admin?`${form?'':'<div class="toolbar"><button class="btn primary" data-dr="api-open">Connect Aconex</button></div>'}${form}${form?'':AX_HOW}`:'<p class="hint" style="margin:0">Ask an admin to connect Aconex (Drawings → Connect Aconex).</p>')+amsg+`</div>`;
+  if(!a.configured)return `<div class="panel dr-ax"><b>Aconex isn’t connected yet</b><p class="hint" style="margin:0">Sign in with an Aconex account below and the server reads each job’s latest drawings from the builder’s Aconex project by itself, sorts them here and keeps their PDFs. Until then, add drawing PDFs here with <b>Add PDFs</b>.</p></div>`
+    +axAcctHtml(ro)+(admin?`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="api-open">Or connect one shared Aconex account (User-Bound Integration)</button></p>${form}`:'')+amsg;
   const T=drSet();let line='';
   if(busy)line=`<p class="hint dr-st" role="status" aria-live="polite">${esc(AXC.quiet?'Checking Aconex for new drawings…':AXC.msg2||'Reading this job’s drawings from Aconex… this can take a minute.')}</p>`;
   else if(T.off)line=`<p class="hint dr-st">This job is set as not on Aconex, so it isn’t synced.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`;
-  else if(A&&A.need==='pick')line=`<p class="dp-early dr-st">Couldn’t tell which Aconex project is this job’s${A.cands&&A.cands.length?` (closest: ${A.cands.slice(0,3).map(c=>esc(c.name)).join(', ')})`:''}.${ro?'':' <button class="btn" data-dr="set-open">Pick the Aconex project</button>'}</p>`;
+  else if(A&&A.need==='pick')line=`<p class="dp-early dr-st">Couldn’t tell which Aconex project is this job’s${A.cands&&A.cands.length?` (closest: ${A.cands.slice(0,3).map(c=>esc(c.name)).join(', ')})`:' (none of the signed-in Aconex accounts has a project with a similar name)'}.${ro?'':` <button class="btn" data-dr="set-open">Pick the Aconex project</button>${a.web?` <button class="btn" data-dr="ax-login"${AXC.login?' disabled':''}>Sign in with another Aconex account</button>`:''}`}</p>`;
   else if(A&&A.ax){const pd=(A.have||0)+(A.need||0)+(A.big||0);const all=A.scope==='all';
     line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${all?`${A.n||0} drawing${A.n===1?'':'s'} across every discipline, ${A.nel||0} electrical`:`${A.n||0} electrical drawing${A.n===1?'':'s'}`}${pd?` · ${A.have||0} of ${pd} electrical PDFs downloaded`:''}${all?' (other disciplines’ PDFs download when opened)':''}. New drawings and disciplines come in by themselves (every hour, and when this tab is opened), or press Sync with Aconex.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
       +(A.part?`<p class="hint dr-st">Aconex didn’t send every document in time${A.q==='all'?'; picking the electrical disciplines under Aconex settings makes it quicker':''}, so some may be missing until the next sync.</p>`:'')
       +(A.kept?`<p class="dp-early dr-st">${A.kept} drawing${A.kept===1?' wasn’t':'s weren’t'} in Aconex’s answer this time but ${A.kept===1?'is':'are'} kept, in case Aconex sent a short list.</p>`:'')}
   else line=`<p class="hint dr-st">Not synced with Aconex yet. The server finds this job’s Aconex project by its name and site address and syncs it by itself within the hour${ro?'':', or press Sync with Aconex now'}.</p>`;
-  const err=(A&&A.err&&!busy?`<p class="dp-err dr-st">Last sync: ${esc(A.err)}</p>`:'')+(A&&A.pdferr&&!busy?`<p class="dp-early dr-st">Some PDFs couldn’t be downloaded: ${esc(A.pdferr)}</p>`:'')+(a.lastError?`<p class="dp-early dr-st">Aconex connection: ${esc(a.lastError)}${a.lastErrorAt?` (${esc(dpWhen(a.lastErrorAt))})`:''}</p>`:'');
-  return line+err+(admin?`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="api-open">Aconex connection</button></p>`:'')+amsg+form+(UI.drSetOpen&&!ro?drSetHtml():'')}
+  const err=(A&&A.err&&!busy?`<p class="dp-err dr-st">Last sync: ${esc(A.err)}</p>`:'')+(A&&A.pdferr&&!busy?`<p class="dp-early dr-st">Some PDFs couldn’t be downloaded: ${esc(A.pdferr)}</p>`:'')+(a.main&&a.lastError?`<p class="dp-early dr-st">Aconex connection: ${esc(a.lastError)}${a.lastErrorAt?` (${esc(dpWhen(a.lastErrorAt))})`:''}</p>`:'');
+  return line+err+`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="acct-open">Aconex accounts (${axAccts().length+(a.main?1:0)})</button>${admin?` · <button class="rowlink" data-dr="api-open">Shared Aconex connection</button>`:''}</p>`
+    +(UI.drAcctOpen||AXC.login||AXC.loginErr||AXC.loginMsg?axAcctHtml(ro):'')+amsg+form+(UI.drSetOpen&&!ro?drSetHtml():'')}
 V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getItem('ox_dr_by2')||'dc'}catch(e){UI.drBy='dc'}}if(!DR_BY[UI.drBy])UI.drBy='dc';
   UI.drShut=UI.drShut||new Set();UI.drMore=UI.drMore||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;AXC.delArm=''}
   const ro=roView('drawings');const all=drRows();const live=all.filter(r=>!r.hide);const nHid=all.length-live.length;if(UI.drShow==='hidden'&&!nHid)UI.drShow='all';
@@ -9451,6 +9644,12 @@ document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest
   if(a==='menu-x'){UI.drMenu=null;render();return}
   if(a==='api-open'){AXC.apiOpen=!AXC.apiOpen;AXC.apiErr='';render();return}
   if(a==='api-save'){axApiSave();return}
+  if(a==='ax-login'){axLogin();return}
+  if(a==='acct-open'){UI.drAcctOpen=!UI.drAcctOpen;if(!UI.drAcctOpen){AXC.loginErr='';AXC.loginMsg=''}axStatus(true);render();return}
+  if(a==='acct-tog'){AXC.accts=AXC.accts||{};AXC.accts[v]=!AXC.accts[v];render();return}
+  if(a==='acct-del'){axAcctDel(v);return}
+  if(a==='web-open'){AXC.webOpen=!AXC.webOpen;AXC.webErr='';render();return}
+  if(a==='web-save'){axWebSave();return}
   if(a==='api-clear'){axApiClear();return}
   if(roView('drawings'))return;
   if(a==='sync'){axSync(false);return}
