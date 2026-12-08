@@ -87,7 +87,9 @@ export function readSearch(text) {
 // discipline names builders use for electrical work (and its parts: lighting, power, communications, security, fire detection)
 export const ELEC_DISC = /\belec|\blighting\b|\bpower\b|\bcomm?s\b|communication|\btelecom|\bdata\b|security|\bcctv\b|access\s*control|fire\s*(detect|alarm|indicat)|\bewis\b|\bnbn\b|\bmatv\b|\b(elv|lv|hv)\b/i;
 const ELEC_WORDS = /\belectrical\b|\blighting\b|\bpower\b|switch\s*board|\bsingle\s*line\b|\bSLD\b|\bcomms\b|communications|\bsecurity\b|\bcctv\b|fire\s*(detection|alarm|indication)|\bewis\b|\bnbn\b|\bmatv\b|reticulation|cable\s*(tray|ladder|route)|\bsub-?mains?\b|distribution\s*board/i;
-const DRAW_TYPE = /draw|dwg|sketch|\bplans?\b|diagram|schem|layout|elevation|section|detail|shop/i;
+const DRAW_TYPE_RE = /draw|dwg|sketch|\bplans?\b|diagram|schem|layout|elevation|section|detail|shop/i;
+const NOT_DRAW = /inspection|test\s*plan|\bitp\b|management\s*plan|quality\s*plan|safety|method|program|schedule/i;
+const DRAW_TYPE = { test: (v) => DRAW_TYPE_RE.test(v) && !NOT_DRAW.test(v) };
 export const DEF_PRE = ['E', 'EL', 'ELE', 'ELEC'];
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const lc = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -345,17 +347,18 @@ export async function runAuto(deps, budgetMs = 150000) {
 
 
 // how many documents each discipline and each document type has in a project (a check run by the scheduler's key)
-async function countOf(deps, prj, q) {
-  const P = new URLSearchParams({ return_fields: 'docno', search_type: 'PAGED', page_size: '1', page_number: '1', show_document_history: 'false' }); if (q) P.set('search_query', q);
-  const r = await deps.ax.get(`/api/projects/${enc(prj)}/register?${P}`); if (r.status !== 200) return { err: r.status }; return readSearch(r.text).total;
+async function countOf(deps, prj, q, fields) {
+  const P = new URLSearchParams({ return_fields: fields.join(','), search_type: 'PAGED', page_size: '25', page_number: '1', sort_field: 'docno', sort_direction: 'ASC', show_document_history: 'false', sanitizeInvalidXmlCharacters: 'true' }); if (q) P.set('search_query', q);
+  const r = await deps.ax.get(`/api/projects/${enc(prj)}/register?${P}`); if (r.status !== 200) return { err: r.status, why: readError(r.text) }; return readSearch(r.text).total;
 }
 export async function facets(deps, prj) {
   if (!/^\d{1,20}$/.test(prj)) throw new Error('Bad project.');
   const sc = await axSchema(deps, prj); const disc = sc.discipline ? sc.discipline.values.map((v) => v.v) : []; const types = sc.doctype ? sc.doctype.values.map((v) => v.v) : [];
   const dq = types.filter((v) => DRAW_TYPE.test(v)).map((d) => `doctype:"${qv(d)}"`).join(' OR ');
-  const out = { all: await countOf(deps, prj, ''), drawTypes: types.filter((v) => DRAW_TYPE.test(v)), otherTypes: types.filter((v) => !DRAW_TYPE.test(v)), byType: {}, byDisc: {} };
-  for (const t of types) out.byType[t] = await countOf(deps, prj, `doctype:"${qv(t)}"`);
-  for (const d of disc) out.byDisc[d] = { all: await countOf(deps, prj, `discipline:"${qv(d)}"`), drawing: dq ? await countOf(deps, prj, `discipline:"${qv(d)}" AND (${dq})`) : null };
+  const F = returnFields(sc); const c = (q) => countOf(deps, prj, q, F);
+  const out = { all: await c(''), drawTypes: types.filter((v) => DRAW_TYPE.test(v)), otherTypes: types.filter((v) => !DRAW_TYPE.test(v)), byType: {}, byDisc: {} };
+  for (const t of types) out.byType[t] = await c(`doctype:"${qv(t)}"`);
+  for (const d of disc) out.byDisc[d] = { all: await c(`discipline:"${qv(d)}"`), drawing: dq ? await c(`discipline:"${qv(d)}" AND (${dq})`) : null };
   return out;
 }
 
