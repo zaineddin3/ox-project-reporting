@@ -107,6 +107,8 @@ export function preHit(no, pre) {
   const al = pre.map((p) => p.replace(/[^A-Z0-9]/g, '')).filter(Boolean); if (!al.length) return false;
   return new RegExp(`(^|[-_.\\s])(${al.map(reEsc).join('|')})[-_.\\s]?(\\d|DWG|DR\\b|SK\\d|SD\\b)`).test(n) || al.some((p) => n.startsWith(p + '-') || n.startsWith(p + '_'));
 }
+// tender issues (status "For Tender", "Tender", "Issued for Tender"…) aren't the latest drawings to build from, so they're left out
+export const TENDER = /tender/i;
 export const keepType = (d, rule) => rule.types === 'all' || !d.type || DRAW_TYPE.test(d.type) || rule.dtsL.includes(lc(d.type));
 export function isElec(d, rule) {
   const disc = lc(d.disc);
@@ -191,12 +193,13 @@ export async function findDrawings(deps, prj, schema, rule, deadline) {
     try { const r2 = await searchAll(deps, prj, t.q, fields, deadline); res.docs.push(...r2.docs.filter((d) => preHit(d.no, rule.pre))); res.part = res.part || r2.part; } catch (e) { if (e.status !== 400) throw e; }
   }
   const seen = new Set(); const keep = [];
-  for (const d of res.docs) { if (seen.has(d.axid)) continue; seen.add(d.axid); if (!keepType(d, rule)) continue; const el = isElec(d, rule); if (el || rule.scope === 'all') keep.push({ ...d, el: el ? 1 : 0 }); }
+  let tender = 0;
+  for (const d of res.docs) { if (seen.has(d.axid)) continue; seen.add(d.axid); if (TENDER.test(d.status || '')) { tender++; continue; } if (!keepType(d, rule)) continue; const el = isElec(d, rule); if (el || rule.scope === 'all') keep.push({ ...d, el: el ? 1 : 0 }); }
   const pdf = (d) => /\.pdf$/i.test(d.fname || '') || /pdf/i.test(d.ftype || '');
   const nos = new Set(keep.filter(pdf).map((d) => lc(d.no))); const tr = new Set(keep.filter(pdf).map((d) => lc(d.title) + '|' + lc(d.rev)));
   const cad = (d) => !pdf(d) && !!d.fname && (nos.has(lc(d.no).replace(/[-_.\s]*(dwg|cad|dxf|rvt|native)$/i, '')) || (!!d.title && tr.has(lc(d.title) + '|' + lc(d.rev))));
   const out = keep.filter((d) => !cad(d));
-  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind, cad: keep.length - out.length };
+  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind, cad: keep.length - out.length, tender };
 }
 
 /* ---------- keeping the job's drawings ---------- */
@@ -279,7 +282,7 @@ export async function syncJob(deps, job, o = {}) {
     const changed = (st0.scope || 'elec') !== rule.scope || !!(set.at && st0.ok && set.at > st0.ok);
     const safe = !F.part && (found.size >= mine.length * 0.5 || mine.length <= 10 || changed);
     for (const [id, d] of (safe ? gone : other)) { if (d.file && d.file.id) delFiles.push(d.file.id); if (!found.has(id)) drop.push(id); }
-    st.n = found.size; st.nel = F.docs.filter((d) => d.el).length; st.scope = rule.scope; st.cad = F.cad || 0; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
+    st.n = found.size; st.nel = F.docs.filter((d) => d.el).length; st.scope = rule.scope; st.cad = F.cad || 0; st.tender = F.tender || 0; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
     st.discs = rule.allDisc.slice(0, 60); st.picked = rule.discs; st.auto = !Array.isArray(set.discs);
     st.kept = !safe && gone.length > other.length ? gone.length - other.length : 0;
     st.added = added; st.revised = revised; st.removed = drop.length;
@@ -340,6 +343,22 @@ export async function runAuto(deps, budgetMs = 150000) {
   return { jobs: out };
 }
 
+
+// how many documents each discipline and each document type has in a project (a check run by the scheduler's key)
+async function countOf(deps, prj, q) {
+  const P = new URLSearchParams({ return_fields: 'docno', search_type: 'PAGED', page_size: '1', page_number: '1', show_document_history: 'false' }); if (q) P.set('search_query', q);
+  const r = await deps.ax.get(`/api/projects/${enc(prj)}/register?${P}`); if (r.status !== 200) return { err: r.status }; return readSearch(r.text).total;
+}
+export async function facets(deps, prj) {
+  if (!/^\d{1,20}$/.test(prj)) throw new Error('Bad project.');
+  const sc = await axSchema(deps, prj); const disc = sc.discipline ? sc.discipline.values.map((v) => v.v) : []; const types = sc.doctype ? sc.doctype.values.map((v) => v.v) : [];
+  const dq = types.filter((v) => DRAW_TYPE.test(v)).map((d) => `doctype:"${qv(d)}"`).join(' OR ');
+  const out = { all: await countOf(deps, prj, ''), drawTypes: types.filter((v) => DRAW_TYPE.test(v)), otherTypes: types.filter((v) => !DRAW_TYPE.test(v)), byType: {}, byDisc: {} };
+  for (const t of types) out.byType[t] = await countOf(deps, prj, `doctype:"${qv(t)}"`);
+  for (const d of disc) out.byDisc[d] = { all: await countOf(deps, prj, `discipline:"${qv(d)}"`), drawing: dq ? await countOf(deps, prj, `discipline:"${qv(d)}" AND (${dq})`) : null };
+  return out;
+}
+
 /* ---------- requests from the app ---------- */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 export async function handle(req, deps) {
@@ -347,8 +366,10 @@ export async function handle(req, deps) {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const cron = req.headers.get('x-cron-key') || '';
   if (cron) {
+    const b0 = await req.clone().json().catch(() => null);
     const ok = await deps.cronKey().catch(() => '');
     if (!ok || cron !== ok) return json({ error: 'Not allowed.' }, 403);
+    if (b0 && b0.action === 'facets') { try { return json(await facets(deps, String(b0.prj || ''))); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 400); } }
     try { return json(await runAuto(deps)); } catch (e) { await deps.ax.error(String((e && e.message) || e)).catch(() => {}); return json({ error: String((e && e.message) || e).slice(0, 300) }, 500); }
   }
   const jwt = String(req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
