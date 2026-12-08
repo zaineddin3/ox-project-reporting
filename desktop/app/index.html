@@ -1168,6 +1168,13 @@ const phys=p=>{if(p.startsWith('projects/')||p.startsWith('company/'))return p;r
 const projName=(id=PID)=>PROJ[id]?.name||(id===PID?S.info.name:'')||(id==='main'?'Project 1':'New project');
 const physColl=n=>PID==='main'?n:'p/'+PID+'/'+n;
 const pending={}, inflight={}, latest={}, latestAt={}, flushAt={}, deleted=new Set(), exists=new Set();
+/* Saving and live updates can cross: a read that started before your save reached the database can come back after it, holding the
+   document as it was before your typing. So a read carries the time it started (at), and a document read before your last save of it
+   finished (writeEnd) is never put over what you have: the list is read again instead, after the save. collAt: the newest read so far
+   (an older one that comes back late is ignored); stale: documents left out for being older than what you have. */
+const writeEnd={}, collAt={}, stale={}, RESYNC={};
+function resyncSoon(name){if(!db||!db.refresh)return;clearTimeout(RESYNC[name]);RESYNC[name]=setTimeout(()=>{
+  if([...Object.keys(pending),...Object.keys(inflight).filter(k=>inflight[k])].some(k=>k.startsWith(name+'/'))){return}db.refresh(physColl(name))},400)}
 const aptQueue={};
 const isDirty=p=>!!pending[p]||!!inflight[p];
 function setSave(state,msg){
@@ -1209,8 +1216,9 @@ async function flush(p){
     setSave('error',e&&e.code==='quota_exceeded'?'Storage full':e&&e.code==='invalid_argument'?'You can view but not edit':'Save failed — retrying on next edit');
     inflight[p]--;return;
   }
-  inflight[p]--;let got=false;
-  if(!isDirty(p)&&latest[p]&&latestAt[p]>flushAt[p]&&!p.startsWith('variations/')&&!p.startsWith('orders/')&&!p.startsWith('procurement/')&&!p.startsWith('msod/')&&!p.startsWith('estimates/')&&!p.startsWith('site/')&&!localSame(p,latest[p])){applyDoc(p,latest[p]);got=true}
+  inflight[p]--;writeEnd[p]=Date.now();let got=false;
+  if(db&&db.refresh){if(!isDirty(p)&&stale[p]){delete stale[p];resyncSoon(p.split('/')[0])}}
+  else if(!isDirty(p)&&latest[p]&&latestAt[p]>flushAt[p]&&!p.startsWith('variations/')&&!p.startsWith('orders/')&&!p.startsWith('procurement/')&&!p.startsWith('msod/')&&!p.startsWith('estimates/')&&!p.startsWith('site/')&&!localSame(p,latest[p])){applyDoc(p,latest[p]);got=true}
   if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean))setSave('saved');
   if(got||!(p==='project/claim'&&UI.view==='claim'))scheduleRender();
 }
@@ -1228,22 +1236,28 @@ function applyDoc(p,data){
 function onColl(name,snap){
   if(name==='tasks'&&!onColl.tk){onColl.tk=1;setTimeout(()=>{if(UI.view==='labour'||UI.view==='progress'){collapseAllTasks(UI.view);scheduleRender(0)}},0)}
   const mapKey={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',estimates:'ests',drawings:'dwgs',site:'site',notes:'notes',itpx:'itpx',dwgreg:'dreg'}[name];if(name==='estimates')CALC.loaded=true;
+  const at=snap.at||0;if(at){if(at<(collAt[name]||0))return;collAt[name]=at}
+  const old=p=>!!at&&at<(writeEnd[p]||0);let skipped=false;
   const seen=new Set();
   const next={};let onlyMic=name==='project';let changed=false;
   for(const d of snap.docs){
     const p=name+'/'+d.id;seen.add(p);exists.add(p);const data=d.data();
+    /* read before your last save of it finished: what you have is newer */
+    if(old(p)){if(mapKey&&S[mapKey][d.id])next[d.id]=S[mapKey][d.id];else if(mapKey){next[d.id]=clone(data);changed=true}if(!localSame(p,data)){stale[p]=true;skipped=true}continue}
     /* the same as last time (the refresh every minute, or nothing new): nothing to redraw */
     let same=false;try{same=latest[p]!==undefined&&JSON.stringify(latest[p])===JSON.stringify(data)}catch(e){}
     if(onlyMic&&d.id!=='invcheck'&&!same)onlyMic=false;
-    latest[p]=data;latestAt[p]=Date.now();
+    latest[p]=data;latestAt[p]=at||Date.now();
     if(deleted.has(p))continue;
+    if(!isDirty(p))delete stale[p];else if(!same&&!localSame(p,data))stale[p]=true;
     if(mapKey){const cur=S[mapKey][d.id];if(cur&&(isDirty(p)||same))next[d.id]=cur;else{next[d.id]=clone(data);changed=true}}
     /* a save of yours coming back is already what you have */
     else if(!isDirty(p)&&!same&&!localSame(p,data)){applyDoc(p,data);changed=true}
   }
+  if(skipped)resyncSoon(name);
   for(const p of [...deleted])if(p.startsWith(name+'/')&&!seen.has(p))deleted.delete(p);
   if(mapKey){
-    for(const id in S[mapKey]){const p=name+'/'+id;if(!(id in next)){if(isDirty(p))next[id]=S[mapKey][id];else changed=true}}
+    for(const id in S[mapKey]){const p=name+'/'+id;if(!(id in next)){if(isDirty(p)||old(p))next[id]=S[mapKey][id];else changed=true}}
     S[mapKey]=next;
   }
   if(name==='orders')setTimeout(invAddFixAll,0);
@@ -4456,12 +4470,14 @@ function pcVarLines(v){const bu=v&&v.bu;if(!bu||!Array.isArray(bu.lines)||!bu.li
   for(const [i,l] of bu.lines.entries()){const h=vbHead(l);if(h){if(h===1)hd=String(l.item||'').trim();continue}if(kindOf(l)!=='L')continue;const q=num(l.qty),m=q*matOf(l),hh=q*effH(l),mk=1+MKS[i].pct/100;
     const sell=(m<0?m:m*mk)+(hh<0?hh*num(crRate(r,'l')):hh*num(r.sl));if(Math.abs(sell)<0.005)continue;out.push({bid:l.id||String(out.length),desc:(hd?hd+' – ':'')+(String(l.item||'').trim()||'Line'),sum:Math.round(sell*100)/100})}
   const tot=vNums(v).sell;const rest=Math.round((tot-out.reduce((a,x)=>a+x.sum,0))*100)/100;if(Math.abs(rest)>=0.01)out.push({bid:'_other',desc:'Supervision, project management & other',sum:rest});return out}
-function pcVarSync(l){const v=l&&l.vid&&S.vars[l.vid];if(!v)return false;const L=pcVarLines(v);const before=JSON.stringify(l.subs||null);
-  if(!L){if(l.vsubs&&pcHasSubs(l)){const x=pcLine(l);l.pct=x.sum?String(Math.round(x.claimed/x.sum*1e8)/1e6):'';l.prev=String(Math.round(x.prev*100)/100);delete l.subs;delete l.vsubs}return before!==JSON.stringify(l.subs||null)}
+/* compared key order aside: the copy from the database comes back with its keys in another order, which isn’t a change
+   (it used to save the claim again every time it came in, and two open copies could then undo each other’s typing) */
+function pcVarSync(l){const v=l&&l.vid&&S.vars[l.vid];if(!v)return false;const L=pcVarLines(v);const before=canonJSON(l.subs||null);
+  if(!L){if(l.vsubs&&pcHasSubs(l)){const x=pcLine(l);l.pct=x.sum?String(Math.round(x.claimed/x.sum*1e8)/1e6):'';l.prev=String(Math.round(x.prev*100)/100);delete l.subs;delete l.vsubs}return before!==canonJSON(l.subs||null)}
   const old=Object.fromEntries((pcHasSubs(l)?l.subs:[]).map(q=>[q.bid,q]));const first=!pcHasSubs(l);const tot=L.reduce((a,x)=>a+x.sum,0)||1;const ref=String(l.ref||v.ref||'').trim();
   l.subs=L.map((x,i)=>{const o=old[x.bid];const q={id:o?o.id:uid('q'),bid:x.bid,item:(ref?ref+'.':'')+(i+1),desc:x.desc,sum:String(x.sum)};
     if(o){q.pct=o.pct??'';q.prev=o.prev??'';q.apct=o.apct??''}else if(first){q.pct=l.pct??'';q.prev=num(l.prev)?String(Math.round(num(l.prev)*x.sum/tot*100)/100):'';q.apct=l.apct??''}else{q.pct='';q.prev='';q.apct=''}return q});
-  l.vsubs=1;l.sum=String(Math.round(L.reduce((a,x)=>a+x.sum,0)*100)/100);return before!==JSON.stringify(l.subs)}
+  l.vsubs=1;l.sum=String(Math.round(L.reduce((a,x)=>a+x.sum,0)*100)/100);return before!==canonJSON(l.subs)}
 function pcVarSyncAll(){if(pcLocked())return;const d=claimDoc();let ch=false;for(const l of [...d.av,...d.pv])if(pcVarSync(l))ch=true;if(ch)persist('project/claim')}
 function pcSubRows(si,li,l,k0,ind){const n=l.subs.length;return l.subs.map((q,qi)=>{const x=pcLine(q);const k='pcl|c|'+si+'|'+li+'.'+qi+'|';const sum=x.sum;
   return `<tr class="pc-subl"><td style="width:86px;white-space:nowrap"><span class="mvbtns"><button class="mv" data-act="pc-qmove" data-s="${si}" data-v="${li}" data-q="${qi}" data-d="-1" aria-label="Move up" ${qi===0?'disabled':''}>▲</button><button class="mv" data-act="pc-qmove" data-s="${si}" data-v="${li}" data-q="${qi}" data-d="1" aria-label="Move down" ${qi===n-1?'disabled':''}>▼</button></span>${delBtn('pcl','c.'+si,li+'.'+qi,'Remove')}${pcKindSel(si,li+'.'+qi,'sub')}</td>
@@ -9815,7 +9831,7 @@ function makeSbDb(sb){
         await cacheRow(x.p,x.data,x.del);await offDel('outbox',U()+x.p);sent++;colls.add(x.coll)}catch(e){if(offIsNet(e))break;console.error('offline change not saved',x.p,e);await offDel('outbox',U()+x.p)}}}
     finally{OFF.busy=false}await offCount();for(const c of colls)bump(c);if(sent)offPhotoDrain()}
   addEventListener('online',()=>{drain();offPhotoDrain()});addEventListener('offline',()=>offCount());setInterval(()=>{if(OFF.n)drain()},30000);setInterval(()=>{if(navigator.onLine!==false)offPhotoDrain()},20000);setTimeout(()=>{offCount();drain();offPhotoDrain()},1500);
-  async function emit(c){const L=listeners[c];if(!L||!L.size)return;try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false}};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){for(const f of L)f.err&&f.err(e)}}
+  async function emit(c){const L=listeners[c];if(!L||!L.size)return;const at=Date.now();try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false},at};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){for(const f of L)f.err&&f.err(e)}}
   const timers={};const bump=c=>{clearTimeout(timers[c]);timers[c]=setTimeout(()=>emit(c),120)};
   sb.channel('docs-all').on('postgres_changes',{event:'*',schema:'public',table:T},pl=>{const p=(pl.new&&pl.new.path)||(pl.old&&pl.old.path);if(p)bump(parent(p))}).subscribe();
   setInterval(()=>{for(const c in listeners)if(listeners[c].size)emit(c)},60000);
@@ -9829,7 +9845,8 @@ function makeSbDb(sb){
       async delete(){if(OFF.n||navigator.onLine===false)return queue(p,null,true);try{const {error}=await sb.from(T).delete().eq('path',p);if(error)throw error}catch(e){if(offIsNet(e))return queue(p,null,true);throw e}cacheRow(p,null,true)},
       async get(){const {data}=await sb.from(T).select('data').eq('path',p).maybeSingle();return {id:p.split('/').pop(),exists:!!data,data:()=>data&&data.data}}
     }},
-    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);emit(c);return ()=>listeners[c].delete(f)}}}
+    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);emit(c);return ()=>listeners[c].delete(f)}}},
+    refresh(c){bump(c)}
   };
 }
 /* photos taken without signal (site diary and Progress) upload by themselves once the signal is back.
@@ -10201,13 +10218,13 @@ function makeMcpDb(mcp){
     let body=txt;const ce=txt.lastIndexOf('</untrusted-data-');if(ce>=0){const os=txt.lastIndexOf('<untrusted-data-',ce);const oe=os>=0?txt.indexOf('>',os):-1;if(oe>0&&oe<ce)body=txt.slice(oe+1,ce)}body=body.trim();
     if(!body)return [];try{const v=JSON.parse(body);return Array.isArray(v)?v:[]}catch(e){if(/error/i.test(body))throw {code:'tool_error',message:body.slice(0,200)};return []}}
   const listeners={},sig={};let want=new Set(),timer=null;
-  const snap=rows=>{const docs=rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data}));return {docs,metadata:{fromCache:false,hasPendingWrites:false},size:docs.length,empty:!docs.length}};
+  const snap=(rows,at)=>{const docs=rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data}));return {docs,metadata:{fromCache:false,hasPendingWrites:false},size:docs.length,empty:!docs.length,at}};
   const BIGC=c=>/(^|\/)dwgreg$/.test(c);
-  async function fetchColls(cs){if(!cs.length)return;const small=cs.filter(c=>!BIGC(c));const rows=small.length?await q(`select path, coll, data from public.docs where coll in (${small.map(lit).join(',')})`):[];
+  async function fetchColls(cs){if(!cs.length)return;const at=Date.now();const small=cs.filter(c=>!BIGC(c));const rows=small.length?await q(`select path, coll, data from public.docs where coll in (${small.map(lit).join(',')})`):[];
     for(const c of cs.filter(BIGC))for(let off=0;;off+=1500){const part=await q(`select path, coll, data from public.docs where coll = ${lit(c)} order by path limit 1500 offset ${off}`);rows.push(...part);if(part.length<1500)break}
     const by={};for(const c of cs)by[c]=[];for(const r of rows)if(by[r.coll])by[r.coll].push({path:r.path,data:typeof r.data==='string'?JSON.parse(r.data):r.data});
     if(cs.includes('projects'))diag('projects rows',by.projects.length);
-    for(const c of cs){const L=listeners[c];if(L)for(const f of L)f.next(snap(by[c]))}}
+    for(const c of cs){const L=listeners[c];if(L)for(const f of L)f.next(snap(by[c],at))}}
   function bump(c){want.add(c);clearTimeout(timer);timer=setTimeout(()=>{const cs=[...want].filter(x=>listeners[x]&&listeners[x].size);want=new Set();fetchColls(cs).catch(e=>{console.error(e);for(const x of cs)for(const f of listeners[x]||[])f.err&&f.err(e)})},80)}
   async function poll(){const cs=Object.keys(listeners).filter(c=>listeners[c].size);if(!cs.length||document.hidden)return;
     try{const rows=await q(`select coll, count(*)::int as n, max(updated_at)::text as t from public.docs where coll in (${cs.map(lit).join(',')}) group by coll`);
@@ -10225,7 +10242,8 @@ function makeMcpDb(mcp){
       async delete(){await q(`delete from public.docs where path = ${lit(p)}`);after(parent(p))},
       async get(){const r=await q(`select data from public.docs where path = ${lit(p)}`);const d=r[0]&&(typeof r[0].data==='string'?JSON.parse(r[0].data):r[0].data);return {id:p.split('/').pop(),exists:!!d,data:()=>d||null}}
     }},
-    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);bump(c);return ()=>listeners[c].delete(f)}}}
+    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);bump(c);return ()=>listeners[c].delete(f)}}},
+    refresh(c){bump(c)}
   }}
 /* ---------- Notes: the project's notebook, laid out like OneNote ----------
    Coloured section tabs across the top, the section's pages down the side, and the open page: its title, the date and time it was
