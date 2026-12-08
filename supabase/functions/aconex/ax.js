@@ -372,6 +372,7 @@ export async function handle(req, deps) {
     const b0 = await req.clone().json().catch(() => null);
     const ok = await deps.cronKey().catch(() => '');
     if (!ok || cron !== ok) return json({ error: 'Not allowed.' }, 403);
+    if (b0 && b0.action === 'list') { try { const sc = await axSchema(deps, String(b0.prj)); const r = await searchAll(deps, String(b0.prj), String(b0.q || ''), returnFields(sc), deps.now() + 60000); return json({ total: r.total, docs: r.docs.slice(0, +b0.n || 80).map((d) => ({ no: d.no, title: d.title, rev: d.rev, type: d.type, disc: d.disc, status: d.status, fname: d.fname, ftype: d.ftype, trk: d.trk })) }); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 400); } }
     if (b0 && b0.action === 'facets') { try { return json(await facets(deps, String(b0.prj || ''))); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 400); } }
     try { return json(await runAuto(deps)); } catch (e) { await deps.ax.error(String((e && e.message) || e)).catch(() => {}); return json({ error: String((e && e.message) || e).slice(0, 300) }, 500); }
   }
