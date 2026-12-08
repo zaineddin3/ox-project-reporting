@@ -638,6 +638,14 @@ span.po-attl{display:inline-flex;width:auto}
 .td-t th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--line);background:var(--soft)}
 .td-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .td-t .td-c{width:44px;text-align:center}
+.td-mv{display:flex;flex-direction:column;align-items:center;gap:1px}
+.td-mvb{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:5px;width:26px;height:20px;padding:0;font-size:10px;line-height:1;cursor:pointer}
+.td-mvb:hover{color:var(--ink);border-color:var(--muted)}.td-mvb:focus-visible{outline:2px solid var(--accent,#b0541c);outline-offset:1px}
+.td-gh .td-mvb{width:24px;height:24px}
+.td-grip{cursor:grab;color:var(--muted);font-size:14px;line-height:1;padding:0 2px;user-select:none}.td-grip:active{cursor:grabbing}
+tr.td-dragging{opacity:.45}tr.td-over-a td{box-shadow:inset 0 2px 0 var(--accent,#b0541c)}tr.td-over-b td{box-shadow:inset 0 -2px 0 var(--accent,#b0541c)}
+@media (pointer:coarse){.td-grip{display:none}.td-mvb{width:34px;height:28px;font-size:12px}}
+
 .td-chk{width:18px;height:18px;accent-color:var(--good);cursor:pointer;margin-top:1px}
 .td-task{min-width:220px;width:30%}
 .td-when{white-space:nowrap;width:120px}
@@ -657,7 +665,7 @@ textarea.td-in{resize:none;overflow:hidden;min-height:2.6em}
   .td-t tr{position:relative;padding:8px 8px 8px 40px;border-bottom:1px solid var(--line)}
   .td-t td{border:0;padding:1px 0}.td-t td.td-c{position:absolute;left:8px;top:9px;width:auto}
   .td-when{white-space:normal}.td-task,.td-why{min-width:0}
-  .td-edrow td{padding:3px 0}
+  .td-edrow td{padding:3px 0}.td-t tr.td-edrow{padding-left:52px}
 }
 /* Notes: drawing */
 .nb-edwrap{position:relative;flex:1;display:flex;flex-direction:column;cursor:text}
@@ -1338,6 +1346,10 @@ function calc(){syncTasks();
   let lSpentX=0,lFcX=0;/* % complete: hours spent ÷ forecast hours at completion, leaving out Management & supervision (time on site, not installed work) and Downtime & defects */const DT=DT_TASK();
   for(const t of TASK_IDS){const c=taskCalc(t);lEst+=c.est;lSpent+=c.spent;lFc+=c.fc;lEarned+=c.earned;if(t!==VH_TASK&&t!==DT){lSpentX+=c.spent;lFcX+=c.fc}}
   const otherHrs=num(S.info.otherHrs);lSpent+=otherHrs;lFc+=otherHrs;
+  /* labour hours spent vs forecast at completion: the same hours as "Labour hours against tender" on the Overview: the hours
+     actually worked (labour cost log and site diary; the hours spent in tasks when there are none) over the forecast hours at
+     completion (actual + hours to go), never less than the hours already worked. hLow: the tasks' forecast is below them */
+  const LTh=logTotals().hrs;const hAct=LTh||lSpent,hFc=Math.max(lFc,hAct),hSrc=LTh?'log':'tasks',hLow=lFc<hAct-0.5;
   const labAct=lSpent*rate,labFc=lFc*rate;
   const other=num(S.info.otherCost);
   const fcCost=matFc+labFc+other;
@@ -1346,7 +1358,7 @@ function calc(){syncTasks();
   const gp=revised-fcCost;const TR=tradeIds().map(aptCalc);const subTotal=TR.reduce((a,x)=>a+x.total,0),subClaimed=TR.reduce((a,x)=>a+x.claimed,0);
   return {contract,pcSum,vApp,vUn,vRej,vProfit,vCount,revised,poTotal,matInv,matAnt,matFc,ret,rate,lEst,lSpent,lFc,lEarned,labAct,labFc,other,fcCost,costToDate,labLog,labCostToDate,otherToDate,
     invoiced,retention,gp,gpPct:revised?gp/revised:0,leftInvoice:revised-invoiced,leftSpend:Math.max(lFc-lSpent,0)*rate+leftPO+matAnt,labHrsToGo:Math.max(lFc-lSpent,0),leftPO,marginToDate:invoiced-costToDate,pctInv:revised?invoiced/revised:0,
-    trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,pctHrs:lFcX?Math.min(lSpentX/lFcX,1):0,pctSub:subTotal?subClaimed/subTotal:0};
+    trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,hAct,hFc,hSrc,hLow,hTaskFc:lFc,pctHrs:hFc?Math.min(hAct/hFc,1):0,pctSub:subTotal?subClaimed/subTotal:0};
 }
 function months(){
   let st=projStartMonth()||S.cash.start;if(!/^\d{4}-\d{2}$/.test(st||'')){const d=new Date();st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -1497,8 +1509,11 @@ function completionMeasures(c){/* Downtime & defects is left out of % complete: 
   const dx=taskCalc(DT_TASK());const dS=dx.spent*c.rate,dF=dx.fc*c.rate;const cn=Math.max(c.costToDate-dS,0),cd=Math.max(c.fcCost-dF,0);const dtl=dF>0.005;
   return [['cost','Cost incurred vs forecast final cost'+(dtl?' (without downtime & defects)':''),cd,cd?Math.min(cn/cd,1):0,`${money(cn)} of ${money(cd)}`],
     ['inv','Invoiced vs revised contract',c.revised,c.pctInv,`${money(c.invoiced)} of ${money(c.revised)}`],
-    ['hrs','Labour hours spent vs forecast at completion',c.lFcX,c.pctHrs,`${hrs(c.lSpentX)} of ${hrs(c.lFcX)} hrs`],
+    ['hrs','Labour hours spent vs forecast at completion',c.hFc,c.pctHrs,hrsLine(c)],
     ['sub','Subcontractor work claimed',c.subTotal,c.pctSub,`${money(c.subClaimed)} of ${money(c.subTotal)}`]]}
+/* "6,390 of 43,067 hrs (labour cost log)", and a warning when the hours worked are past the tasks' own forecast */
+const hrsSrc=c=>c.hSrc==='log'?'from the labour cost log':'from hours spent in tasks';
+const hrsLine=(c,o={})=>`${hrs(c.hAct)} of ${hrs(c.hFc)} hrs`+(o.src===false?'':` (${hrsSrc(c)})`)+(c.hLow&&c.hAct>0?` · more than the tasks’ forecast of ${hrs(c.hTaskFc)} hrs: update % complete on the Progress tab`:'');
 function overallPct(){const m=completionMeasures(calc()).find(x=>x[2]>0);return m?{v:pct(m[3]),l:m[1]}:{v:'—',l:'No figures yet'}}
 /* Overview → PDF summary for printing or sending */
 async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
@@ -1518,7 +1533,7 @@ async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error
   /* completion */
   const J=jobComp(c);const ids=tradeIds();
   T('Completion',['Measure','% complete','Detail'],[['Job completion',J.tot?P(J.pct):'—','Labour (without management & supervision and downtime & defects) and subcontractors, weighted by value'],
-    ...completionMeasures(c).filter(m=>m[2]>0).map(m=>[m[1],P(m[3]),m[4]]),['Labour & tasks',c.lFcX?P(c.pctHrs):'—',c.lFcX?`${H(c.lSpentX)} hrs spent of ${H(c.lFcX)} forecast`:''],
+    ...completionMeasures(c).filter(m=>m[2]>0).map(m=>[m[1],P(m[3]),m[4]]),['Labour & tasks',c.hFc?P(c.pctHrs):'—',c.hFc?`${H(c.hAct)} hrs spent of ${H(c.hFc)} forecast`:''],
     ...c.trades.map((a,i)=>[a.name||'Untitled trade',a.total?P(a.claimed/a.total):'—',a.total?`${m2(a.claimed)} of ${m2(a.total)} claimed`:''])],{columnStyles:{0:{cellWidth:62},1:{...R,cellWidth:24}}});
   /* tasks */
   const tr=TASK_IDS.map((t,i)=>({i,x:taskCalc(t),t})).filter(r=>r.x.est||r.x.spent);
@@ -1535,30 +1550,27 @@ async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error
   const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,'Project summary',`page ${i} of ${n}`].filter(Boolean).join(' · '),W/2,290,{align:'center'});doc.setTextColor(0)}
   const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - Project summary ${todayISO()}.pdf`;
   try{await downloads.save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}catch(e){console.error(e);setSave('error','Could not make the summary PDF')}}
-function jobComp(c){const lv=c.lFcX*c.rate,sv=c.subTotal,le=c.lFcX*c.pctHrs*c.rate,se=c.subClaimed,tot=lv+sv;return {lv,sv,le,se,tot,pct:tot?(le+se)/tot:0}}
-function jobTile(c){const J=jobComp(c);return `<button type="button" class="kpi jtile go" data-act="ov-go" data-v="overview" data-to="ov-break" aria-label="Job completion: show the breakdown by trade and task" title="Weighted by value: labour hours spent × labour rate plus subcontractor work claimed, over forecast labour value at completion plus total subcontract value (Management &amp; supervision and downtime &amp; defects left out)"><span class="l">Job completion · labour & tasks + subcontractors</span><span class="v">${J.tot?pct(J.pct):'—'}</span><span class="d">${J.tot?`Labour & tasks ${c.lFcX?pct(c.pctHrs,0):'—'} · Subcontractors ${c.subTotal?pct(c.pctSub,0):'—'}`:'No labour estimates or subcontract values yet'}</span></button>`}
+function jobComp(c){const lv=c.hFc*c.rate,sv=c.subTotal,le=c.hFc*c.pctHrs*c.rate,se=c.subClaimed,tot=lv+sv;return {lv,sv,le,se,tot,pct:tot?(le+se)/tot:0}}
+function jobTile(c){const J=jobComp(c);return `<button type="button" class="kpi jtile go" data-act="ov-go" data-v="overview" data-to="ov-break" aria-label="Job completion: show the breakdown by trade and task" title="Weighted by value: labour hours spent × labour rate plus subcontractor work claimed, over forecast labour value at completion plus total subcontract value"><span class="l">Job completion · labour & tasks + subcontractors</span><span class="v">${J.tot?pct(J.pct):'—'}</span><span class="d">${J.tot?`Labour & tasks ${c.hFc?pct(c.pctHrs,0):'—'} · Subcontractors ${c.subTotal?pct(c.pctSub,0):'—'}`:'No labour estimates or subcontract values yet'}</span></button>`}
 /* job completion, then one tile for Labour & tasks and one for each subcontractor (a new subcontractor gets its own tile automatically) */
 function jobRow(c){
   const bar=v=>`<div class="bar"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div>`;
-  const lab=`<button type="button" class="kpi jtile go" data-jt="labour" data-act="ov-go" data-v="labour" aria-label="Open Labour &amp; tasks"><span class="l">Labour &amp; tasks</span><span class="v">${c.lFcX?pct(c.pctHrs):'—'}</span>${c.lFcX?bar(c.pctHrs):''}<span class="d">${c.lFcX?`${hrs(c.lSpentX)} hrs spent of ${hrs(c.lFcX)} forecast at completion`:'No task estimates yet'}</span><span class="d">Management &amp; supervision and downtime &amp; defects left out</span></button>`;
+  const lab=`<button type="button" class="kpi jtile go" data-jt="labour" data-act="ov-go" data-v="labour" aria-label="Open Labour &amp; tasks"><span class="l">Labour &amp; tasks</span><span class="v">${c.hFc?pct(c.pctHrs):'—'}</span>${c.hFc?bar(c.pctHrs):''}<span class="d">${c.hFc?`${hrs(c.hAct)} hrs spent of ${hrs(c.hFc)} forecast at completion`:'No task estimates yet'}</span><span class="d${c.hLow&&c.hAct>0?' neg':''}">${!c.hFc?'':c.hLow&&c.hAct>0?`More than the tasks’ forecast of ${hrs(c.hTaskFc)} hrs: update % complete on the Progress tab`:`All labour, hours ${hrsSrc(c)}`}</span></button>`;
   const ids=tradeIds();const subs=c.trades.map((a,i)=>{const p=a.total?a.claimed/a.total:0;return `<button type="button" class="kpi jtile go" data-jt="sub" data-act="ov-go" data-v="subcontractors" data-bld="${ids[i]}" aria-label="Open ${esc(a.name||'Untitled trade')} in Subcontractors"><span class="l">${esc(a.name||'Untitled trade')}</span><span class="v">${a.total?pct(p):'—'}</span>${a.total?bar(p):''}<span class="d">${a.total?`${money(a.claimed)} of ${money(a.total)} claimed`:'No contract value yet'}</span></button>`}).join('');
   return `<div class="jrow">${jobTile(c)}${lab}${subs}</div>`;
 }
 function completionPanel(){
   const c=calc();
-  const m=[['cost','Cost incurred vs forecast final cost',c.fcCost,c.pctCost,`${money(c.costToDate)} of ${money(c.fcCost)}`],
-    ['inv','Invoiced vs revised contract',c.revised,c.pctInv,`${money(c.invoiced)} of ${money(c.revised)}`],
-    ['hrs','Labour hours spent vs forecast at completion',c.lFcX,c.pctHrs,`${hrs(c.lSpentX)} of ${hrs(c.lFcX)} hrs`],
-    ['sub','Subcontractor work claimed',c.subTotal,c.pctSub,`${money(c.subClaimed)} of ${money(c.subTotal)}`]];
+  const m=completionMeasures(c);
   const lead=m.find(x=>x[2]>0);
   const tasks=TASK_IDS.map((t,i)=>{const x=taskCalc(t);return {i,c:{...x,pct:x.fc?Math.min(x.spent/x.fc,1):0}}}).filter((x,k)=>x.c.est>0&&TASK_IDS[x.i]!==VH_TASK&&TASK_IDS[x.i]!==DT_TASK());
   return `<div class="panel"><div class="complete">
     <div><div class="kpi" style="padding:0;background:none"><span class="l">Overall completion</span></div><div class="big">${lead?pct(lead[3]):'—'}</div><div class="hint">${lead?lead[1]:'Enter contract, cost, labour or subcontractor figures to calculate completion.'}</div></div>
-    <div class="crow">${m.map(([k,l,den,v,dd],i)=>`<button type="button" class="cgo go" data-act="ov-go" data-v="${{cost:'cost',inv:'claim',hrs:'labour',sub:'subcontractors'}[k]}" aria-label="Open ${l}"><div class="ct"><span>${l}</span><span class="money">${den?pct(v):'—'}</span></div><div class="bar${i%2?' b2':''}"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div><div class="hint" style="margin-top:4px">${den?dd:'No figures yet'}</div></button>`).join('')}</div>
+    <div class="crow">${m.map(([k,l,den,v,dd],i)=>`<button type="button" class="cgo go" data-act="ov-go" data-v="${{cost:'cost',inv:'claim',hrs:'labour',sub:'subcontractors'}[k]}" aria-label="Open ${l}"><div class="ct"><span>${l}</span><span class="money">${den?pct(v):'—'}</span></div><div class="bar${i%2?' b2':''}"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div><div class="hint${k==='hrs'&&c.hLow&&c.hAct>0?' neg':''}" style="margin-top:4px">${den?dd:'No figures yet'}</div></button>`).join('')}</div>
   </div>
   ${jobRow(c)}
   <div class="grid2" id="ov-break" style="margin-top:20px"><div><h3 style="margin-bottom:10px">By trade</h3>${tradeBars(c)}</div>
-  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.lSpentX)} spent / ${hrs(c.lFcX)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<button type="button" class="tgo go" data-act="ov-go" data-v="labour" data-task="${esc(TASK_IDS[x.i])}" aria-label="Open ${esc(TASKS[x.i])} in Labour &amp; tasks" title="Open this task in Labour &amp; tasks"><div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div></button>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
+  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.hAct)} spent / ${hrs(c.hFc)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<button type="button" class="tgo go" data-act="ov-go" data-v="labour" data-task="${esc(TASK_IDS[x.i])}" aria-label="Open ${esc(TASKS[x.i])} in Labour &amp; tasks" title="Open this task in Labour &amp; tasks"><div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div></button>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
 }
 function ctdTiles(c,o={}){return `<div class="kpis">
     <div class="kpi"><span class="l">Cost to date</span><span class="v">${money(c.costToDate)}</span><span class="d">${pct(c.pctCost)} of ${money(c.fcCost)} forecast cost</span></div>
@@ -10363,7 +10375,7 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
   const its=Array.isArray(d.items)?d.items:[];const G=Array.isArray(d.groups)&&d.groups.length?d.groups:TD_GROUPS;const n=its.filter(it=>tdDone(it)).length;
   const tabOpts=v=>`<option value="">(no link)</option>`+VIEWS_LIST.filter(([k])=>k!=='notes').map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
   const row=it=>{const id=esc(it.id);const done=tdDone(it);const at=it.done&&it.done.at;const fq=TD_FREQ.find(([k])=>k===(it.freq||''));
-    if(ed)return `<tr class="td-edrow"><td class="td-c"></td><td><textarea class="td-in" id="td_${id}_task" data-td="${id}|task" rows="2" aria-label="Task">${esc(it.task||'')}</textarea></td>
+    if(ed)return `<tr class="td-edrow" data-tdrow="${id}"><td class="td-c"><div class="td-mv"><span class="td-grip" draggable="true" data-tdgrip="${id}" title="Drag to move" aria-hidden="true">⠿</span><button type="button" class="td-mvb" id="tdmv_${id}_up" data-nb="tdup" data-id="${id}" title="Move up" aria-label="Move “${esc(String(it.task||'task').slice(0,60))}” up">▲</button><button type="button" class="td-mvb" id="tdmv_${id}_dn" data-nb="tddn" data-id="${id}" title="Move down" aria-label="Move “${esc(String(it.task||'task').slice(0,60))}” down">▼</button></div></td><td><textarea class="td-in" id="td_${id}_task" data-td="${id}|task" rows="2" aria-label="Task">${esc(it.task||'')}</textarea></td>
       <td><input class="td-in" id="td_${id}_when" data-td="${id}|when" value="${esc(it.when||'')}" aria-label="When"><select class="td-in" id="td_${id}_freq" data-td="${id}|freq" aria-label="Tick clears">${TD_FREQ.map(([k,l])=>`<option value="${k}"${k===(it.freq||'')?' selected':''}>${l}</option>`).join('')}</select></td>
       <td><input class="td-in" id="td_${id}_where" data-td="${id}|where" value="${esc(it.where||'')}" aria-label="Where in the app"><select class="td-in" id="td_${id}_go" data-td="${id}|go" aria-label="Opens tab">${tabOpts(tdTab(it.go))}</select></td>
       <td><textarea class="td-in" id="td_${id}_why" data-td="${id}|why" rows="2" aria-label="Why it helps">${esc(it.why||'')}</textarea></td>
@@ -10373,7 +10385,7 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
       <td class="td-when">${esc(it.when||'')}${it.freq?` <span class="td-rep" title="The tick clears each ${({week:'week',fortnight:'fortnight',month:'month'})[it.freq]||'time'} so it’s ready to do again">↻</span>`:''}</td>
       <td class="td-where">${tdTab(it.go)?`<button type="button" class="rowlink" data-nb="tdgo" data-v="${tdTab(it.go)}" title="Open ${esc(VIEWS_LIST.find(([k])=>k===it.go)[1])}">${esc(it.where||VIEWS_LIST.find(([k])=>k===it.go)[1])} ›</button>`:esc(it.where||'')}</td>
       <td class="td-why">${esc(it.why||'')}</td></tr>`};
-  const head=`<thead><tr><th class="td-c">Done</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
+  const head=`<thead><tr><th class="td-c">${ed?'Move':'Done'}</th><th>Task</th><th>When</th><th>Where in the app</th><th>Why it helps</th>${ed?'<th class="td-c"></th>':''}</tr></thead>`;
   const nArch=its.filter(it=>tdDone(it)).length;const left0=its.length-nArch;const arch=!!UI.tdArch&&!ed;
   const archTile=`<button type="button" class="td-archt${arch?' on':''}" data-nb="tdarch" aria-pressed="${arch}" title="${arch?'Back to the to-do list':'Ticked tasks are archived here'}"><span class="td-archi" aria-hidden="true">🗄</span><span class="td-archl"><b>Archived</b><small>${nArch} completed</small></span></button>`;
   const pdfTile=`<button type="button" class="td-archt" data-nb="tdpdf" title="Download the to-do list as a PDF"${UI.tdPdfBusy?' disabled':''}><span class="td-archi" aria-hidden="true">📄</span><span class="td-archl"><b>${UI.tdPdfBusy?'Making PDF…':'Download PDF'}</b><small>${left0} task${left0===1?'':'s'} to do</small></span></button>`;
@@ -10384,7 +10396,7 @@ function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
         <td class="td-acts">${ro?'':`<button type="button" class="btn" data-nb="tdback" data-id="${id}" title="Untick it and put it back on the list">Put back</button><button type="button" class="btn nb-danger" data-nb="tdpurge" data-id="${id}">${UI.tdSure===it.id?'Click again to delete':'Delete'}</button>`}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="hint">Nothing archived yet. Tick a task when it’s done and it moves here.</p>';
     return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b><div class="hint">Archived: completed tasks, newest first. Weekly, fortnightly and monthly tasks go back on the list when they’re due again.</div></div><span style="flex:1"></span>${archTile}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}${body}</section>`}
   const groups=G.map(g=>{const R=its.filter(it=>it.g===g.id&&(ed||!tdDone(it)));if(!R.length&&!ed)return '';const left=R.filter(it=>!tdDone(it)).length;
-    return `<div class="td-group"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name">`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
+    return `<div class="td-group" data-tdgrp="${esc(g.id)}"><h3 class="td-gh">${ed?`<input class="td-in td-gin" id="tdg_${esc(g.id)}" data-tdg="${esc(g.id)}" value="${esc(g.name||'')}" aria-label="Group name"><button type="button" class="td-mvb" id="tdgmv_${esc(g.id)}_up" data-nb="tdgup" data-id="${esc(g.id)}" title="Move this group up" aria-label="Move group ${esc(g.name||'')} up">▲</button><button type="button" class="td-mvb" id="tdgmv_${esc(g.id)}_dn" data-nb="tdgdn" data-id="${esc(g.id)}" title="Move this group down" aria-label="Move group ${esc(g.name||'')} down">▼</button>`:esc(g.name||'')}${!ed&&R.length?` <span class="td-gn">${left?left+' to do':'all done'}</span>`:''}</h3>
       ${R.length?`<div class="td-wrap"><table class="td-t">${head}<tbody>${R.map(row).join('')}</tbody></table></div>`:''}${ed?`<button type="button" class="btn td-add" data-nb="tdadd" data-v="${esc(g.id)}">+ Add a task to ${esc(g.name||'this group')}</button>`:''}</div>`}).join('');
   return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><div><b class="td-title">${esc(d.title||'To-do list')}</b>${d.sub?`<div class="hint">${esc(d.sub)}</div>`:''}</div><span style="flex:1"></span>
     <span class="td-count">${left0} to do</span>${ed?'':archTile+pdfTile}${ro?'':`<button type="button" class="btn${ed?' primary':''}" data-nb="tdedit">${ed?'Done editing':'Edit list'}</button>`}<button type="button" class="btn" data-nb="todo">Hide</button></div>${msg}
@@ -10423,6 +10435,31 @@ async function tdPdf(){const d=tdDoc();if(!d||UI.tdPdfBusy)return;
     try{await (downloads||browserDownloads).save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}
   catch(e){console.error(e);setSave('error','Could not make the to-do list PDF')}
   finally{UI.tdPdfBusy=false;render()}}
+/* moving tasks: a task's place in its group is its place in the list; past the top or bottom of a group it goes into the next one */
+function tdGroups(d){if(!Array.isArray(d.groups)||!d.groups.length)d.groups=TD_GROUPS.map(g=>({...g}));return d.groups}
+function tdMove(id,dir){const d=tdDoc();if(!d)return;const L=d.items||[];const it=L.find(x=>x.id===id);if(!it)return;const G=tdGroups(d);
+  const R=L.filter(x=>x.g===it.g);const i=R.indexOf(it);
+  if(dir<0&&i>0){const a=L.indexOf(it),b=L.indexOf(R[i-1]);L.splice(a,1);L.splice(b,0,it)}
+  else if(dir>0&&i<R.length-1){const a=L.indexOf(it);L.splice(a,1);const b=L.indexOf(R[i+1]);L.splice(b+1,0,it)}
+  else{const gi=G.findIndex(g=>g.id===it.g);const ng=G[gi+dir];if(!ng)return;L.splice(L.indexOf(it),1);it.g=ng.id;const T=L.filter(x=>x.g===ng.id);
+    if(dir<0){const last=T[T.length-1];L.splice(last?L.indexOf(last)+1:L.length,0,it)}else{const first=T[0];L.splice(first?L.indexOf(first):L.length,0,it)}}
+  tdSave()}
+/* drag a task by its handle onto another task (it goes above or below it, in that task's group) or onto a group's heading */
+function tdDropAt(id,target,after,gid){const d=tdDoc();if(!d||id===target)return;const L=d.items||[];const it=L.find(x=>x.id===id);if(!it)return;L.splice(L.indexOf(it),1);
+  if(target){const t=L.find(x=>x.id===target);if(!t){L.push(it);return tdSave()}it.g=t.g;L.splice(L.indexOf(t)+(after?1:0),0,it)}
+  else if(gid){it.g=gid;const T=L.filter(x=>x.g===gid);L.splice(T.length?L.indexOf(T[T.length-1])+1:L.length,0,it)}
+  tdSave()}
+let TD_DRAG=null;
+document.addEventListener('dragstart',e=>{const g=e.target&&e.target.closest&&e.target.closest('[data-tdgrip]');if(!g||UI.view!=='notes')return;TD_DRAG=g.dataset.tdgrip;
+  try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',TD_DRAG);const tr=g.closest('tr');if(tr)e.dataTransfer.setDragImage(tr,20,20)}catch(x){}
+  requestAnimationFrame(()=>{const tr=g.closest('tr');if(tr)tr.classList.add('td-dragging')})});
+document.addEventListener('dragover',e=>{if(!TD_DRAG)return;const tr=e.target.closest&&e.target.closest('tr[data-tdrow]');const grp=e.target.closest&&e.target.closest('[data-tdgrp]');if(!tr&&!grp)return;
+  e.preventDefault();document.querySelectorAll('.td-over-a,.td-over-b').forEach(x=>x.classList.remove('td-over-a','td-over-b'));
+  if(tr){const r=tr.getBoundingClientRect();tr.classList.add(e.clientY>r.top+r.height/2?'td-over-b':'td-over-a')}});
+document.addEventListener('drop',e=>{if(!TD_DRAG)return;const tr=e.target.closest&&e.target.closest('tr[data-tdrow]');const grp=e.target.closest&&e.target.closest('[data-tdgrp]');if(!tr&&!grp)return;
+  e.preventDefault();const id=TD_DRAG;TD_DRAG=null;if(roView('notes'))return nbGo();
+  if(tr){const r=tr.getBoundingClientRect();tdDropAt(id,tr.dataset.tdrow,e.clientY>r.top+r.height/2,'')}else tdDropAt(id,'',false,grp.dataset.tdgrp);nbGo()});
+document.addEventListener('dragend',()=>{if(!TD_DRAG&&!document.querySelector('.td-dragging'))return;TD_DRAG=null;document.querySelectorAll('.td-dragging,.td-over-a,.td-over-b').forEach(x=>x.classList.remove('td-dragging','td-over-a','td-over-b'))});
 function tdDo(act,id,v){const d=tdDoc();
   if(act==='todo'){UI.nbTodo=!UI.nbTodo;try{localStorage.setItem('ox_nb_todo',UI.nbTodo?'1':'')}catch(e){}if(!UI.nbTodo)UI.tdEdit=false;return nbGo()}
   if(act==='tdpdf'){tdPdf();return}
@@ -10435,6 +10472,8 @@ function tdDo(act,id,v){const d=tdDoc();
   if(act==='tdpurge'){if(UI.tdSure!==id){UI.tdSure=id;return nbGo()}UI.tdSure=null;d.items=(d.items||[]).filter(it=>it.id!==id);tdSave();return nbGo()}
   if(act==='tdedit'){UI.tdEdit=!UI.tdEdit;UI.tdArch=false;return nbGo()}
   if(act==='tdadd'){const it={id:uid('t'),g:v,task:'',when:'',freq:'',where:'',go:'',why:'',done:null};(d.items=d.items||[]).push(it);tdSave();UI.nbFocus='td_'+it.id+'_task';return nbGo()}
+  if(act==='tdup'||act==='tddn'){tdMove(id,act==='tdup'?-1:1);UI.nbFocus=`tdmv_${id}_${act==='tdup'?'up':'dn'}`;return nbGo()}
+  if(act==='tdgup'||act==='tdgdn'){const G=tdGroups(d);const i=G.findIndex(g=>g.id===id),j=i+(act==='tdgup'?-1:1);if(i>=0&&j>=0&&j<G.length){[G[i],G[j]]=[G[j],G[i]];tdSave()}UI.nbFocus=`tdgmv_${id}_${act==='tdgup'?'up':'dn'}`;return nbGo()}
   if(act==='tddel'){d.items=(d.items||[]).filter(it=>it.id!==id);tdSave();return nbGo()}
   if(act==='tdgadd'){if(!Array.isArray(d.groups)||!d.groups.length)d.groups=TD_GROUPS.map(g=>({...g}));const g={id:uid('g'),name:'New group'};d.groups.push(g);tdSave();UI.nbFocus='tdg_'+g.id;return nbGo()}}
 document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='notes')return;

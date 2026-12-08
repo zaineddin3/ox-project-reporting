@@ -1320,6 +1320,10 @@ function calc(){syncTasks();
   let lSpentX=0,lFcX=0;/* % complete: hours spent ÷ forecast hours at completion, leaving out Management & supervision (time on site, not installed work) and Downtime & defects */const DT=DT_TASK();
   for(const t of TASK_IDS){const c=taskCalc(t);lEst+=c.est;lSpent+=c.spent;lFc+=c.fc;lEarned+=c.earned;if(t!==VH_TASK&&t!==DT){lSpentX+=c.spent;lFcX+=c.fc}}
   const otherHrs=num(S.info.otherHrs);lSpent+=otherHrs;lFc+=otherHrs;
+  /* labour hours spent vs forecast at completion: the same hours as "Labour hours against tender" on the Overview: the hours
+     actually worked (labour cost log and site diary; the hours spent in tasks when there are none) over the forecast hours at
+     completion (actual + hours to go), never less than the hours already worked. hLow: the tasks' forecast is below them */
+  const LTh=logTotals().hrs;const hAct=LTh||lSpent,hFc=Math.max(lFc,hAct),hSrc=LTh?'log':'tasks',hLow=lFc<hAct-0.5;
   const labAct=lSpent*rate,labFc=lFc*rate;
   const other=num(S.info.otherCost);
   const fcCost=matFc+labFc+other;
@@ -1328,7 +1332,7 @@ function calc(){syncTasks();
   const gp=revised-fcCost;const TR=tradeIds().map(aptCalc);const subTotal=TR.reduce((a,x)=>a+x.total,0),subClaimed=TR.reduce((a,x)=>a+x.claimed,0);
   return {contract,pcSum,vApp,vUn,vRej,vProfit,vCount,revised,poTotal,matInv,matAnt,matFc,ret,rate,lEst,lSpent,lFc,lEarned,labAct,labFc,other,fcCost,costToDate,labLog,labCostToDate,otherToDate,
     invoiced,retention,gp,gpPct:revised?gp/revised:0,leftInvoice:revised-invoiced,leftSpend:Math.max(lFc-lSpent,0)*rate+leftPO+matAnt,labHrsToGo:Math.max(lFc-lSpent,0),leftPO,marginToDate:invoiced-costToDate,pctInv:revised?invoiced/revised:0,
-    trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,pctHrs:lFcX?Math.min(lSpentX/lFcX,1):0,pctSub:subTotal?subClaimed/subTotal:0};
+    trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,hAct,hFc,hSrc,hLow,hTaskFc:lFc,pctHrs:hFc?Math.min(hAct/hFc,1):0,pctSub:subTotal?subClaimed/subTotal:0};
 }
 function months(){
   let st=projStartMonth()||S.cash.start;if(!/^\d{4}-\d{2}$/.test(st||'')){const d=new Date();st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -1479,8 +1483,11 @@ function completionMeasures(c){/* Downtime & defects is left out of % complete: 
   const dx=taskCalc(DT_TASK());const dS=dx.spent*c.rate,dF=dx.fc*c.rate;const cn=Math.max(c.costToDate-dS,0),cd=Math.max(c.fcCost-dF,0);const dtl=dF>0.005;
   return [['cost','Cost incurred vs forecast final cost'+(dtl?' (without downtime & defects)':''),cd,cd?Math.min(cn/cd,1):0,`${money(cn)} of ${money(cd)}`],
     ['inv','Invoiced vs revised contract',c.revised,c.pctInv,`${money(c.invoiced)} of ${money(c.revised)}`],
-    ['hrs','Labour hours spent vs forecast at completion',c.lFcX,c.pctHrs,`${hrs(c.lSpentX)} of ${hrs(c.lFcX)} hrs`],
+    ['hrs','Labour hours spent vs forecast at completion',c.hFc,c.pctHrs,hrsLine(c)],
     ['sub','Subcontractor work claimed',c.subTotal,c.pctSub,`${money(c.subClaimed)} of ${money(c.subTotal)}`]]}
+/* "6,390 of 43,067 hrs (labour cost log)", and a warning when the hours worked are past the tasks' own forecast */
+const hrsSrc=c=>c.hSrc==='log'?'from the labour cost log':'from hours spent in tasks';
+const hrsLine=(c,o={})=>`${hrs(c.hAct)} of ${hrs(c.hFc)} hrs`+(o.src===false?'':` (${hrsSrc(c)})`)+(c.hLow&&c.hAct>0?` · more than the tasks’ forecast of ${hrs(c.hTaskFc)} hrs: update % complete on the Progress tab`:'');
 function overallPct(){const m=completionMeasures(calc()).find(x=>x[2]>0);return m?{v:pct(m[3]),l:m[1]}:{v:'—',l:'No figures yet'}}
 /* Overview → PDF summary for printing or sending */
 async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
@@ -1500,7 +1507,7 @@ async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error
   /* completion */
   const J=jobComp(c);const ids=tradeIds();
   T('Completion',['Measure','% complete','Detail'],[['Job completion',J.tot?P(J.pct):'—','Labour (without management & supervision and downtime & defects) and subcontractors, weighted by value'],
-    ...completionMeasures(c).filter(m=>m[2]>0).map(m=>[m[1],P(m[3]),m[4]]),['Labour & tasks',c.lFcX?P(c.pctHrs):'—',c.lFcX?`${H(c.lSpentX)} hrs spent of ${H(c.lFcX)} forecast`:''],
+    ...completionMeasures(c).filter(m=>m[2]>0).map(m=>[m[1],P(m[3]),m[4]]),['Labour & tasks',c.hFc?P(c.pctHrs):'—',c.hFc?`${H(c.hAct)} hrs spent of ${H(c.hFc)} forecast`:''],
     ...c.trades.map((a,i)=>[a.name||'Untitled trade',a.total?P(a.claimed/a.total):'—',a.total?`${m2(a.claimed)} of ${m2(a.total)} claimed`:''])],{columnStyles:{0:{cellWidth:62},1:{...R,cellWidth:24}}});
   /* tasks */
   const tr=TASK_IDS.map((t,i)=>({i,x:taskCalc(t),t})).filter(r=>r.x.est||r.x.spent);
@@ -1517,30 +1524,27 @@ async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error
   const n=doc.internal.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(120);doc.text([proj,'Project summary',`page ${i} of ${n}`].filter(Boolean).join(' · '),W/2,290,{align:'center'});doc.setTextColor(0)}
   const name=`${(S.info.job||proj||'Project').replace(/[^\w.-]+/g,'_')} - Project summary ${todayISO()}.pdf`;
   try{await downloads.save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}}catch(e){console.error(e);setSave('error','Could not make the summary PDF')}}
-function jobComp(c){const lv=c.lFcX*c.rate,sv=c.subTotal,le=c.lFcX*c.pctHrs*c.rate,se=c.subClaimed,tot=lv+sv;return {lv,sv,le,se,tot,pct:tot?(le+se)/tot:0}}
-function jobTile(c){const J=jobComp(c);return `<button type="button" class="kpi jtile go" data-act="ov-go" data-v="overview" data-to="ov-break" aria-label="Job completion: show the breakdown by trade and task" title="Weighted by value: labour hours spent × labour rate plus subcontractor work claimed, over forecast labour value at completion plus total subcontract value (Management &amp; supervision and downtime &amp; defects left out)"><span class="l">Job completion · labour & tasks + subcontractors</span><span class="v">${J.tot?pct(J.pct):'—'}</span><span class="d">${J.tot?`Labour & tasks ${c.lFcX?pct(c.pctHrs,0):'—'} · Subcontractors ${c.subTotal?pct(c.pctSub,0):'—'}`:'No labour estimates or subcontract values yet'}</span></button>`}
+function jobComp(c){const lv=c.hFc*c.rate,sv=c.subTotal,le=c.hFc*c.pctHrs*c.rate,se=c.subClaimed,tot=lv+sv;return {lv,sv,le,se,tot,pct:tot?(le+se)/tot:0}}
+function jobTile(c){const J=jobComp(c);return `<button type="button" class="kpi jtile go" data-act="ov-go" data-v="overview" data-to="ov-break" aria-label="Job completion: show the breakdown by trade and task" title="Weighted by value: labour hours spent × labour rate plus subcontractor work claimed, over forecast labour value at completion plus total subcontract value"><span class="l">Job completion · labour & tasks + subcontractors</span><span class="v">${J.tot?pct(J.pct):'—'}</span><span class="d">${J.tot?`Labour & tasks ${c.hFc?pct(c.pctHrs,0):'—'} · Subcontractors ${c.subTotal?pct(c.pctSub,0):'—'}`:'No labour estimates or subcontract values yet'}</span></button>`}
 /* job completion, then one tile for Labour & tasks and one for each subcontractor (a new subcontractor gets its own tile automatically) */
 function jobRow(c){
   const bar=v=>`<div class="bar"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div>`;
-  const lab=`<button type="button" class="kpi jtile go" data-jt="labour" data-act="ov-go" data-v="labour" aria-label="Open Labour &amp; tasks"><span class="l">Labour &amp; tasks</span><span class="v">${c.lFcX?pct(c.pctHrs):'—'}</span>${c.lFcX?bar(c.pctHrs):''}<span class="d">${c.lFcX?`${hrs(c.lSpentX)} hrs spent of ${hrs(c.lFcX)} forecast at completion`:'No task estimates yet'}</span><span class="d">Management &amp; supervision and downtime &amp; defects left out</span></button>`;
+  const lab=`<button type="button" class="kpi jtile go" data-jt="labour" data-act="ov-go" data-v="labour" aria-label="Open Labour &amp; tasks"><span class="l">Labour &amp; tasks</span><span class="v">${c.hFc?pct(c.pctHrs):'—'}</span>${c.hFc?bar(c.pctHrs):''}<span class="d">${c.hFc?`${hrs(c.hAct)} hrs spent of ${hrs(c.hFc)} forecast at completion`:'No task estimates yet'}</span><span class="d${c.hLow&&c.hAct>0?' neg':''}">${!c.hFc?'':c.hLow&&c.hAct>0?`More than the tasks’ forecast of ${hrs(c.hTaskFc)} hrs: update % complete on the Progress tab`:`All labour, hours ${hrsSrc(c)}`}</span></button>`;
   const ids=tradeIds();const subs=c.trades.map((a,i)=>{const p=a.total?a.claimed/a.total:0;return `<button type="button" class="kpi jtile go" data-jt="sub" data-act="ov-go" data-v="subcontractors" data-bld="${ids[i]}" aria-label="Open ${esc(a.name||'Untitled trade')} in Subcontractors"><span class="l">${esc(a.name||'Untitled trade')}</span><span class="v">${a.total?pct(p):'—'}</span>${a.total?bar(p):''}<span class="d">${a.total?`${money(a.claimed)} of ${money(a.total)} claimed`:'No contract value yet'}</span></button>`}).join('');
   return `<div class="jrow">${jobTile(c)}${lab}${subs}</div>`;
 }
 function completionPanel(){
   const c=calc();
-  const m=[['cost','Cost incurred vs forecast final cost',c.fcCost,c.pctCost,`${money(c.costToDate)} of ${money(c.fcCost)}`],
-    ['inv','Invoiced vs revised contract',c.revised,c.pctInv,`${money(c.invoiced)} of ${money(c.revised)}`],
-    ['hrs','Labour hours spent vs forecast at completion',c.lFcX,c.pctHrs,`${hrs(c.lSpentX)} of ${hrs(c.lFcX)} hrs`],
-    ['sub','Subcontractor work claimed',c.subTotal,c.pctSub,`${money(c.subClaimed)} of ${money(c.subTotal)}`]];
+  const m=completionMeasures(c);
   const lead=m.find(x=>x[2]>0);
   const tasks=TASK_IDS.map((t,i)=>{const x=taskCalc(t);return {i,c:{...x,pct:x.fc?Math.min(x.spent/x.fc,1):0}}}).filter((x,k)=>x.c.est>0&&TASK_IDS[x.i]!==VH_TASK&&TASK_IDS[x.i]!==DT_TASK());
   return `<div class="panel"><div class="complete">
     <div><div class="kpi" style="padding:0;background:none"><span class="l">Overall completion</span></div><div class="big">${lead?pct(lead[3]):'—'}</div><div class="hint">${lead?lead[1]:'Enter contract, cost, labour or subcontractor figures to calculate completion.'}</div></div>
-    <div class="crow">${m.map(([k,l,den,v,dd],i)=>`<button type="button" class="cgo go" data-act="ov-go" data-v="${{cost:'cost',inv:'claim',hrs:'labour',sub:'subcontractors'}[k]}" aria-label="Open ${l}"><div class="ct"><span>${l}</span><span class="money">${den?pct(v):'—'}</span></div><div class="bar${i%2?' b2':''}"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div><div class="hint" style="margin-top:4px">${den?dd:'No figures yet'}</div></button>`).join('')}</div>
+    <div class="crow">${m.map(([k,l,den,v,dd],i)=>`<button type="button" class="cgo go" data-act="ov-go" data-v="${{cost:'cost',inv:'claim',hrs:'labour',sub:'subcontractors'}[k]}" aria-label="Open ${l}"><div class="ct"><span>${l}</span><span class="money">${den?pct(v):'—'}</span></div><div class="bar${i%2?' b2':''}"><i style="width:${Math.min(Math.max(v,0)*100,100).toFixed(1)}%"></i></div><div class="hint${k==='hrs'&&c.hLow&&c.hAct>0?' neg':''}" style="margin-top:4px">${den?dd:'No figures yet'}</div></button>`).join('')}</div>
   </div>
   ${jobRow(c)}
   <div class="grid2" id="ov-break" style="margin-top:20px"><div><h3 style="margin-bottom:10px">By trade</h3>${tradeBars(c)}</div>
-  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.lSpentX)} spent / ${hrs(c.lFcX)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<button type="button" class="tgo go" data-act="ov-go" data-v="labour" data-task="${esc(TASK_IDS[x.i])}" aria-label="Open ${esc(TASKS[x.i])} in Labour &amp; tasks" title="Open this task in Labour &amp; tasks"><div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div></button>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
+  <div><div class="ct" style="margin-bottom:10px;flex-wrap:wrap;gap:4px 12px"><h3>Labour & tasks</h3><span class="money" style="font-size:14px;white-space:normal"><b>${pct(c.pctHrs)}</b> overall · ${hrs(c.hAct)} spent / ${hrs(c.hFc)} forecast hrs</span></div><div class="bar" style="height:12px;margin-bottom:16px"><i style="width:${Math.min(c.pctHrs*100,100).toFixed(1)}%"></i></div>${tasks.length?tasks.map(x=>`<button type="button" class="tgo go" data-act="ov-go" data-v="labour" data-task="${esc(TASK_IDS[x.i])}" aria-label="Open ${esc(TASKS[x.i])} in Labour &amp; tasks" title="Open this task in Labour &amp; tasks"><div class="ct"><span>${esc(TASKS[x.i])}</span><span class="money">${pct(x.c.pct,0)}</span></div><div class="bar"><i style="width:${Math.min(x.c.pct*100,100).toFixed(1)}%"></i></div></button>`).join(''):'<p class="hint" style="margin:0">No task estimates yet. Add line items under Labour & tasks.</p>'}</div></div></div>`;
 }
 function ctdTiles(c,o={}){return `<div class="kpis">
     <div class="kpi"><span class="l">Cost to date</span><span class="v">${money(c.costToDate)}</span><span class="d">${pct(c.pctCost)} of ${money(c.fcCost)} forecast cost</span></div>
