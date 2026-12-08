@@ -288,7 +288,7 @@ export async function syncJob(deps, job, o = {}) {
     if (delFiles.length) await deps.store.del(delFiles).catch(() => {});
     // the PDFs: newest changes first, until the time's up; the rest come next time (or when someone opens them)
     const all = { ...D }; for (const id of drop) delete all[id]; for (const p of puts) all[p.id] = p.data;
-    const pdf = await fetchPdfs(deps, pid, P.ax.id, all, o.pdfBy || now + 100000);
+    const pdf = await fetchPdfs(deps, pid, P.ax.id, all, o.pdfBy ?? now + 100000);
     Object.assign(st, { have: pdf.have, need: pdf.need, big: pdf.big, busy: '' }); if (pdf.err) st.pdferr = pdf.err; else delete st.pdferr;
     await deps.docs.put(pid, [{ id: '_aconex', data: st }]);
     if (deps.ax.ok) await deps.ax.ok();
@@ -303,12 +303,14 @@ export async function syncJob(deps, job, o = {}) {
 export async function fetchPdfs(deps, pid, prj, all, by) {
   const want = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && d.el !== 0 && !(d.file && d.file.id) && !d.nopdf && !d.big)
     .sort((a, b) => String(b[1].upd || '').localeCompare(String(a[1].upd || '')) || String(a[1].no).localeCompare(String(b[1].no)));
-  let err = ''; const puts = [];
-  for (const [id, d] of want) {
+  let err = ''; const puts = []; let stop = false;
+  for (let i = 0; i < want.length && !stop; i += 4) {
     if (deps.now() > by) break;
-    try { const r = await storePdf(deps, pid, prj, d); puts.push({ id, data: { ...d, ...r } }); all[id] = { ...d, ...r }; }
-    catch (e) { err = String((e && e.message) || e).slice(0, 200); if (e && (e.status === 401 || e.status === 403 || e.status === 429)) break; }
-    if (puts.length >= 10) await deps.docs.put(pid, puts.splice(0));
+    await Promise.all(want.slice(i, i + 4).map(async ([id, d]) => {
+      try { const r = await storePdf(deps, pid, prj, d); puts.push({ id, data: { ...d, ...r } }); all[id] = { ...d, ...r }; }
+      catch (e) { err = String((e && e.message) || e).slice(0, 200); if (e && (e.status === 401 || e.status === 403 || e.status === 429)) stop = true; }
+    }));
+    if (puts.length >= 12) await deps.docs.put(pid, puts.splice(0));
   }
   if (puts.length) await deps.docs.put(pid, puts);
   const mine = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && d.el !== 0).map(([, d]) => d);
@@ -316,16 +318,24 @@ export async function fetchPdfs(deps, pid, prj, all, by) {
 }
 
 /* ---------- by itself (the scheduler, about every hour): every job, new ones included ---------- */
-export async function runAuto(deps, budgetMs = 140000) {
+export async function runAuto(deps, budgetMs = 150000) {
   if (!(await deps.ax.configured())) return { skipped: 'not connected' };
-  const t0 = deps.now(); const jobs = await deps.projects(); const out = [];
+  const t0 = deps.now(); const jobs = await deps.projects(); const out = []; const done = [];
   const order = await Promise.all(jobs.map(async (j) => { const D = await deps.docs.list(j.id, ['_aconex']).catch(() => ({})); return { j, at: (D._aconex && D._aconex.ok) || '' }; }));
   order.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  // 1. every job's list of drawings (up to a minute each), so new revisions show everywhere first
   for (let i = 0; i < order.length; i++) {
-    const left = t0 + budgetMs - deps.now(); if (left < 15000) { out.push({ job: order[i].j.id, skipped: 'time' }); continue; }
-    const share = Math.max(15000, left / (order.length - i));
-    try { const r = await syncJob(deps, order[i].j, { metaMs: Math.min(60000, share * 0.6), pdfBy: deps.now() + share }); out.push({ job: order[i].j.id, ...r }); }
+    const left = t0 + budgetMs - deps.now(); if (left < 20000) { out.push({ job: order[i].j.id, skipped: 'time' }); continue; }
+    try { const r = await syncJob(deps, order[i].j, { metaMs: Math.min(60000, left - 15000), pdfBy: 0 }); out.push({ job: order[i].j.id, ...r }); if (r.ax && r.need > 0) done.push([order[i].j, r]); }
     catch (e) { out.push({ job: order[i].j.id, error: String((e && e.message) || e).slice(0, 200) }); if (e && e.status === 401) break; }
+  }
+  // 2. then the electrical PDFs still to download, sharing the time left between the jobs
+  for (let i = 0; i < done.length; i++) {
+    const left = t0 + budgetMs - deps.now(); if (left < 8000) break;
+    const [j, r] = done[i]; const D = await deps.docs.list(j.id); const st = D._aconex || {};
+    const p = await fetchPdfs(deps, j.id, r.ax.id, D, deps.now() + Math.max(5000, (left - 3000) / (done.length - i)));
+    await deps.docs.put(j.id, [{ id: '_aconex', data: { ...st, have: p.have, need: p.need, big: p.big, ...(p.err ? { pdferr: p.err } : {}) } }]);
+    const o = out.find((x) => x.job === j.id); if (o) Object.assign(o, { have: p.have, need: p.need });
   }
   return { jobs: out };
 }
@@ -386,7 +396,7 @@ export async function handle(req, deps) {
       if (('ax' in b || 'off' in b) && D._aconex) { const s = { ...D._aconex }; delete s.ax; delete s.need; delete s.cands; puts.push({ id: '_aconex', data: s }); }
       await deps.docs.put(pid, puts); return json({ set: next });
     }
-    if (act === 'sync') { const r = await syncJob(deps, job, { force: !!b.force, metaMs: 60000, pdfBy: deps.now() + 90000 }); return json(r); }
+    if (act === 'sync') { const r = await syncJob(deps, job, { force: !!b.force, metaMs: 60000, pdfBy: deps.now() + 75000 }); return json(r); }
     if (act === 'pdfs') {
       const D = await deps.docs.list(pid); const st = D._aconex || {}; if (!st.ax) return json({ error: 'Sync the job with Aconex first.' }, 400);
       const r = await fetchPdfs(deps, pid, st.ax.id, D, deps.now() + 80000);

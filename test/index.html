@@ -993,7 +993,7 @@ label.po-notes .hint{text-transform:none;letter-spacing:normal;font-size:12.5px}
 .dr-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:7px 8px;font-size:13px;border-top:1px solid var(--line)}
 .dr-row:first-child{border-top:0}.dr-row:hover{background:var(--soft)}.dr-row.dr-hid{opacity:.6}
 .dr-no{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:10ch}.dr-title{flex:1 1 220px;min-width:0}
-.dr-meta{color:var(--muted);font-size:12px}.dr-one{font-size:12.5px;color:var(--muted)}.dr-search{display:flex;align-items:center;gap:10px;margin:2px 0 0}.dr-search .f{flex:1 1 auto;min-width:0;font-size:15px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.dr-search .f:focus{border-color:var(--accent)}
+.dr-meta{color:var(--muted);font-size:12px}.dr-one{font-size:12.5px;color:var(--muted)}.dr-more{align-self:flex-start;margin:6px 0 0 4px}.dr-search{display:flex;align-items:center;gap:10px;margin:2px 0 0}.dr-search .f{flex:1 1 auto;min-width:0;font-size:15px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.dr-search .f:focus{border-color:var(--accent)}
 .dr-set .f,.dr-menu .f{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--surface);font-weight:400;font-size:14px;max-width:100%}.dr-set select.f{max-width:560px}.dr-acts{margin-left:auto;display:inline-flex;gap:6px;align-items:center}.dr-fresh{color:var(--accent);font-weight:600}
 .dr-menu{margin:2px 0 8px 8px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
 .dr-mrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}.dr-mrow label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;flex:1 1 220px;max-width:360px}
@@ -9340,10 +9340,13 @@ function drMenuHtml(r,ro){const cats=[...new Set([...DR_ORDER,...drRows().map(x=
     +(hist.length?`<div><b style="font-size:12.5px">Earlier revisions</b><ul class="dr-hist">${hist.map((h,i)=>`<li>Rev ${esc(h.rev||'?')}${h.date?' · '+esc(drDate(h.date)):''}${h.status?' · '+esc(h.status):''}${h.file&&h.file.id?` <button class="rowlink" data-dr="hist" data-v="${esc(r.id)}" data-i="${i}">View</button>`:''}</li>`).join('')}</ul>${r.src==='aconex'?'<p class="hint" style="margin:0">Earlier revisions’ PDFs stay in Aconex.</p>':''}</div>`:'')
     +(ro?'':`<div class="toolbar"><button class="btn itp-mini" data-dr="${r.hide?'unhide':'hide'}" data-v="${esc(r.id)}">${r.hide?'Show in the list again':'Hide from the list'}</button>${r.src==='upload'?`<button class="btn ghost itp-mini dr-del" data-dr="del" data-v="${esc(r.id)}">${AXC.delArm===r.id?'Click again to delete':'Delete'}</button>`:''}<button class="btn ghost itp-mini" data-dr="menu-x">Close</button></div>`)
     +`</div>`}
-function drGroupHtml(g,depth,ro){const shut=UI.drShut.has(g.key);const n=g.rows.length,f=g.rows.filter(r=>r.fresh).length;const lab=g.val||DR_NONE[g.dim];if(depth===1)UI.drKeys1.push(g.key);
+/* long lists: the first 60 drawings of a group, then "Show all" */
+function drLeafHtml(rows,key,depth,ro){const L=rows.slice().sort(drCmpNo);const lim=UI.drMore.has(key)?L.length:60;
+  return `<div class="dr-list dr-l${depth}">${L.slice(0,lim).map(r=>drRowHtml(r,ro)).join('')}${L.length>lim?`<button type="button" class="btn ghost itp-mini dr-more" data-dr="more" data-v="${esc(key)}">Show all ${L.length} drawings</button>`:''}</div>`}
+function drGroupHtml(g,depth,ro){const shut=!UI.drQ&&UI.drShut.has(g.key);const n=g.rows.length,f=g.rows.filter(r=>r.fresh).length;const lab=g.val||DR_NONE[g.dim];if(depth===1)UI.drKeys1.push(g.key);
   const head=`<div class="itp-gh itp-d${depth}"><button type="button" class="itp-tw" data-dr="tog" data-v="${esc(g.key)}" aria-expanded="${!shut}"><span class="itp-car" aria-hidden="true">${shut?'▸':'▾'}</span><span class="itp-dim">${DR_DIM[g.dim]}</span> <b>${esc(lab)}</b></button>`
     +(g.one&&g.one.val?`<span class="dr-one">${esc(DR_DIM[g.one.dim])}: ${esc(g.one.val)}</span>`:'')+`<span class="itp-cnt">${n} drawing${n===1?'':'s'}${f?` · <span class="dr-fresh">${f} new or updated</span>`:''}</span></div>`;
-  const body=shut?'':g.kids?g.kids.map(k=>drGroupHtml(k,depth+1,ro)).join(''):`<div class="dr-list dr-l${depth}">${g.rows.slice().sort(drCmpNo).map(r=>drRowHtml(r,ro)).join('')}</div>`;
+  const body=shut?'':g.kids?g.kids.map(k=>drGroupHtml(k,depth+1,ro)).join(''):drLeafHtml(g.rows,g.key,depth,ro);
   return `<section class="itp-g itp-g${depth}">${head}${body}</section>`}
 const AX_HOW=`<details class="dr-how"><summary>How to connect Aconex</summary><ol>
   <li>Someone who is a <b>Lobby Admin</b> for Oxford’s Aconex organisation signs in to the Oracle Lobby (the page Aconex opens on sign-in, or constructionandengineering.oraclecloud.com).</li>
@@ -9390,7 +9393,7 @@ function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint
   const err=(A&&A.err&&!busy?`<p class="dp-err dr-st">Last sync: ${esc(A.err)}</p>`:'')+(A&&A.pdferr&&!busy?`<p class="dp-early dr-st">Some PDFs couldn’t be downloaded: ${esc(A.pdferr)}</p>`:'')+(a.lastError?`<p class="dp-early dr-st">Aconex connection: ${esc(a.lastError)}${a.lastErrorAt?` (${esc(dpWhen(a.lastErrorAt))})`:''}</p>`:'');
   return line+err+(admin?`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="api-open">Aconex connection</button></p>`:'')+amsg+form+(UI.drSetOpen&&!ro?drSetHtml():'')}
 V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getItem('ox_dr_by2')||'dc'}catch(e){UI.drBy='dc'}}if(!DR_BY[UI.drBy])UI.drBy='dc';
-  UI.drShut=UI.drShut||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;AXC.delArm=''}
+  UI.drShut=UI.drShut||new Set();UI.drMore=UI.drMore||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;AXC.delArm=''}
   const ro=roView('drawings');const all=drRows();const live=all.filter(r=>!r.hide);const nHid=all.length-live.length;if(UI.drShow==='hidden'&&!nHid)UI.drShow='all';
   const discs=[...new Set(live.map(r=>r.disc).filter(Boolean))].sort(drCmpDisc);if(UI.drDisc&&UI.drDisc!=='~el'&&!discs.some(d=>itpKey(d)===UI.drDisc))UI.drDisc='';
   const vis=drVisible(all);const nFresh=live.filter(r=>r.fresh).length;const nPdf=live.filter(r=>r.file&&r.file.id).length;const nEl=live.filter(r=>r.el).length;
@@ -9409,15 +9412,17 @@ V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getIt
     +(stats.length>1?`<label>Status <select class="f" id="dr_stat"><option value="">Any</option>${stats.map(s=>`<option value="${esc(itpKey(s))}"${UI.drStat===itpKey(s)?' selected':''}>${esc(s)}</option>`).join('')}</select></label>`:'')
     +(DR_BY[UI.drBy].length?`<button class="btn ghost" data-dr="open">Expand all</button><button class="btn ghost" data-dr="shut">Collapse all</button>`:'')+`</div>`:'';
   const dims=DR_BY[UI.drBy];
+  UI.drShutInit=UI.drShutInit||{};if(dims.length&&live.length>300&&!UI.drShutInit[PID+UI.drBy]){UI.drShutInit[PID+UI.drBy]=1;drTree(vis,dims,{}).slice(1).forEach(g=>UI.drShut.add(g.key))}
   const groups=!all.length?`<div class="panel empty"><b>No drawings yet</b>${conf?'Press “Sync with Aconex” to read this job’s electrical drawings, or add PDFs.':'Add drawing PDFs with “Add PDFs” above, or drop them here. The drawing number, revision and title are read from each file name.'}</div>`
     :!vis.length?`<div class="panel empty"><b>Nothing matches</b>Change the search or the filters.</div>`
-    :dims.length?drTree(vis,dims,{}).map(g=>drGroupHtml(g,1,ro)).join(''):`<section class="itp-g itp-g1"><div class="dr-list dr-l1">${vis.slice().sort(drCmpNo).map(r=>drRowHtml(r,ro)).join('')}</div></section>`;
+    :dims.length?drTree(vis,dims,{}).map(g=>drGroupHtml(g,1,ro)).join(''):`<section class="itp-g itp-g1">${drLeafHtml(vis,'_all',1,ro)}</section>`;
   return `<div class="stack itp-tab dr-tab">${head('Drawings','The job’s latest drawings from Aconex, every discipline, sorted by discipline and category. Search or pick a discipline, then press <b>View PDF</b> to open one.'+(ro?'':' Drawing PDFs can also be added here by hand.'),acts)}
     ${drAxHtml(ro)}${msg}
     ${all.length?`<div class="statgrid"><div class="mini"><span class="l">Drawings</span><span class="v">${live.length}</span></div><div class="mini"><span class="l">Electrical</span><span class="v">${nEl}</span></div><div class="mini"><span class="l">New or updated this week</span><span class="v">${nFresh}</span></div><div class="mini"><span class="l">PDFs ready</span><span class="v">${nPdf}</span></div></div>`:''}
     ${tools}<div class="itp-groups">${groups}</div></div>`};
 document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest)return;const b=e.target.closest('[data-dr]');if(!b)return;const a=b.dataset.dr,v=b.dataset.v;
   if(a==='tog'){UI.drShut.has(v)?UI.drShut.delete(v):UI.drShut.add(v);render();return}
+  if(a==='more'){UI.drMore.add(v);render();return}
   if(a==='open'){UI.drShut=new Set();render();return}
   if(a==='shut'){UI.drShut=new Set(UI.drKeys1);render();return}
   if(a==='view'){drView(v);return}
