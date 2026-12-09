@@ -9548,13 +9548,17 @@ function axLoginDone(ok,txt){const L=AXC.login;if(!L)return;clearInterval(L.t);A
   AXC.prj={};AXC.loginErr='';AXC.loginMsg=txt;render();
   /* the job's project is chosen next (Connect to Aconex, step 2); a job already linked that couldn't be read is tried again */
   const A=drAx(),T=drSet();if(UI.view==='drawings'&&L.pid===PID){if(T.ax&&T.ax.id&&!T.off&&A&&A.err)axSync(false);else axProjects(true)}}
+const axDesk=()=>!!(window.oxDesktop&&typeof window.oxDesktop.openExternal==='function');
 async function axLogin(){if(AXC.login)return;AXC.loginErr='';AXC.loginMsg='';
-  /* the window opens straight away (so it isn't blocked), then goes to the Oracle sign-in once the server has made the link */
-  let w=null;try{w=window.open('','ox_aconex','width=520,height=760')}catch(e){}
+  /* the window opens straight away (so it isn't blocked), then goes to the Oracle sign-in once the server has made the link; the desktop
+     app can't open windows of its own, so there the sign-in opens in the computer's web browser */
+  let w=null;if(!axDesk())try{w=window.open('','ox_aconex','width=520,height=760')}catch(e){}
   try{if(w)w.document.write('<p style="font:16px system-ui;margin:24px">Opening the Aconex sign-in…</p>')}catch(e){}
   const pid=PID;AXC.login={pid,w,sig:axSig(),t0:Date.now()};AXC.first=AXC.first||{};AXC.first[pid]=1;render();
   let d;try{d=await axCall({action:'login'},pid)}catch(e){try{w&&w.close()}catch(x){}AXC.login=null;AXC.loginErr=dpErrMsg(e);render();return}
-  if(w&&!w.closed){try{w.location.href=d.url}catch(e){AXC.login.url=d.url}}else AXC.login.url=d.url;
+  if(!AXC.login){try{w&&w.close()}catch(e){}return}AXC.login.href=d.url;
+  if(axDesk()){try{await window.oxDesktop.openExternal(d.url)}catch(e){}}
+  else if(w&&!w.closed){try{w.location.href=d.url}catch(e){AXC.login.url=d.url}}else AXC.login.url=d.url;
   render();
   /* watch for the new account (the sign-in page also tells this window when it's done) */
   AXC.login.t=setInterval(async()=>{const L=AXC.login;if(!L)return;if(Date.now()-L.t0>10*60e3){axLoginDone(false,'The Aconex sign-in timed out. Try again.');return}
@@ -9566,6 +9570,13 @@ window.addEventListener('message',e=>{const d=e&&e.data;if(!d||typeof d!=='objec
   if(!/^https:\/\/zaineddin3\.github\.io$/.test(e.origin))return;
   if(d.aconex==='ok'){axCall({action:'status'}).then(s=>{AXC.st=Object.assign({at:Date.now()},s||{});axLoginDone(true,`Signed in to Aconex${d.who?' as '+d.who:''}: it can see ${d.n} project${d.n===1?'':'s'}.`)}).catch(()=>axLoginDone(true,'Signed in to Aconex.'))}
   else axLoginDone(false,d.err||'Aconex sign-in didn’t work.')});
+/* "Open the sign-in again" (the window was blocked, closed or lost behind the app) and "Cancel" */
+function axLoginOpen(){const L=AXC.login;if(!L||!L.href)return;L.t0=Date.now();L.closedAt=0;
+  if(axDesk()){try{window.oxDesktop.openExternal(L.href)}catch(e){}return}
+  let w=null;try{w=window.open(L.href,'ox_aconex','width=520,height=760')}catch(e){}if(w){L.w=w;L.url='';try{w.focus()}catch(e){}}render()}
+function axLoginCancel(){const L=AXC.login;if(!L)return;clearInterval(L.t);AXC.login=null;try{if(L.w&&!L.w.closed)L.w.close()}catch(e){}render()}
+const axLoginWait=()=>{const L=AXC.login;if(!L)return'';
+  return `<p class="hint ax-wait" role="status">${!L.href?'Opening the Oracle sign-in…':axDesk()?'The Oracle sign-in opened in your web browser. Sign in there, then come back here.':L.url?'Your browser blocked the sign-in window.':'Sign in in the Oracle window that opened, then come back here.'}${L.href?` <button class="rowlink" data-dr="ax-reopen">${L.url&&!axDesk()?'Open the sign-in':'Open the sign-in again'}</button> ·`:''} <button class="rowlink" data-dr="ax-cancel">Cancel</button></p>`};
 async function axAcctDel(id){if(AXC.delAcct!==id){AXC.delAcct=id;render();setTimeout(()=>{if(AXC.delAcct===id){AXC.delAcct='';render()}},4000);return}AXC.delAcct='';
   try{await axCall({action:'acctdel',id});AXC.prj={};AXC.st=Object.assign({},AXC.st,{accounts:axAccts().filter(a=>a.id!==id)});axStatus(true)}catch(e){AXC.loginErr=dpErrMsg(e)}render()}
 async function axWebSave(){const v=id=>String((document.getElementById(id)||{}).value||AXC.draft[id]||'').trim();
@@ -9596,7 +9607,7 @@ function axAcctHtml(ro){const a=AXC.st||{};const admin=axAdmin();const L=AXC.acc
     ${a.main?`<p class="hint" style="margin:0">Also used: the app’s own Aconex connection (set up by an admin).</p>`:''}
     ${rows?`<ul class="ax-list">${rows}</ul>`:''}
     ${a.web||ro?'':(AXC.webOpen?axWebForm():`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`)+AXW_HOW(a.redirect)}
-    <div class="toolbar">${btn}${a.web&&admin&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>
+    <div class="toolbar">${btn}${a.web&&admin&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>${ro?'':axLoginWait()}
     ${a.web&&admin&&AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}
     ${L2&&L2.url?`<p class="dp-early">Your browser blocked the sign-in window. <a href="${esc(L2.url)}" target="_blank" rel="noopener">Open the Aconex sign-in</a>, then come back here.</p>`:L2?'<p class="hint" role="status">Sign in to Aconex in the window that opened; this page picks it up by itself.</p>':''}
     ${AXC.loginErr?`<p class="dp-err" role="alert">${esc(AXC.loginErr)}</p>`:''}${AXC.loginMsg?`<p class="dp-msg" role="status">${esc(AXC.loginMsg)}</p>`:''}</div>`}
@@ -9720,7 +9731,7 @@ function drLinkHtml(){const a=AXC.st||{};const me=window.__me||{};const list0=ax
   const ord=[...list].sort((x,y)=>(y.id===sug)-(x.id===sug)||String(x.name).localeCompare(String(y.name)));
   const s1=!a.web
     ?`<p class="hint">First time for Oxford only: Oracle needs Project Reporting registered once with Oxford’s Oracle Lobby. It takes about 5 minutes and needs someone who’s a Lobby Admin. After that, everyone just signs in here.</p>${AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`}`
-    :`${accts?`<ul class="ax-list">${accts}</ul>`:''}<div class="toolbar"><button class="btn${list0.some(mine)?'':' primary'}" data-dr="ax-login"${L?' disabled':''}>${L?'Waiting for the Aconex sign-in…':list0.some(mine)?'Sign in with another Aconex account':'Sign in with Aconex'}</button></div>`;
+    :`${accts?`<ul class="ax-list">${accts}</ul>`:''}<div class="toolbar"><button class="btn${list0.some(mine)?'':' primary'}" data-dr="ax-login"${L?' disabled':''}>${L?'Waiting for the Aconex sign-in…':list0.some(mine)?'Sign in with another Aconex account':'Sign in with Aconex'}</button></div>${axLoginWait()}`;
   const s2=!have?`<p class="hint">Once you’re signed in, the projects your Aconex account can see show here.</p>`
     :C&&C.loading?`<p class="hint">Reading the projects your Aconex account can see…</p>`
     :C&&C.err?`<p class="dp-err">${esc(C.err)}</p>`
@@ -9804,6 +9815,8 @@ document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest
   if(a==='api-open'){AXC.apiOpen=!AXC.apiOpen;AXC.apiErr='';render();return}
   if(a==='api-save'){axApiSave();return}
   if(a==='ax-login'){axLogin();return}
+  if(a==='ax-reopen'){axLoginOpen();return}
+  if(a==='ax-cancel'){axLoginCancel();return}
   if(a==='acct-open'){UI.drAcctOpen=!UI.drAcctOpen;if(!UI.drAcctOpen){AXC.loginErr='';AXC.loginMsg=''}axStatus(true);render();return}
   if(a==='acct-tog'){AXC.accts=AXC.accts||{};AXC.accts[v]=!AXC.accts[v];render();return}
   if(a==='acct-del'){axAcctDel(v);return}
