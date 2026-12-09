@@ -50,6 +50,14 @@ body.rail-resizing{cursor:col-resize;user-select:none}
 .nav button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ptree{display:flex;flex-direction:column;gap:4px}
 .plabel{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;padding:0 10px 2px}
+.ia-link{margin:0 0 10px}.ia-link svg{flex:none;opacity:.85}.ia-link.cur{background:color-mix(in srgb,var(--rail-ink) 12%,transparent)}
+#iaWrap{display:none}
+body.ia-on main>.top,body.ia-on #view{display:none}
+body.ia-on main{padding-bottom:16px}
+body.ia-on #iaWrap{display:flex;flex-direction:column;height:calc(100dvh - 40px);min-height:520px}
+#iaWrap iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+#iaWrap .ia-out{max-width:640px}
+@media (max-width:860px){body.ia-on #iaWrap{height:calc(100dvh - 120px)}.ia-link{margin:0}}
 .pgroup{display:flex;flex-direction:column;gap:2px}
 .pgroup.open{background:color-mix(in srgb,var(--rail-ink) 6%,transparent);border-radius:8px;padding:2px 0 6px}
 .proj{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;font-family:var(--f-display);font-weight:600;font-size:15px;color:var(--rail-hi)}
@@ -1036,6 +1044,7 @@ label.dr-up{cursor:pointer}label.dr-up[aria-disabled="true"]{opacity:.6;pointer-
     </header>
     <div id="banner"></div>
     <section id="view" aria-live="off"></section>
+    <section id="iaWrap" aria-label="Invoice approvals"></section>
     <div id="calcHost" hidden></div>
   </main>
 </div>
@@ -6958,8 +6967,29 @@ function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){
 const teamOn=()=>!!((HOSTED||window.__mcpMode)&&window.__me);
 function canView(k){if(k==='team')return teamOn()&&(!myTabs()||myTabs().has('team'));const T=myTabs();return !T||T.has(k)}
 function firstView(){const v=ALL_TABS().find(([k])=>canView(k));return v?v[0]:null}
+/* ---------- Invoice approvals: the Oxford Invoice Approvals program, as a tab above Projects ----------
+   It keeps its own database, staff logins (@oxfordgroup.com.au), stored invoice PDFs and price history; its code sits beside this page
+   (invoices/ on the website) and the tab shows it in a frame that stays loaded while you go to a project and back. The Claude page can't
+   show the website inside it, so there it opens in a new browser tab instead. */
+function iaUrlFor(href){try{const u=new URL(href);if(/(^|\.)github\.io$/i.test(u.hostname))return u.origin+u.pathname.replace(/\/test\/.*$/,'/').replace(/\/[^/]*$/,'/')+'invoices/'}catch(e){}return 'https://zaineddin3.github.io/ox-project-reporting/invoices/'}
+const IA_URL=iaUrlFor(location.href);
+const iaFrameOk=()=>HOSTED||!(window.claude&&window.claude.use);
+const IA_IC='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>';
+const iaLink=()=>`<button class="proj ia-link${UI.ia?' cur':''}" data-ia="open" aria-current="${UI.ia?'page':'false'}" title="Invoice Approvals: read, file, check and approve supplier invoices">${IA_IC}<span class="pn">Invoice approvals</span></button>`;
+function iaShow(on){UI.ia=!!on;document.body.classList.toggle('ia-on',UI.ia);const w=document.getElementById('iaWrap');
+  if(UI.ia&&w&&!w.dataset.ready){w.dataset.ready='1';w.innerHTML=iaFrameOk()
+    ?`<iframe id="iaFrame" src="${esc(IA_URL)}" title="Invoice approvals" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
+    :`<div class="panel ia-out"><h2 style="margin:0 0 6px">Invoice approvals</h2><p class="hint" style="margin:0 0 14px">Invoice Approvals has its own sign-in and keeps its invoices in its own database. It can’t open inside this Claude page, so it opens in a new browser tab. On the website and the desktop app it opens right here.</p><a class="btn primary" href="${esc(IA_URL)}" target="_blank" rel="noopener">Open Invoice approvals ↗</a></div>`}
+  try{history.replaceState(null,'',UI.ia?'#invoices':'#'+UI.view)}catch(e){}
+  try{renderChrome()}catch(e){}if(UI.ia)window.scrollTo(0,0)}
+/* while it's open, the project's keyboard shortcuts (undo, redo, print the site diary) don't act on the hidden project */
+window.addEventListener('keydown',e=>{if(UI.ia&&(e.ctrlKey||e.metaKey)&&/^[zyp]$/i.test(e.key))e.stopImmediatePropagation()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ia],[data-act]');if(!b)return;
+  if(b.dataset.ia==='open'){e.preventDefault();iaShow(true);return}
+  /* a project, or one of its tabs, closes it (it stays loaded for next time) */
+  if(UI.ia&&b.closest('.rail')&&(b.dataset.act==='nav'||b.dataset.act==='proj'))iaShow(false)},true);
 function renderChrome(){
-  const navFor=pid=>(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canView(k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}</button>`).join('');
+  const navFor=pid=>(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canView(k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${!UI.ia&&pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}</button>`).join('');
   const list=projList();
   const one=list.length<2;
   const headRow=x=>{const open=isOpenProj(x.id);
@@ -6968,7 +6998,7 @@ function renderChrome(){
     return `<div class="prow"><button class="pcaret" data-act="ptog" data-v="${x.id}" aria-expanded="${open}" aria-label="${open?'Minimise':'Expand'} ${esc(x.name)}" title="${open?'Minimise':'Expand'}">${open?'▾':'▸'}</button><button class="proj${x.id===PID?' cur':''}" data-act="proj" data-v="${x.id}"><span class="pn">${esc(x.name)}</span></button><span class="pacts"><button class="pact" data-act="proj-rename" data-v="${x.id}" title="Rename project" aria-label="Rename ${esc(x.name)}">✎</button>${one?'':`<button class="pact" data-act="proj-remove" data-v="${x.id}" title="Remove project" aria-label="Remove ${esc(x.name)}">✕</button>`}</span></div>`};
   const tree=document.getElementById('ptree');const keepRename=UI.renaming&&tree.querySelector('.prename');
   if(keepRename)return renderHeader();
-  tree.innerHTML=`<div class="plabel">Projects</div>`+list.map(x=>isOpenProj(x.id)
+  tree.innerHTML=iaLink()+`<div class="plabel">Projects</div>`+list.map(x=>isOpenProj(x.id)
     ?`<div class="pgroup open${x.id===PID?' active':''}">${headRow(x)}<nav class="nav">${navFor(x.id)}</nav></div>`
     :`<div class="pgroup${x.id===PID?' active shut':''}">${headRow(x)}${x.id===PID?`<nav class="nav">${navFor(x.id)}</nav>`:''}</div>`).join('')+
     (canAddProject()?`<button class="addproj" data-act="add-proj">+ Add project</button>`:'')+
@@ -10992,7 +11022,7 @@ document.addEventListener('pointerup',nbBoxEnd);document.addEventListener('point
 setTimeout(()=>{try{dpAutoStart()}catch(e){}},2000);
 (function(){
   let h=(location.hash||'').slice(1);if(h==='apartments')h='subcontractors';if(VIEWS_LIST.some(v=>v[0]===h))UI.view=h;
-  render();setSave('saving');document.getElementById('savepill').textContent='Connecting';
+  render();if(h==='invoices')iaShow(true);setSave('saving');document.getElementById('savepill').textContent='Connecting';
   const timeout=setTimeout(()=>{if(!db)offline()},12000);
   function offline(){
     setSave('local');

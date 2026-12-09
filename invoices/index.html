@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Approvals</title>
+<script>/* Return from Microsoft sign-in: hand the code to the app's own tab, then show the email when it is ready */
+(function(){var q=new URLSearchParams(location.search),st=q.get('state')||'';if(st.indexOf('oxms')!==0)return;window.__OXMS=1;
+  var bc=new BroadcastChannel('oxms');bc.postMessage({code:q.get('code'),state:st,error:q.get('error_description')||q.get('error')});
+  bc.onmessage=function(e){if(e.data&&e.data.go)location.replace(e.data.go);if(e.data&&e.data.err)document.body.innerHTML='<p style="font:16px sans-serif;padding:40px">'+e.data.err.replace(/</g,'&lt;')+'</p>'};
+  document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML='<p style="font:16px sans-serif;padding:40px">Signed in to Outlook. Making your email…</p>'});})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm office tool, quick to scan, no fuss
+   IDEA: the admin's red-pen invoice check, made digital
+   PICTURE: the invoice itself with red-pen marks, beside the job > supplier > invoice queue
+   COLOUR and TYPE: cobalt title strip, white; green OK, red up, blue down, amber new; Space Grotesk + Inter, Caveat for the pen
+   LAYOUT: strip, stats, filters, then drop box + list left and invoice right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b140f);--ink:light-dark(#111a14,#e6efe8);--mute:light-dark(#56635a,#9db0a3);--line:light-dark(#dbe6d7,#22342a);--zone:light-dark(#eff6ea,#112019);--cob:light-dark(#16794b,#3fae72);--lg:#6fac3e;--gold:#dfc914;--shield:#228ca6;--ok:light-dark(#dff5e3,#123020);--okI:light-dark(#11612a,#7fdc98);--bad:light-dark(#ffe1e1,#3a1518);--badI:light-dark(#a3121b,#ff9aa0);--new:light-dark(#fff3cc,#33290c);--newI:light-dark(#7a5800,#f3cf62);--dn:light-dark(#dcebff,#0f2340);--dnI:light-dark(#0b4fa8,#8cc0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:#fff;color:#111a14;padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;border-bottom:6px solid #16794b;box-shadow:inset 0 -3px 0 #dfc914}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}.brand .em{height:64px;width:auto}.brand .wm{height:42px;width:auto}.brand .ttl{border-left:2px solid #6fac3e;padding-left:14px}
+@media(max-width:700px){.brand .wm{display:none}.brand .em{height:52px}}
+.strip h1{font:700 clamp(20px,2.6vw,28px)/1.1 Cinzel,Georgia,serif;color:#16794b;letter-spacing:.02em}.strip p{margin:3px 0 0;color:#56635a;font-size:13px}
+.role{display:flex;flex-wrap:wrap;background:#16794b;border-radius:10px;padding:4px}
+.role button{border:0;background:none;color:#fff;padding:8px 18px;min-height:44px;border-radius:7px;cursor:pointer;font-weight:600}
+.role button[aria-pressed=true]{background:#fff;color:#16794b;box-shadow:inset 0 -3px 0 #dfc914}.role button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.14)}
+#login{position:fixed;inset:0;background:linear-gradient(180deg,#eff6ea,#fff);display:grid;place-items:center;z-index:50;padding:16px}#login .lg{background:#fff;border:1px solid #dbe6d7;border-top:6px solid #16794b;border-radius:16px;padding:28px;width:min(380px,100%);text-align:center;box-shadow:0 10px 30px rgba(17,26,20,.12);color:#111a14}#login form{display:grid;gap:12px;text-align:left}#login label{display:grid;gap:4px;font-size:13px;color:#56635a}#login input{min-height:44px;border:1px solid #dbe6d7;border-radius:8px;padding:0 10px;font-size:16px}
+.inst{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #16794b;background:#fff;color:#16794b;font-weight:600;cursor:pointer}.inst:hover{background:#eff6ea}
+</style>
+<header class="strip">
+  <div class="brand"><img class="em" src="brand/emblem.png" alt=""><img class="wm" src="brand/wordmark.png" alt="Oxford Electrical Group"><div class="ttl"><h1>Invoice Approvals</h1><p id="sub">Oxford Electrical Group</p></div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="role" role="group" aria-label="View as" id="roles"></div><button class="inst" id="inst" hidden></button><span id="who" hidden class="note" style="display:inline-flex;gap:8px;align-items:center"><span></span><button class="btn" id="signout" style="min-height:36px">Sign out</button></span></div>
+</header>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.stat{background:var(--zone);padding:14px max(2vw,14px)}
+.stat b{display:block;font:600 clamp(24px,3vw,32px)/1.1 "Space Grotesk",sans-serif}
+.stat span{color:var(--mute);font-size:13px}
+.stat.red b{color:var(--badI)}.stat.amb b{color:var(--newI)}.stat.blu b{color:var(--dnI)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;padding:12px max(4vw,16px);border-bottom:1px solid var(--line);align-items:center}
+.filters select,.filters input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
+.filters input[type=search]{flex:1 1 200px}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--cob)}
+</style>
+<style>
+#home{padding:20px max(4vw,16px) 48px}
+#home h2{font-size:clamp(22px,2.6vw,28px);margin:6px 0 4px}
+.hnote{color:var(--mute);font-size:14px;margin:0 0 14px}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.jc{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.jc .no{font:600 28px/1 "Space Grotesk",sans-serif;color:var(--cob)}.jc .site{font-weight:600}.jc .ad,.jc .pm{color:var(--mute);font-size:14px}
+.jc .nums{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.jc .btns{margin-top:auto}
+.jc.add{border-style:dashed;align-items:center;justify-content:center;color:var(--cob);font-weight:600;cursor:pointer;min-height:160px;background:var(--zone)}
+.jc.fin{opacity:.65}.pill.dlp{background:light-dark(#fbf3c4,#3a3208);color:light-dark(#6b5a00,#f1dc6a)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;margin:14px 0;padding:16px;border:2px solid var(--cob);border-radius:14px;background:var(--zone)}
+.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.form input,.form select,.st input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
+.form .btns{grid-column:1/-1}
+.st{width:100%}.st td{padding:4px;border-bottom:1px solid var(--line)}.st input{width:100%;min-width:120px;font-size:15px}
+.st td:first-child{font-weight:600;white-space:nowrap}
+.miss{background:var(--new)}
+</style>
+<section id="home" hidden>
+  <div id="pack" style="margin-bottom:28px"></div>
+  <h2>Save your work</h2><p class="hnote">Everything you set up (price list, jobs, managers, suppliers, notes, approvals and test invoices) is kept in this browser. Save a backup file to keep a copy, or to move it to another computer.</p>
+  <div class="jc" id="bk"></div>
+  <div id="reread"></div>
+  <h2 style="margin-top:32px">Price list</h2><p class="hnote">The admin's price list of what each item should cost. Every invoice line with a matching part code is checked against it. Lines not on the list are checked against the last time you paid.</p>
+  <div id="pl"></div>
+  <h2 style="margin-top:32px">Download approved invoices</h2><p class="hnote">One zip file: a folder for each job, then each month, then each supplier, with every approved PDF stamped APPROVED, plus a spreadsheet list of them all.</p>
+  <div class="form" id="zipf" style="border-width:1px">
+    <label>Job<select id="zJob"></select></label>
+    <label>Invoices dated from<input type="date" id="zFrom"></label>
+    <label>to<input type="date" id="zTo"></label>
+    <label class="chk" style="flex-direction:row;align-self:end;color:var(--ink);font-size:15px"><input type="checkbox" id="zNew" checked> Only ones not downloaded before</label>
+    <div class="btns" style="margin:0"><button class="btn pri" id="zGo">Download zip</button><span class="note" id="zN"></span></div>
+  </div>
+  <h2 style="margin-top:32px">Jobs</h2><p class="hnote">Each job's number and site words are how invoices get filed: an invoice with the job number on it, or one of the site words (like "parkes"), goes to that job.</p>
+  <p class="note" id="jobmsg" style="margin:0 0 8px"></p><div id="jform"></div>
+  <div class="jobs" id="jobs"></div>
+  <h2 style="margin-top:32px">Project managers</h2><p class="hnote">Each name gets its own button in the green menu bar, showing only the jobs they manage. Pick a job's manager with Edit on its card. Their email is copied in on price queries.</p>
+  <div id="pms" class="jobs"></div>
+  <h2 style="margin-top:32px">Test mode</h2><div id="fresh"></div>
+  <h2 style="margin-top:32px">Old invoices</h2><p class="hnote">Archived invoices are hidden from the lists and counts, but they are still used for "last time we paid" price checks. You can bring any one back.</p>
+  <div class="form" style="border-width:1px"><label>Archive every invoice dated before<input type="date" id="archD"></label><div class="btns" style="align-self:end;margin:0"><button class="btn pri" id="archGo">Archive them</button><button class="btn" id="archClr">Bring them all back</button></div><p class="note" id="archN" style="grid-column:1/-1;margin:0"></p></div>
+  <h2 style="margin-top:32px">Suppliers</h2><p class="hnote">Filled in from their invoices. Yellow boxes are still empty. The email here is where price queries go. Changes save as you type.</p>
+  <div class="scroll"><table class="st"><thead><tr><th>Supplier</th><th>Type</th><th>Last invoice</th><th>Contact name</th><th>Accounts email</th><th>Phone</th><th>ABN</th><th></th></tr></thead><tbody id="sups"></tbody></table></div>
+  <div class="btns"><button class="btn" id="addSup">Add a supplier</button><button class="btn" id="showGone" hidden></button></div>
+  <p class="note">In this prototype the lists are saved in this browser only. The real program keeps one shared list for everyone, and can send the price-query emails straight from your Outlook once it's linked.</p>
+</section>
+<style>
+#apv{padding:20px max(4vw,16px) 48px}
+.jtabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.jtabs button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.jtabs button[aria-pressed=true]{background:var(--cob);color:#fff;border-color:var(--cob)}
+.jtabs small{font-weight:500;opacity:.8;margin-left:6px}
+.apsum{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:12px;margin-bottom:8px}
+.apsum h2{font-size:clamp(26px,3vw,36px)}.apsum p{margin:4px 0 0;color:var(--mute)}
+.mon{font:600 18px "Space Grotesk",sans-serif;margin:22px 0 6px}
+.dbt input{min-height:36px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg);font-size:15px;width:100%;min-width:90px}.dbt td.num input{text-align:right;width:110px}.dbt tr.chg td{background:var(--new)}
+.rep{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}.rep>span:first-child{flex:1 1 280px}
+.pill.dup{background:#d1242f;color:#fff}.warn.dupw{background:light-dark(#fde2e2,#3b1416);color:light-dark(#8a1219,#ffc9cc);border-left:5px solid #d1242f}
+.stwarn{background:#d1242f;color:#fff;margin:0;padding:10px 16px;font-weight:600;text-align:center}
+.aptab .ck{width:36px;text-align:center}.aptab .ck input{width:20px;height:20px;cursor:pointer;accent-color:#16794b}
+.aptab tr.go{cursor:pointer}.aptab tr.go:hover td{background:var(--zone)}
+</style>
+<section id="apv" hidden>
+  <div class="jtabs" id="apTabs" role="tablist" aria-label="Job"></div>
+  <div id="apBody"></div>
+</section>
+<section id="dbv" hidden style="padding:20px max(4vw,16px) 48px"></section>
+<section class="stats" id="stats" aria-label="Summary"></section>
+<div class="filters">
+  <select id="fJob" aria-label="Job"></select>
+  <select id="fSup" aria-label="Supplier"></select>
+  <select id="fType" aria-label="Type"><option value="">All types</option><option value="M">Materials</option><option value="L">Labour</option><option value="O">Hire &amp; services</option></select>
+  <select id="fSt" aria-label="Status"><option value="">Every status</option><option>New</option><option>Awaiting PM</option><option>Approved</option><option>Rejected</option></select>
+  <label class="chk"><input type="checkbox" id="fFlag"> Price rises only</label>
+  <label class="chk"><input type="checkbox" id="fAlt"> Cheaper elsewhere</label>
+  <label class="chk"><input type="checkbox" id="fArch"> Show archived</label>
+  <input type="search" id="fQ" placeholder="Search invoice no., product or code" aria-label="Search">
+</div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);min-height:70vh}
+.side{border-right:1px solid var(--line);max-height:100vh;overflow-y:auto;position:sticky;top:0}
+.drop{margin:12px;border:2px dashed var(--cob);border-radius:12px;padding:16px;text-align:center;background:var(--zone);cursor:pointer;display:block}
+.drop.over{background:var(--dn);border-style:solid}
+.drop b{display:block;font:600 17px "Space Grotesk",sans-serif;color:var(--cob)}.drop span{font-size:13px;color:var(--mute)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.log{margin:0 12px 12px;padding:0;list-style:none;font-size:13px}
+.log li{padding:8px 10px;border-radius:8px;background:var(--zone);margin-top:6px;cursor:pointer}
+.log li.err{background:var(--new);cursor:default}
+.job>summary{list-style:none;cursor:pointer;padding:12px 16px;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2}
+.job>summary h2{font-size:18px}.job>summary small{opacity:.8}
+.sup>summary{list-style:none;cursor:pointer;padding:10px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-weight:600;background:var(--zone)}
+.sup>summary small{font-weight:400;color:var(--mute)}
+summary::-webkit-details-marker{display:none}
+.inv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 16px 10px 26px;cursor:pointer;min-height:44px;font-size:14px}
+.inv:hover{background:var(--zone)}.inv[aria-current=true]{background:var(--zone);box-shadow:inset 4px 0 var(--cob)}
+.inv .sub{grid-column:2/4;color:var(--mute);font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--line)}
+.dot.New{background:#8a94ad}.dot.Awaiting{background:var(--cob)}.dot.Approved{background:#1f9d47}.dot.Rejected{background:#d1242f}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.bad{background:var(--bad);color:var(--badI)}.pill.new{background:var(--new);color:var(--newI)}.pill.ok{background:var(--ok);color:var(--okI)}.pill.dn{background:var(--dn);color:var(--dnI)}.pill.alt{background:light-dark(#efe3fb,#2b1840);color:light-dark(#6a22a8,#d6b0ff)}
+.empty{padding:24px 16px;color:var(--mute)}
+.kh{display:flex;justify-content:space-between;gap:8px;padding:6px 16px;font:600 13px Inter,sans-serif;letter-spacing:.02em;border-bottom:1px solid var(--line)}.kh small{font-weight:400;color:var(--mute)}.kM{background:var(--dn);color:var(--dnI)}.kL{background:var(--new);color:var(--newI)}.kO{background:var(--ok);color:var(--okI)}
+.pill.kM{background:var(--dn);color:var(--dnI)}.pill.kL{background:var(--new);color:var(--newI)}.pill.kO{background:var(--ok);color:var(--okI)}
+#board{margin:0 12px 12px;display:grid;gap:8px}
+.bd{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);cursor:pointer;font-size:14px;min-height:44px}
+.bd b{font:600 20px "Space Grotesk",sans-serif;margin-right:6px}.bd small{display:block;color:var(--mute);margin-top:2px}
+.bd.wait{border-left:5px solid var(--cob)}.bd.ok{border-left:5px solid #1f9d47}.bd.no{border-left:5px solid #d1242f}
+.bd[aria-pressed=true]{background:var(--zone);box-shadow:inset 0 0 0 2px var(--cob)}
+.bd .newb{background:#d1242f;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;font-weight:700;margin-left:6px}
+.st-Awaiting{background:var(--dn);color:var(--dnI)}.st-Approved{background:var(--ok);color:var(--okI)}.st-Rejected{background:var(--bad);color:var(--badI)}.st-New{background:var(--line);color:var(--ink)}
+.jnew{display:inline-block;vertical-align:middle;background:#d1242f;color:#fff;border-radius:99px;padding:1px 8px;font:700 12px Inter,system-ui,sans-serif;margin-left:8px;letter-spacing:0;animation:jpulse 1.6s ease-in-out 3}
+@keyframes jpulse{50%{box-shadow:0 0 0 5px rgba(209,36,47,.25)}}
+.role .cnt{background:#d1242f;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-left:6px}
+@media(max-width:820px){.main{grid-template-columns:1fr}.side{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}#list{max-height:46vh;overflow-y:auto}}
+</style>
+<div class="main" id="mainv">
+ <div class="side">
+  <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf" multiple><b>Drop invoice PDFs here</b><span>or tap to choose files. Each one is read, matched to its job and supplier, and price-checked.</span></label>
+  <ul class="log" id="log" aria-live="polite"></ul>
+  <div id="board"></div>
+  <nav id="list" aria-label="Invoices by job and supplier"><p class="empty">Loading invoices…</p></nav>
+ </div>
+
+<style>
+.det{padding:20px max(3vw,16px) 40px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:3px solid var(--ink);padding-bottom:12px}
+.head h2{font-size:clamp(24px,3vw,32px)}.head p{margin:4px 0 0;color:var(--mute)}
+.tot{text-align:right}.tot b{font:600 28px/1.1 "Space Grotesk",sans-serif;display:block}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0;font-size:14px;color:var(--mute);align-items:center}.meta b{color:var(--ink);font-weight:600}
+.meta select{min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:14px}
+.warn{background:var(--new);color:var(--newI);border-radius:8px;padding:8px 12px;font-size:14px;margin:8px 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0 12px}
+.tabs button{border:0;background:none;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--cob)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--bg);vertical-align:top}
+tr.ok td{background:var(--ok)}tr.down td{background:var(--dn)}tr.check td{background:var(--bad)}tr.new td{background:var(--new)}
+tr.check td.flag{color:var(--badI);font-weight:600}tr.down td.flag{color:var(--dnI);font-weight:600}
+.code{font-size:12px;color:var(--mute);display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.box{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:14px}
+.box h3{font-size:17px;margin-bottom:8px}
+textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{min-height:44px;padding:0 18px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--cob);color:#fff;border-color:var(--cob)}.btn.go{background:#1f9d47;color:#fff;border-color:#1f9d47}.btn.no{background:#d1242f;color:#fff;border-color:#d1242f}
+.mail{white-space:pre-wrap;background:var(--zone);border-radius:8px;padding:12px;font-size:14px;margin:0}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+/* the marked-up invoice */
+.paper{overflow-x:auto;background:var(--zone);border-radius:12px;padding:12px}
+.pg{position:relative;margin:0 auto 14px;width:max-content;padding-right:266px}
+.pg canvas{display:block;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15),0 8px 24px rgba(17,21,34,.12)}
+.band{position:absolute;border-radius:3px;pointer-events:none}
+.band.check{background:rgba(220,30,40,.16);border:2px solid #d1242f}
+.band.down{background:rgba(18,90,220,.13);border:2px solid #1d63d6}.band.ok{background:rgba(31,157,71,.13);border:1px solid rgba(31,157,71,.55)}.band.nw{background:rgba(245,180,0,.20);border:1px solid rgba(200,145,0,.7)}
+.tick{position:absolute;font:700 22px/1 Caveat,cursive;color:#1f9d47;cursor:help}.tick.new{color:#b07d00;font-size:19px;white-space:nowrap}.tick.credit{color:#1557c4;font-size:18px}
+.pen{position:absolute;width:176px;font:600 20px/1.05 Caveat,cursive;color:#c8141e}
+.pen.down{color:#1557c4}.pen.alt{color:#7a2fb8;font-size:18px}.pen small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--mute);margin-top:2px}
+.pen::before{content:"";position:absolute;left:-12px;top:9px;width:10px;border-top:2px solid currentColor}
+.loadpdf{padding:30px;text-align:center;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 0}
+.btn.red{background:#d1242f;color:#fff;border-color:#d1242f}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}a.btn.pri{color:#fff}
+.to{font-size:14px;margin:0 0 8px}.to b{user-select:all}
+.box.hl{outline:3px solid var(--cob);outline-offset:2px}
+.steps{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:st}
+.steps li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.steps li span{flex:1 1 260px;font-size:14px}
+.steps li:last-child span::before{content:'3. ';font-weight:600}
+.mini{border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;color:var(--mute)}
+</style>
+  <main class="det" id="det" aria-live="polite"><p class="empty">Pick an invoice on the left.</p></main>
+</div>
+
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="brand/icon-192.png">
+<link rel="apple-touch-icon" href="brand/icon-192.png">
+<meta name="theme-color" content="#16794b">
+<script src="config.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="parser.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="markpdf.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/xlsx.full.min.js" defer></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>v==null?'—':(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const price=v=>v==null?'—':'$'+(v<1?v.toFixed(4).replace(/0{1,2}$/,''):v.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const ddmm=s=>{if(!s)return '—';const [y,m,d]=s.split('-');return `${+d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]} ${y}`};
+const pdfjs=window.pdfjsLib;if(pdfjs)pdfjs.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+let PMMAIL={'Stephen Nicolas':'snicolas@oxfordgroup.com.au','Anthony Calavrias':'Anthony@oxfordgroup.com.au','Ahmed Zainedine':'Ahmed@oxfordgroup.com.au'};
+try{Object.assign(PMMAIL,JSON.parse(localStorage.getItem('invPMmail')||'{}'))}catch(e){}
+const pmMail=n=>(n&&PMMAIL[n])||'';
+const sender=i=>role==='pm'&&pmName?pmName:jobPM(i);
+let HIST=[],BUILTIN=[],FRESH=false,LINKS={},SPI={};try{LINKS=JSON.parse(localStorage.getItem('invLinks')||'{}');SPI=JSON.parse(localStorage.getItem('invSP')||'{}')}catch(e){}
+let INV=[],SUP=[],JOBS=[],PMS=[],pmName='',role='admin',cur=null,tab='pdf',st={},added=[],DL=null;const BYTES={},DOCS={};
+/* install as a desktop app (Claude desktop app) */
+function appIcon(){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();g.fillStyle='#16794b';g.fillRect(0,236,256,20);g.fillStyle='#dfc914';g.fillRect(0,232,256,4);
+  const sc=Math.min(212/im.width,206/im.height),w=im.width*sc,h=im.height*sc;g.drawImage(im,(256-w)/2,(232-h)/2+2,w,h);
+  g.globalCompositeOperation='destination-in';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();res(c.toDataURL('image/png'))};im.onerror=rej;im.src='brand/emblem.png'})}
+(async()=>{let d=null;try{d=await window.claude?.use?.('desktop')}catch(e){}
+  if(d?.app?.dock){appIcon().then(u=>d.app.dock.setIcon(u)).catch(()=>{});return}
+  const b=$('inst'),offer=st=>{if(st==='opened'||st==='cancelled')return;const open=st==='installed'&&d?.install?.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Open the app':'Install as app';b.title=open?'Open Invoice Approvals in its own window':'Install Invoice Approvals as an app on this computer';
+      b.onclick=()=>d.install[open?'open':'request']().then(offer,()=>{})}else b.hidden=true};
+  try{offer(await d?.install?.state())}catch(e){}})();
+/* outside Claude (the HTML file opened from a computer) the browser saves files itself */
+const fileSaver={save:({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return Promise.resolve({status:'saved'})}};
+const dlReady=(async()=>{try{DL=window.claude?await window.claude.use('downloads'):fileSaver}catch(e){DL=null}if(cur)show(cur.id);if(!$('home').hidden)drawZip();if(!$('apv').hidden)drawApv()})();
+try{st=JSON.parse(localStorage.getItem('invSt')||'{}');added=JSON.parse(localStorage.getItem('invNew')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('invSt',JSON.stringify(st));localStorage.setItem('invNew',JSON.stringify(INV.filter(i=>i.up).map(({L,...r})=>({...r,L}))))}catch(e){}if(typeof pushSt==='function'){pushSt();pushUp()}};
+const S=i=>st[i.id]||(!i.up&&i.d&&i.d<'2026-11-01'?{s:'Approved'}:{s:'New'});
+const setS=(i,patch)=>{st[i.id]={...S(i),...patch};save()};
+let JREN={};try{JREN=JSON.parse(localStorage.getItem('invJobRen')||'{}')}catch(e){}
+const job=i=>S(i).j||JREN[i.j]||i.j;
+const KN={M:'Materials',L:'Labour',O:'Hire & services'},KO=['M','L','O'];
+const kind=i=>S(i).k||((typeof SUP!=='undefined'&&SUP.find(x=>x.name===i.s))||{}).cat||i.kg||'M';
+let ARCH='';try{ARCH=localStorage.getItem('invArch')||''}catch(e){}
+const arch=i=>{const a=S(i).a;return a!=null?!!a:!!(ARCH&&i.d&&i.d<ARCH)};
+const live=()=>INV.filter(i=>!arch(i));
+const byId=id=>INV.find(x=>String(x.id)===String(id));
+
+function stats(){
+  const L=live(),c=k=>L.filter(i=>S(i).s===k).length,sum=k=>L.reduce((a,i)=>a+i[k],0),na=INV.length-L.length;
+  $('stats').innerHTML=[[L.length,na?`invoices (${na} archived)`:'invoices'],[c('New'),'waiting for admin'],[c('Awaiting PM'),'waiting for PM approval'],[sum('fl'),'price rises flagged','red'],[sum('dn'),'price drops','blu'],[L.filter(i=>job(i)==='Needs Review').length,'need a job number','amb']]
+    .map(([n,l,k])=>`<div class="stat ${k||''}"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+const jobs=()=>[...new Set(INV.map(job))].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
+function fill(){
+  const keep=[$('fJob').value,$('fSup').value];
+  $('fJob').innerHTML='<option value="">All jobs</option>'+jobs().map(j=>`<option>${esc(j)}</option>`).join('');
+  $('fSup').innerHTML='<option value="">All suppliers</option>'+[...new Set(INV.map(i=>i.s))].sort().map(s=>`<option>${esc(s)}</option>`).join('');
+  $('fJob').value=keep[0];$('fSup').value=keep[1];
+}
+function filtered(){
+  const j=$('fJob').value,s=$('fSup').value,t=$('fSt').value,f=$('fFlag').checked,sa=$('fArch').checked,q=$('fQ').value.trim().toLowerCase();
+  const mine=role==='pm'&&pmName,ty=$('fType').value;
+  return INV.filter(i=>(!ty||kind(i)===ty)&&(sa||!arch(i))&&(!mine||jobPM(i)===pmName)&&(!j||job(i)===j)&&(!s||i.s===s)&&(!t||S(i).s===t)&&(!f||i.fl)&&(!$('fAlt').checked||i.sv>0)&&(!q||(i.n+' '+i.L.map(l=>l[0]+' '+l[1]).join(' ')).toLowerCase().includes(q)));
+}
+/* Admin tracker: what is waiting for a PM, what came back approved or rejected */
+function board(){
+  const b=$('board');if(!b)return;
+  if(role==='pm'){if(!pmName){b.innerHTML='';return}const w=live().filter(i=>S(i).s==='Awaiting PM'&&jobPM(i)===pmName),nn=w.filter(i=>S(i).nP).length,t=$('fSt').value;
+    b.innerHTML=`<button class="bd wait" data-st="Awaiting PM" aria-pressed="${t==='Awaiting PM'}"><b>${w.length}</b>waiting for your approval${nn?`<span class="newb">${nn} new</span>`:''}<small>${w.length?'Jobs: '+esc([...new Set(w.map(job))].join(', '))+'. Click to show only these.':'Nothing waiting for you right now'}</small></button>`;return}
+  if(role!=='admin'){b.innerHTML='';return}
+  const L=live(),wait=L.filter(i=>S(i).s==='Awaiting PM'),apr=L.filter(i=>S(i).s==='Approved'&&S(i).at),rej=L.filter(i=>S(i).s==='Rejected'),t=$('fSt').value;
+  const who={};wait.forEach(i=>{const p=jobPM(i)||'no PM set';who[p]=(who[p]||0)+1});
+  const old=wait.reduce((m,i)=>S(i).sent&&(!m||S(i).sent<m)?S(i).sent:m,'');
+  const nA=k=>k.filter(i=>S(i).nA).length;
+  b.innerHTML=`<button class="bd wait" data-st="Awaiting PM" aria-pressed="${t==='Awaiting PM'}"><b>${wait.length}</b>waiting for PM approval<small>${wait.length?Object.entries(who).map(([p,c])=>`${esc(p)} ${c}`).join(' · ')+(old?` · oldest sent ${ddmm(old)}`:''):'Nothing waiting'}</small></button>
+    <button class="bd ok" data-st="Approved" aria-pressed="${t==='Approved'}"><b>${apr.length}</b>approved${nA(apr)?`<span class="newb">${nA(apr)} new</span>`:''}<small>${apr.length?'Approved in the app. The rest are in Approved, by job.':'None approved in the app yet'}</small></button>
+    ${(()=>{const a=L.filter(i=>i.sv>0),t=a.reduce((x,i)=>x+i.sv,0);return a.length?`<button class="bd" style="border-left:5px solid #7a2fb8" data-alt="1" aria-pressed="${$('fAlt').checked}"><b>${money(t)}</b>could have been saved<small>${a.length} invoice${a.length>1?'s':''} with items cheaper at another supplier</small></button>`:''})()}
+    <button class="bd no" data-st="Rejected" aria-pressed="${t==='Rejected'}"><b>${rej.length}</b>rejected${nA(rej)?`<span class="newb">${nA(rej)} new</span>`:''}<small>${rej.length?'Read the PM comment and chase the supplier':'None rejected'}</small></button>
+    ${nA(L)?'<button class="btn" id="seenAll">Mark all as seen</button>':''}`;
+}
+function list(){
+  board();
+  const rows=filtered(),by={};
+  rows.forEach(i=>(((by[job(i)]??={})[kind(i)]??={})[i.s]??=[]).push(i));
+  const js=Object.keys(by).sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
+  if(!js.length){$('list').innerHTML=role==='pm'&&pmName&&!JOBS.some(j=>j.pm===pmName)?`<p class="empty">No jobs are assigned to ${esc(pmName)} yet. On the Home page, press Edit on a job and pick ${esc(pmName)} as its project manager.</p>`:'<p class="empty">No invoices match. Try "Every status" or clear the search.</p>';return}
+  $('list').innerHTML=js.map(j=>{
+    const all=Object.values(by[j]).flatMap(t=>Object.values(t).flat());
+    const tot=all.reduce((a,i)=>a+(i.sub||0),0),fl=all.reduce((a,i)=>a+i.fl,0);
+    return `<details class="job" open><summary><h2>${esc(j)}${jobNew(j)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j)} new</span>`:''}</h2><small>${all.length} inv · ${money(tot)}${fl?` · ${fl} rise${fl>1?'s':''}`:''}</small></summary>`+
+      KO.filter(k=>by[j][k]).map(k=>{const T=by[j][k],tv=Object.values(T).flat();return `<div class="kh k${k}">${KN[k]}<small>${tv.length} · ${money(tv.reduce((a,i)=>a+(i.sub||0),0))}</small></div>`+Object.keys(T).sort().map(s=>{const v=T[s],t=v.reduce((a,i)=>a+(i.sub||0),0),f=v.reduce((a,i)=>a+i.fl,0);
+        return `<details class="sup" open><summary>${esc(s)}<small>${v.length} · ${money(t)}${f?` <span class="pill bad">${f}</span>`:''}</small></summary>`+
+        v.map(i=>`<button class="inv" data-id="${esc(i.id)}" ${cur&&cur.id===i.id?'aria-current="true"':''}><span class="dot ${S(i).s.split(' ')[0]}" title="${esc(S(i).s)}"></span><span>${esc(i.cr?'Credit '+i.n:i.n)}${i.up?' <span class="pill dn">just added</span>':''}${dupOf(i)?` <span class="pill dup" title="${esc(dupOf(i).why)}">${dupOf(i).exact?'double-up':'double-up?'}</span>`:''}${arch(i)?' <span class="pill" style="background:var(--line)">archived</span>':''}</span><span class="num">${money(i.sub)}</span><span class="sub">${ddmm(i.d)} · <span class="pill st-${S(i).s.split(' ')[0]}">${esc(S(i).s==="Awaiting PM"&&jobPM(i)?"Waiting for "+jobPM(i).split(" ")[0]:S(i).s)}</span>${(role==='admin'&&S(i).nA)||(role==='pm'&&S(i).nP&&S(i).s==='Awaiting PM')?' <span class="pill bad">new</span>':''}${i.fl?` · <span class="pill bad">${i.fl} price rise${i.fl>1?'s':''}</span>`:''}${i.dn?` · <span class="pill dn">${i.dn} cheaper</span>`:''}</span></button>`).join('')+'</details>'}).join('')}).join('')+'</details>';
+  }).join('');
+}
+function email(i){
+  const fl=i.L.map((l,k)=>[k+1,l]).filter(([,l])=>l[5]==='check'&&!l[11]);
+  if(!fl.length)return '';
+  return `To: ${supEmail(i)||'(supplier accounts email)'}\nSubject: Price query: Invoice ${i.n}, Job ${job(i)}\n\nHi ${i.s} team,\n\nCould you please check the following on invoice ${i.n} (Job ${job(i)}):\n\n`+
+    fl.map(([k,l])=>`- Item ${k}, ${[l[0],l[1]].filter(Boolean).join(' ')}: you charged ${price(l[3])}. ${String(l[8]).startsWith('PL')?`Our agreed price is ${price(l[6])}.`:`On our last invoice (${l[8]}, ${ddmm(l[7])}) it was ${price(l[6])}.`}`).join('\n')+
+    `\n\nI've attached a copy of your invoice with the price marked in red. Please confirm whether this is correct or send an adjusted invoice.\n\nThanks,\n`;
+}
+const was=l=>String(l[8]).startsWith('PL')?`price list ${price(l[6])}`:`last paid ${price(l[6])} on ${ddmm(l[7])}`;
+const flagText=l=>l[11]==='credit'?`Supplier will credit (${was(l)})`:l[8]==='PLN'?'OK, matches the new increase price':l[11]==='confirmed'&&l[5]==='ok'?'Price confirmed by supplier':l[5]==='check'?`Check: ${was(l)}`:l[5]==='down'?`Cheaper: ${was(l)}`:l[5]==='ok'?(l[8]==='PL'?'OK, matches price list':'OK'):'New item: never bought before';
+function linesTable(i){
+  if(!i.L.length)return '<p class="box">No item lines read from this invoice (labour, hire or lump-sum invoice). Check it against the PDF.</p>';
+  return `<div class="scroll"><table><thead><tr><th class="num">Item</th><th>Product</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">${PL?'List or last price':'Last price'}</th><th class="num">Change</th><th class="num">Line ex GST</th><th>Flag</th><th>Cheaper elsewhere</th></tr></thead><tbody>`+
+    i.L.map((l,k)=>`<tr class="${l[5]}"><td class="num">${k+1}</td><td>${esc(l[1])}<span class="code">${esc(l[0])}</span></td><td class="num">${l[2]}</td><td class="num">${price(l[3])}</td><td class="num">${price(l[6])}</td><td class="num">${l[9]==null?'':(l[9]>0?'+':'')+l[9]+'%'}</td><td class="num">${money(l[4])}</td><td class="flag">${esc(flagText(l))}</td><td>${l[13]?`<span class="pill alt">${esc(l[13][0])} ${price(l[13][1])}</span><span class="code">${l[13][2]!==l[0]?esc(l[13][2])+' · ':''}${esc(l[13][4])}, ${ddmm(l[13][3])}</span>`:''}</td></tr>`).join('')+'</tbody></table></div>';
+}
+function show(id,auto){
+  const i=byId(id);if(!i)return;cur=i;if(!auto&&role==='admin'&&st[i.id]&&st[i.id].nA){st[i.id].nA=0;save();roles(false);board()}
+  if(!auto&&role==='pm'&&jobPM(i)===pmName&&isMe(pmName)&&((st[i.id]&&st[i.id].nP)||newJ(i))){st[i.id]={...S(i),nP:0,ps:1};save();roles(false);board();setTimeout(list,0)}const s=S(i);
+  document.querySelectorAll('.inv').forEach(b=>b.toggleAttribute('aria-current',b.dataset.id===String(i.id)));
+  const match={reference:'job number on invoice','site address':'matched by site address',none:'no job number found',manual:'set by admin'}[S(i).j?'manual':i.m];
+  const mail=email(i),hasPdf=i.pdf||BYTES[i.id]||i.pdfAsset;
+  const subj=`Price query: Invoice ${i.n}, Job ${job(i)}`,body=mail.split('\n').slice(3).join('\n');
+  const cc=ccList(i).join(',');
+  const owa='https://outlook.office.com/mail/deeplink/compose?'+new URLSearchParams({to:supEmail(i),...(cc?{cc}:{}),subject:subj,body}).toString().replace(/\+/g,'%20');
+  const mto=`mailto:${encodeURIComponent(supEmail(i))}?${cc?'cc='+encodeURIComponent(cc)+'&':''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  const admin=`<div class="box"><h3>Admin notes</h3><textarea id="an" placeholder="e.g. Checked quantities against delivery docket">${esc(s.an||'')}</textarea>
+    <div class="btns">${s.s==='New'?`<button class="btn pri" id="toPM">Send to ${esc(jobPM(i)||'PM')} for approval</button>`:`<span class="note">Status: ${esc(s.s)}</span>`}<button class="btn" id="svA">Save note</button><button class="btn" id="arc">${arch(i)?'Bring back from archive':'Archive invoice'}</button>${i.up&&role==='admin'?'<button class="btn" id="delI">Delete invoice</button>':''}</div></div>`;
+  const pm=`<div class="box"><h3>Admin notes</h3><p style="margin:0">${esc(s.an||'No notes from admin.')}</p></div>
+    <div class="box"><h3>PM comments</h3><textarea id="pc" placeholder="Approval comments">${esc(s.pc||'')}</textarea>
+    <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
+    ${mail?`<div class="box" id="mailbox"><h3>Email the supplier</h3><p class="to">To: <b>${esc(supEmail(i)||'no address yet: add it on the Home page under Suppliers')}</b>${cc?`<br>Cc: <b>${esc(ccList(i).join(', '))}</b>`:''}</p><pre class="mail">${esc(body)}</pre>
+      <ol class="steps">
+        ${hasPdf&&DL?`${MS?`<li><span>Opens the email in your own Outlook, already addressed, with the marked-up invoice <b>attached</b>. The first time, sign in with your work Microsoft account.</span><button class="btn pri" id="olk">Open in Outlook</button></li><li><span>Add your signature and Send. The email is also in your Drafts folder in Outlook on your computer.</span></li>`:`<li><span>Make the email with the marked-up invoice <b>already attached</b>. It downloads as an email file.</span><button class="btn pri" id="eml">Open in Outlook</button></li><li><span>Click the downloaded email file. It opens in Outlook as a new email with the PDF attached. Press Ctrl + End, add your signature, and Send.</span></li>`}`:(hasPdf?'<li><span>Downloading is not available in this window. Open the app in your web browser on a computer.</span></li>':'<li><span>The PDF for this invoice is not in the app, so it cannot be attached. Open the email below and attach the original from your files.</span></li>')}
+      </ol>
+      <div class="btns">${hasPdf&&DL?'<button class="btn" id="dl2">Download PDF only</button>':''}${MS?'<button class="btn" id="eml">Email file with PDF</button>':''}<a class="btn" href="${esc(mto)}">Open without the PDF</a><a class="btn" href="${esc(owa)}" target="_blank" rel="noopener">Outlook on the web</a><button class="btn" id="cp">Copy email</button></div>
+      <p class="note" id="mn">The invoice itself is never changed. If the email file opens in the wrong program, right-click it, choose Open with, then Outlook, and tick "Always".</p></div>`:''}`;
+  const jobSel=role==='admin'?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
+  $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?'Credit note':'Invoice'} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(i.sub)}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span></div></div>
+    <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
+    ${i.wf?`<p class="warn">This invoice was saved in the "${esc(i.wf)}" folder, but it is from ${esc(i.s)}. It is filed under ${esc(i.s)} here.</p>`:''}
+    ${dupOf(i)?`<p class="warn dupw"><b>${dupOf(i).exact?'Double-up':'Possible double-up'}:</b> ${esc(dupOf(i).why)} Check before approving.${dupOf(i).o.id&&INV.some(x=>x.id===dupOf(i).o.id)?` <button class="btn" data-goto="${esc(dupOf(i).o.id)}" style="min-height:32px;margin-left:6px">Open the other one</button>`:''}</p>`:''}
+    ${i.sv>0?`<p class="warn" style="background:light-dark(#efe3fb,#2b1840);color:light-dark(#5b1d91,#e2c6ff)">Could have saved <b>${money(i.sv)}</b> on this invoice: ${i.L.filter(l=>l[13]).length} item${i.L.filter(l=>l[13]).length>1?'s are':' is'} cheaper at another supplier. See the purple notes. This is for you only and never goes to the supplier.</p>`:''}
+    <div class="tools">${hasPdf&&DL?`<button class="btn" id="dl">${i.fl?'Download PDF for supplier (price rises marked)':'Download PDF'}</button>`:''}${mail?`<button class="btn red" id="goMail">Email supplier about ${i.fl} price rise${i.fl>1?'s':''}</button>`:''}</div><p class="note" id="dln"></p>
+    ${i.L.length?'<div class="legend"><span class="pill ok">Same price as last time</span>'+(PL?'<span class="pill bad">Above price list, or up 5%+ on last time</span>':'<span class="pill bad">Price up more than 5%</span>')+'<span class="pill dn">Price down more than 5%</span><span class="pill new">New item (never bought before)</span></div>':''}
+    <div class="tabs" role="tablist"><button role="tab" id="tP" aria-selected="${tab==='pdf'}">Invoice with flags</button><button role="tab" id="tL" aria-selected="${tab==='lines'}">Line list</button></div>
+    <div id="pane">${tab==='lines'?linesTable(i):hasPdf?'<div class="paper" id="paper"><p class="loadpdf">Opening the invoice…</p></div>':`<label class="mini" id="mini">This invoice's PDF isn't in the prototype (only the newest and flagged ones are). <b>Drop its PDF here</b> to see it marked up.<input type="file" accept=".pdf,application/pdf" style="display:none" id="one"></label>`}</div>
+    ${replyBox(i)}
+    ${role==='admin'?admin:pm}`;
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+  const rb=$('repbox');if(rb)rb.onclick=e=>{const b=e.target.closest('[data-rep]');if(!b)return;const msg=reply(i,+b.dataset.k,b.dataset.rep);stats();list();show(i.id);const n=$('repn');if(n)n.textContent=msg;const r2=$('repbox');if(r2)r2.scrollIntoView({block:'nearest'})};
+  on('tP',()=>{tab='pdf';show(i.id)});on('tL',()=>{tab='lines';show(i.id)});
+  on('svA',()=>{setS(i,{an:$('an').value});show(i.id)});
+  on('arc',()=>{setS(i,{a:arch(i)?0:1});stats();list();show(i.id)});
+  {const g=document.querySelector('#det [data-goto]');if(g)g.onclick=()=>show(g.dataset.goto)}
+  on('delI',e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? Delete '+i.s+' '+i.n+' for everyone';t.classList.add('no');return}delInvs([i]);$('det').innerHTML='<p class="empty">Deleted. Pick an invoice on the left.</p>'});
+  on('toPM',()=>{setS(i,{an:$('an').value,s:'Awaiting PM',sent:todayISO(),nA:0,nP:1});roles(false);stats();list();show(i.id)});
+  on('svP',()=>{setS(i,{pc:$('pc').value});show(i.id)});
+  on('ap',()=>{setS(i,{pc:$('pc').value,s:'Approved',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
+  on('rj',()=>{setS(i,{pc:$('pc').value,s:'Rejected',by:pmName||jobPM(i)||'',at:todayISO(),nA:1});roles(false);stats();list();show(i.id)});
+  on('cp',async()=>{try{await navigator.clipboard.writeText(`To: ${supEmail(i)}${cc?'\nCc: '+cc:''}\nSubject: ${subj}\n\n${body}`);$('mn').textContent='Copied. Paste it into a new Outlook email.'}catch(e){$('mn').textContent='Copy was blocked here; select the text above instead.'}});
+  on('dl',()=>download(i,'dln'));on('dl2',()=>download(i,'mn'));on('eml',()=>draftEml(i,'mn'));on('olk',()=>outlookDraft(i,'mn'));
+  on('goMail',()=>{wantMail=true;if(role!=='pm')setRole('pm',jobPM(i)||'');toMail()});
+  const sj=$('setJob');if(sj)sj.onchange=()=>{setS(i,{j:sj.value});fill();stats();list();show(i.id)};
+  const sk=$('setKind');if(sk)sk.onchange=()=>{setS(i,{k:sk.value});list();show(i.id)};
+  const mini=$('mini');if(mini){$('one').onchange=e=>handle([...e.target.files],i);dz(mini,f=>handle(f,i))}
+  if(tab==='pdf'&&hasPdf)markup(i);
+}
+/* read a PDF: text pieces per page, then rebuild the columns the same way as the office reader */
+async function openDoc(i){
+  if(DOCS[i.id])return DOCS[i.id];
+  const data=await pdfBytes(i);
+  return DOCS[i.id]=await pdfjs.getDocument({data,useSystemFonts:true}).promise;
+}
+let OCRW=null;
+async function ocrWorker(){if(OCRW)return OCRW;
+  if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='lib/ocr/tesseract.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('The scan reader did not load.'));document.head.appendChild(sc)});
+  const base=new URL('lib/ocr/',location.href).href;
+  OCRW=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'lang',gzip:true});return OCRW}
+async function ocrText(doc,li,name){const w=await ocrWorker(),pages=[],raw=[],n=Math.min(doc.numPages,6);
+  for(let p=1;p<=n;p++){li.textContent=`Reading scanned ${name}: page ${p} of ${n}…`;
+    const pg=await doc.getPage(p),base=pg.getViewport({scale:1}),sc=Math.min(3,Math.max(2,1800/base.width)),vp=pg.getViewport({scale:sc}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:vp}).promise;
+    const {data}=await w.recognize(c,{},{blocks:true,text:true}),H=c.height,items=[];raw.push(data.text||'');
+    (data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(pa=>(pa.lines||[]).forEach(l=>{const ly=(H-(l.baseline&&l.baseline.y1!=null?(l.baseline.y0+l.baseline.y1)/2:l.bbox.y1))/sc;
+      (l.words||[]).forEach(wd=>{const t=(wd.text||'').trim();if(!t||wd.confidence<20)return;const bb=wd.bbox;items.push({str:t,x:bb.x0/sc,y:ly,w:(bb.x1-bb.x0)/sc,h:(bb.y1-bb.y0)/sc})})})));
+    c.width=c.height=0;pages.push(items)}
+  return {...InvParser.layout(pages,6),raw:raw.join('\n')}}
+function newSupplier(t0){const OX='93158954600',lines=t0.split('\n').map(x=>x.trim().split(/\s{5,}/).map(c=>c.replace(/\s+/g,' ')).join('  ')).filter(Boolean),t=t0.replace(/[ \t]+/g,' ');
+  const abn=([...t.matchAll(/A\.?\s?B\.?\s?N\.?[:\s#-]*((?:\d\s?){11})/gi)].map(m=>m[1].replace(/\D/g,'')).find(a=>a!==OX))||'';
+  const email=([...t.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map(m=>m[0].toLowerCase()).find(e=>!/oxfordgroup|oxfordelectrical/.test(e)))||'';
+  const phone=((t.match(/\b(?:ph(?:one)?|p|t|tel|mob(?:ile)?|m)\b[.:\s]*((?:\+?61|0)[\d\s()-]{8,14}\d)/i)||[])[1]||'').replace(/\s+/g,' ').trim();
+  const bad=/tax invoice|^invoice|invoice no|^date|^page|abn|bill to|ship to|deliver|oxford|^to\b|^attn|phone|email|@|www\.|^\d|statement|customer|account/i;
+  let name='';const CO=/((?:[A-Z0-9&][\w&'.()-]*\s+){1,6}(?:Pty\.?\s*Ltd|PTY\.?\s*LTD|Pty\.?\s*Limited|PTY\.?\s*LIMITED|P\/L|Limited|LIMITED|Ltd|LTD))\b/;
+  const an=t.match(/Account Name[:\s]+([^\n]{3,60}?)(?:\s{2,}|\n|$)/i);
+  let co=an&&!/oxford/i.test(an[1])?an[1].trim():null;if(!co)for(const l of lines){const m=l.replace(/\s+/g,' ').match(CO);if(m&&!/oxford|metal manufactures/i.test(m[1])){co=m[1].replace(/^(tax invoice|invoice|from)\s+/i,'').trim();break}}
+  if(!co)co=lines.slice(0,40).map(l=>l.split('  ')).flat().find(x=>/\b(electrical|electrics|contracting|services|group|trading)\b/i.test(x)&&!bad.test(x)&&x.length<70);
+  if(co)name=co;else{const top=lines.slice(0,12).map(l=>l.split('  ')[0]).find(x=>/[a-z]{3}/i.test(x)&&!bad.test(x)&&x.length>=3&&x.length<60);if(top)name=top}
+  if(!name&&email){const d=email.split('@')[1].split('.')[0];name=d.charAt(0).toUpperCase()+d.slice(1)}
+  name=name.replace(/[|*_]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!name||SUP.some(s=>s.name.toLowerCase()===name.toLowerCase()))return name?{name,exists:1}:null;
+  const dom=email?email.split('@')[1]:'',key=name.toLowerCase().replace(/\b(pty\.?\s*(ltd|limited)|p\/l|limited|ltd)\b/g,'').replace(/\s+/g,' ').trim();
+  return {name,keys:[...new Set([key,dom].filter(k=>k&&k.length>=4))],abn,phone,email,contact:'',auto:todayISO()}}
+function addSupplier(ns){if(ns.exists||SUP.some(s=>s.name.toLowerCase()===ns.name.toLowerCase()))return;const {exists,...rec}=ns;SUP.push(rec);saveSet()}
+async function textOf(doc){
+  const pages=[];
+  for(let p=1;p<=doc.numPages;p++){const tc=await (await doc.getPage(p)).getTextContent();pages.push(tc.items.map(t=>({str:t.str,x:t.transform[4],y:t.transform[5],w:t.width,h:Math.abs(t.transform[3])||8})))}
+  return InvParser.layout(pages);
+}
+async function locate(i){
+  const doc=await openDoc(i),lay=await textOf(doc);
+  const parsed=InvParser.parseLines(lay.text),used=new Set();
+  const pos=i.L.map((l,k)=>{let m=parsed.findIndex((p,x)=>!used.has(x)&&p.code===l[0]&&Math.abs(p.line_total-l[4])<0.02);if(m<0)m=parsed[k]&&!used.has(k)?k:-1;if(m<0)return null;used.add(m);const r=lay.rows[parsed[m].row],nx=lay.rows[parsed[m].row+1];const itemRows=new Set(parsed.map(p=>p.row));return {...r,low:nx&&nx.page===r.page&&!itemRows.has(parsed[m].row+1)&&nx.items.length&&r.y-nx.y<16?nx.y:null}});
+  return {doc,pos};
+}
+async function pdfBytes(i){if(BYTES[i.id])return BYTES[i.id].slice(0);if(SB&&i.pdfAsset)return supaPdf(i.pdfAsset);const r=await fetch(i.pdfAsset&&!i.pdf?'/_blob/'+i.pdfAsset:'pdf/'+i.id+'.pdf');if(!r.ok)throw new Error('pdf');return new Uint8Array(await r.arrayBuffer())}
+async function download(i,noteId,opts){
+  const n=$(noteId),say=t=>{if(n)n.textContent=t};
+  try{
+    if(!DL)throw {code:'unavailable'};if(!window.PDFLib||!window.MarkPdf)throw {code:'lib'};
+    say('Making the marked-up PDF…');
+    const {pos}=await locate(i),marks=[];
+    i.L.forEach((l,k)=>{const r=pos[k];if(!r||l[5]!=='check'||l[11])return;const its=r.items;
+      marks.push({page:r.page,y:r.y,h:Math.max(...its.map(t=>t.h)),x0:Math.min(...its.map(t=>t.x)),x1:Math.max(...its.map(t=>t.x+(t.w||0))),kind:l[5],
+        text1:`Item ${k+1}: charged ${price(l[3])}. ${String(l[8]).startsWith('PL')?'Agreed price':'Last time we paid'} ${price(l[6])} (+${l[9]}%)`,text2:String(l[8]).startsWith('PL')?'As per our agreed price list':`Your invoice ${l[8]}, ${ddmm(l[7])}`})});
+    const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    const stamp=i.fl?`Price query from Oxford Electrical, ${ddmm(today)}. Job ${job(i)}. Please check the ${i.fl===1?'price':i.fl+' prices'} marked in red.`:'';
+    const out=await MarkPdf.build(window.PDFLib,await pdfBytes(i),marks,stamp);
+    const name=`${i.s} ${i.n} checked.pdf`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
+    if(opts&&opts.bytes)return {out,name};
+    await DL.save({filename:name,data:new Blob([out])});say('Saved '+name+'.');
+  }catch(e){say({declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.',host_unavailable:'This app cannot save files. Open the page in a browser or on a computer.',lib:'The PDF tools did not load. Refresh and try again.'}[e&&e.code]||'Could not make the PDF here.')}
+}
+const CC_ALWAYS=['admin@oxfordgroup.com.au','jo@oxfordgroup.com.au'];
+function ccList(i){const out=[],seen=new Set();for(const e of [pmMail(sender(i)),...CC_ALWAYS]){const k=(e||'').trim().toLowerCase();if(k&&!seen.has(k)&&k!==(supEmail(i)||'').toLowerCase()){seen.add(k);out.push(e.trim())}}return out}
+function b64(u8){let s='';for(let k=0;k<u8.length;k+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(k,k+0x8000));return btoa(s)}
+const b64s=t=>b64(new TextEncoder().encode(t)),hdr=t=>/^[\x20-\x7e]*$/.test(t)?t:`=?UTF-8?B?${b64s(t)}?=`,wrap=t=>t.replace(/.{1,76}/g,'$&\r\n');
+/* ---- Outlook link (Microsoft 365): drafts the email in the person's own mailbox, PDF attached ---- */
+const MS=(window.OXF_CONFIG&&window.OXF_CONFIG.ms&&window.OXF_CONFIG.ms.clientId)?window.OXF_CONFIG.ms:null;
+const MS_AUTH=()=>`https://login.microsoftonline.com/${MS.tenant||'organizations'}/oauth2/v2.0`,MS_SCOPE='openid profile offline_access https://graph.microsoft.com/Mail.ReadWrite',MS_REDIR=()=>location.origin+location.pathname;
+const msTok={get(){try{return JSON.parse(localStorage.getItem('oxMsTok')||'null')}catch(e){return null}},set(t){try{localStorage.setItem('oxMsTok',JSON.stringify(t))}catch(e){}},clear(){try{localStorage.removeItem('oxMsTok')}catch(e){}}};
+const b64u=u8=>b64(u8).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function msTokenCall(body){const r=await fetch(MS_AUTH()+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:MS.clientId,scope:MS_SCOPE,...body})});const j=await r.json();
+  if(!r.ok||!j.access_token)throw new Error(j.error_description?j.error_description.split('\n')[0]:'Outlook sign-in failed.');
+  const t={at:j.access_token,rt:j.refresh_token||'',exp:Date.now()+(j.expires_in-120)*1000};msTok.set(t);return t}
+async function msToken(){const t=msTok.get();if(t&&t.exp>Date.now())return t.at;if(t&&t.rt){try{return (await msTokenCall({grant_type:'refresh_token',refresh_token:t.rt})).at}catch(e){msTok.clear()}}return null}
+async function msLogin(tab){const ver=b64u(crypto.getRandomValues(new Uint8Array(32))),chal=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)))),state='oxms'+b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const url=MS_AUTH()+'/authorize?'+new URLSearchParams({client_id:MS.clientId,response_type:'code',redirect_uri:MS_REDIR(),scope:MS_SCOPE,state,code_challenge:chal,code_challenge_method:'S256',prompt:'select_account',...(ME?{login_hint:ME}:{})});
+  const bc=new BroadcastChannel('oxms');const got=new Promise((res,rej)=>{const to=setTimeout(()=>rej(new Error('Outlook sign-in took too long. Try again.')),300000);bc.onmessage=e=>{const d=e.data||{};if(d.state!==state)return;clearTimeout(to);d.code?res(d.code):rej(new Error(d.error||'Outlook sign-in was cancelled.'))}});
+  tab.location.href=url;try{const code=await got;return (await msTokenCall({grant_type:'authorization_code',code,redirect_uri:MS_REDIR(),code_verifier:ver})).at}finally{setTimeout(()=>bc.close(),5000)}}
+function tabSay(tab,t){try{tab.document.body.innerHTML=`<p style="font:16px sans-serif;padding:40px">${esc(t)}</p>`}catch(e){const bc=new BroadcastChannel('oxms');bc.postMessage({err:t});setTimeout(()=>bc.close(),1000)}}
+async function outlookDraft(i,noteId){const n=$(noteId),say=t=>{if(n)n.textContent=t};
+  const tab=window.open('','_blank');if(tab)tabSay(tab,'Making your email…');
+  try{let at=await msToken();if(!at){if(!tab)throw new Error('Your browser blocked the Outlook window. Allow pop-ups for this site and try again.');say('Signing in to Outlook in the new tab…');at=await msLogin(tab)}
+    say('Making the email in Outlook with the marked-up invoice attached…');
+    const pdf=await download(i,noteId,{bytes:true});if(!pdf||!pdf.out)throw new Error('Could not make the marked-up PDF.');
+    if(pdf.out.byteLength>3e6){if(tab&&!tab.closed)tab.close();say('This PDF is too big to send straight to Outlook, so it is downloading as an email file instead.');return draftEml(i,noteId)}
+    const body=email(i).split('\n').slice(3).join('\n'),html=`<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${body.split(/\n\n+/).map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('')}</div>`;
+    const rcp=a=>a.filter(Boolean).map(x=>({emailAddress:{address:x}}));
+    const msg={subject:`Price query: Invoice ${i.n}, Job ${job(i)}`,body:{contentType:'HTML',content:html},toRecipients:rcp([supEmail(i)]),ccRecipients:rcp(ccList(i)),
+      attachments:[{'@odata.type':'#microsoft.graph.fileAttachment',name:pdf.name,contentType:'application/pdf',contentBytes:b64(new Uint8Array(pdf.out))}]};
+    let r=await fetch('https://graph.microsoft.com/v1.0/me/messages',{method:'POST',headers:{Authorization:'Bearer '+at,'Content-Type':'application/json'},body:JSON.stringify(msg)});
+    if(r.status===401){msTok.clear();throw new Error('Your Outlook sign-in expired. Click the button again.')}
+    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Outlook did not accept the email.');
+    if(tab&&!tab.closed){try{tab.location.href=j.webLink}catch(e){}}const bc=new BroadcastChannel('oxms');bc.postMessage({go:j.webLink});setTimeout(()=>bc.close(),1500);
+    say('Done. The email is open in the new tab, with the PDF attached. It is also in your Drafts folder in Outlook on your computer. Add your signature and Send.');
+  }catch(e){say(e.message||'Could not make the email in Outlook.');if(tab&&!tab.closed)tabSay(tab,(e.message||'Could not make the email.')+' You can close this tab.')}}
+async function draftEml(i,noteId){const n=$(noteId),say=t=>{if(n)n.textContent=t};
+  try{say('Making the email with the marked-up invoice attached…');
+    const pdf=await download(i,noteId,{bytes:true});if(!pdf||!pdf.out)return;
+    const body=email(i).split('\n').slice(3).join('\n'),subj=`Price query: Invoice ${i.n}, Job ${job(i)}`;
+    const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${body.split(/\n\n+/).map(p=>`<p>${esc(p).replace(/\n/g,'<br>')}</p>`).join('')}</body></html>`;
+    const B='----=_Oxford_'+Date.now().toString(36);
+    const eml=[`To: ${supEmail(i)||''}`,`Cc: ${ccList(i).join(', ')}`,`Subject: ${hdr(subj)}`,'X-Unsent: 1','MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${B}"`,'',
+      `--${B}`,'Content-Type: text/html; charset="utf-8"','Content-Transfer-Encoding: base64','',wrap(b64s(html)),
+      `--${B}`,`Content-Type: application/pdf; name="${hdr(pdf.name)}"`,`Content-Disposition: attachment; filename="${hdr(pdf.name)}"`,'Content-Transfer-Encoding: base64','',wrap(b64(new Uint8Array(pdf.out))),
+      `--${B}--`,''].join('\r\n');
+    const fname=`Price query ${i.s} ${i.n}.eml`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
+    await DL.save({filename:fname,data:new Blob([eml],{type:'message/rfc822'})});
+    say(`Saved ${fname}. Open it from your downloads: it opens in Outlook as a new email with the PDF attached.`);
+  }catch(e){say({declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.'}[e&&e.code]||'Could not make the email here.')}}
+let wantMail=false;
+function toMail(){const b=$('mailbox');if(!b)return;b.scrollIntoView({block:'center'});b.classList.add('hl');setTimeout(()=>b.classList.remove('hl'),1600)}
+async function markup(i){
+  const box=$('paper');
+  try{
+    if(!pdfjs)throw new Error('viewer');
+    const {doc,pos}=await locate(i);
+    if(cur!==i||!$('paper'))return;
+    const W=Math.min(820,Math.max(300,box.clientWidth-24-266));box.innerHTML='';
+    for(let p=1;p<=doc.numPages;p++){
+      const page=await doc.getPage(p),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:W/v0.width}),dpr=window.devicePixelRatio||1;
+      const wrap=document.createElement('div');wrap.className='pg';const cv=document.createElement('canvas');
+      cv.width=vp.width*dpr;cv.height=vp.height*dpr;cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';wrap.appendChild(cv);box.appendChild(wrap);
+      await page.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null}).promise;
+      let lastNote=-99;
+      i.L.forEach((l,k)=>{const r=pos[k];if(!r||r.page!==p-1)return;
+        const its=r.items,h=Math.max(...its.map(t=>t.h)),x0=Math.min(...its.map(t=>t.x)),x1=Math.max(...its.map(t=>t.x+(t.w||0)));
+        const [ax,ay]=vp.convertToViewportPoint(x0-4,r.y+h+2),[bx,by]=vp.convertToViewportPoint(x1+4,(r.low??r.y)-3);
+        if((l[5]==='check'&&!l[11])||l[5]==='down'){
+          const b=document.createElement('div');b.className='band '+l[5];Object.assign(b.style,{left:ax+'px',top:ay+'px',width:(bx-ax)+'px',height:(by-ay)+'px'});wrap.appendChild(b);
+          const n=document.createElement('div');n.className='pen'+(l[5]==='down'?' down':'');const top=Math.max(ay-4,lastNote+6);
+          n.style.left=(vp.width+86)+'px';n.style.top=top+'px';
+          n.innerHTML=`Item ${k+1}: ${String(l[8]).startsWith('PL')?'price list':'last paid'} ${esc(price(l[6]))}, now ${esc(price(l[3]))} (${l[9]>0?'+':''}${l[9]}%)<small>${String(l[8]).startsWith('PL')?'From the price list':esc(l[8])+', '+ddmm(l[7])}</small>`;wrap.appendChild(n);lastNote=top+n.offsetHeight;
+        }else{const t=document.createElement('div'),m=l[11]==='credit'?['credit','credit','Supplier will credit']:l[11]==='confirmed'||l[5]==='ok'?['✓','',l[11]==='confirmed'?'Price confirmed by supplier':flagText(l)]:['New item','new','New item: never bought before, so there is no earlier price to compare'];const hb=document.createElement('div');hb.className='band '+(m[1]==='new'?'nw':m[1]==='credit'?'down':'ok');Object.assign(hb.style,{left:ax+'px',top:ay+'px',width:(bx-ax)+'px',height:(by-ay)+'px'});wrap.appendChild(hb);t.className='tick '+m[1];t.textContent=m[0];t.title=m[2];Object.assign(t.style,{left:(vp.width+2)+'px',top:(ay-2)+'px'});wrap.appendChild(t)}
+        if(l[13]){const n=document.createElement('div');n.className='pen alt';const top=Math.max(ay-4,lastNote+6);n.style.left=(vp.width+86)+'px';n.style.top=top+'px';
+          n.innerHTML=`Item ${k+1}: cheaper at ${esc(l[13][0])} ${esc(price(l[13][1]))}<small>${l[13][2]!==l[0]?esc(l[13][2])+' · ':''}${esc(l[13][4])}, ${ddmm(l[13][3])}</small>`;wrap.appendChild(n);lastNote=top+n.offsetHeight}
+      });
+    }
+    if(wantMail){wantMail=false;toMail()}
+    if(!i.L.length)box.insertAdjacentHTML('afterbegin','<p class="note" style="margin:0 0 10px">No item lines to check on this invoice.</p>');
+  }catch(e){if(box)box.innerHTML='<p class="loadpdf">Could not open this PDF here. The line list still shows the flags.</p>'}
+}
+/* compare new lines with the last time the same code was bought from the same supplier */
+function flagAgainstHistory(rec){
+  rec.L=rec.lines.map(l=>{
+    let best=null;
+    if(l.code)for(const o of [...INV,...HIST]){if(o===rec||o.s!==rec.s||o.n===rec.n||(rec.d&&o.d&&o.d>rec.d))continue;for(const x of o.L)if(x[0]===l.code&&(!best||(o.d||'')>(best.d||'')))best={d:o.d,n:o.n,p:x[3]}}
+    let flag='new',ch=null;
+    if(best){ch=Math.round((l.unit_price-best.p)/best.p*1000)/10;flag=ch>5?'check':ch<-5?'down':'ok'}
+    return [l.code,l.desc.slice(0,90),l.qty,l.unit_price,l.line_total,flag,best?best.p:null,best?best.d:null,best?best.n:null,ch];
+  });
+  delete rec.lines;rec.fl=rec.L.filter(l=>l[5]==='check').length;rec.dn=rec.L.filter(l=>l[5]==='down').length;return rec;
+}
+async function handle(files,target,opts){const forced=opts&&opts.redo;
+  const log=$('log');let lastId=null;
+  for(const f of files){
+    const li=document.createElement('li');li.textContent='Reading '+f.name+'…';log.prepend(li);
+    try{
+      if(!pdfjs)throw new Error('The PDF reader did not load.');
+      if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')throw new Error('not a PDF');
+      const bytes=new Uint8Array(await f.arrayBuffer()),doc=await pdfjs.getDocument({data:bytes.slice(0),useSystemFonts:true}).promise;let lay=await textOf(doc),ocr=0;
+      const parse=()=>InvParser.parseInvoice(lay.text,f.name.replace(/\.pdf$/i,''),SUP,Object.fromEntries(JOBS.map(j=>[j.no,(j.words||'').toLowerCase().split(',').map(w=>w.trim()).filter(Boolean)])));
+      let r=parse();
+      if(r.unreadable){try{lay=await ocrText(doc,li,f.name);const r2=parse();if(!r2.unreadable){r=r2;ocr=1}}catch(e){console.warn('scan reading failed',e)}}
+      if(!r.unreadable&&!r.supplier){const ns=newSupplier(lay.raw||lay.text);if(ns){r.supplier=ns.name;r.newSup=ns}}
+      if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
+      const dup=!forced&&!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
+      const redo=forced?(INV.find(x=>x.id===forced.id)||null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;
+      if(dup&&!redo){BYTES[dup.id]=bytes;DOCS[dup.id]=doc;if(dup.up)shareFile(dup,bytes);li.innerHTML=`<span class="pill dup">double-up</span> <b>${esc(f.name)}</b> is ${esc(dup.s)} ${esc(dup.n)}, which is already in the list (${esc(S(dup).s.toLowerCase())}, job ${esc(job(dup))}). Not added again. Click to open it.`;li.style.cursor='pointer';li.onclick=()=>show(dup.id);lastId=dup.id;continue}
+      const id=redo?redo.id:'u'+Date.now()+Math.floor(Math.random()*1e4);
+      const rec=r.unreadable?{id,up:1,s:'Unknown supplier',n:f.name,d:null,j:'Needs Review',m:'none',sub:null,tot:null,e:'',cr:false,f:f.name,L:[],fl:0,dn:0,lines:[]}
+        :{id,up:1,s:r.supplier||'Unknown supplier',n:r.invoice_no,d:r.date,j:r.job,m:r.job_match,sub:r.subtotal??r.lines.reduce((a,l)=>a+l.line_total,0),tot:r.total,e:r.email||(INV.find(o=>o.s===r.supplier&&o.e)||{}).e||'',cr:r.is_credit,f:f.name,lines:r.lines};
+      rec.kg=(/\bhours?\b|timesheet|labour|day rate|week ending|electrician/i.test(lay.text)&&(rec.lines||[]).filter(l=>l.code).length<2)?'L':/\bhire\b|rental|installation|consult/i.test(lay.text)&&!(rec.lines||[]).some(l=>l.code)?'O':'M';if(ocr)rec.ocr=1;if(r.newSup){r.newSup.cat=rec.kg==='L'?'L':rec.kg==='O'?'O':'M';addSupplier(r.newSup)}if(redo){if(redo.pdfAsset)rec.pdfAsset=redo.pdfAsset;if(redo.j&&redo.j!=='Needs Review')rec.j=redo.j}flagAgainstHistory(rec);rec.L0=rec.L.map(l=>l.slice());if(redo)INV[INV.indexOf(redo)]=rec;else INV.unshift(rec);applyPL();shareFile(rec,bytes);BYTES[id]=bytes;DOCS[id]=doc;lastId=id;
+      li.innerHTML=r.unreadable?`<b>${esc(f.name)}</b>: could not read it, even as a scan. Put under Needs Review.`:`${redo?'<span class="pill ok">read again</span> ':''}<b>${esc(rec.s)} ${esc(rec.n)}</b> filed under <b>${esc(rec.j)}</b> · ${rec.L.length} lines${rec.fl?` · <span class="pill bad">${rec.fl} price rise${rec.fl>1?'s':''}</span>`:''}${rec.dn?` · <span class="pill dn">${rec.dn} cheaper</span>`:''}${rec.s==='Unknown supplier'?' · supplier not recognised':''}${ocr?' · <span class="pill new">scanned: check the numbers</span>':''}${r.newSup?` · <span class="pill ok">new ${r.newSup.cat==='L'?'subcontractor':'supplier'} added</span>`:''}${!r.unreadable&&!redo&&dupOf(rec)?` · <span class="pill dup">${dupOf(rec).exact?'double-up':'double-up?'}</span> ${esc(dupOf(rec).why)}`:''}`;
+      li.onclick=()=>show(id);
+    }catch(e){li.className='err';li.textContent=`${f.name}: couldn't read it (${e.message||'error'}).`}
+  }
+  save();fill();stats();list();if(lastId){tab='pdf';show(lastId)}
+}
+function dz(el,cb){
+  el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('over')});
+  el.addEventListener('dragleave',()=>el.classList.remove('over'));
+  el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('over');cb([...e.dataTransfer.files])});
+}
+dz($('drop'),f=>handle(f));$('file').onchange=e=>{handle([...e.target.files]);e.target.value=''};
+const jobPM=i=>(JOBS.find(j=>j.no===job(i))||{}).pm||'';
+let ME='';const isMe=n=>!SB||!pmMail(n)||ME===pmMail(n).toLowerCase();
+const nNo=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+/,'');
+const sameNo=(a,b)=>{const x=nNo(a),y=nNo(b);if(x===y)return true;const dx=x.replace(/\D/g,'').replace(/^0+/,''),dy=y.replace(/\D/g,'').replace(/^0+/,'');return dx.length>=5&&dx===dy};
+function dupOf(i){if(!i||!i.up)return null;const ds=x=>x?Date.parse(x):NaN,os=[...INV,...HIST].filter(o=>o.id!==i.id&&o.s===i.s&&!!o.cr===!!i.cr);
+  const where=o=>`${o.s} ${o.n}${o.d?' dated '+ddmm(o.d):''}${INV.includes(o)?` (${S(o).s.toLowerCase()}${o.j?', job '+job(o):''})`:' (already in your invoice history, so probably paid)'}`;
+  let o=os.find(o=>sameNo(o.n,i.n));if(o)return {exact:1,o,why:`Same invoice number as ${where(o)}.`};
+  o=i.sub?os.find(o=>Math.abs((o.sub||0)-i.sub)<0.01&&Math.abs(ds(o.d)-ds(i.d))<=21*864e5):null;if(o)return {exact:0,o,why:`Same supplier and same total (${money(i.sub)}) within 3 weeks of ${where(o)}.`};return null}
+const newJ=i=>!!i.up&&!arch(i)&&!(st[i.id]&&st[i.id].ps)&&S(i).s!=='Approved'&&S(i).s!=='Rejected';
+const jobNew=no=>INV.filter(i=>job(i)===no&&newJ(i)).length;
+const pmNew=n=>INV.filter(i=>!arch(i)&&jobPM(i)===n&&((S(i).s==='Awaiting PM'&&S(i).nP)||newJ(i))).length;
+function roles(on){
+  const cur=on===true?'home':on==='approved'?'approved':on==='db'?'db':role==='pm'?'pm:'+pmName:'admin';
+  const nA=INV.filter(i=>S(i).nA).length;
+  $('roles').innerHTML=[['home','Home'],['admin','Admin'],['approved','Approved'],['db','Price list'],...PMS.map(n=>['pm:'+n,n])].map(([k,l])=>`<button data-r="${esc(k)}" aria-pressed="${k===cur}">${esc(l)}${k==='admin'&&nA?`<span class="cnt" title="${nA} approved or rejected since you last looked">${nA}</span>`:''}${k.startsWith('pm:')&&pmNew(k.slice(3))?`<span class="cnt" title="${pmNew(k.slice(3))} new invoices on their jobs">${pmNew(k.slice(3))}</span>`:''}</button>`).join('');
+}
+$('roles').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=b.dataset.r;if(r==='home')home(true);else if(r==='approved')approvedView();else if(r==='db')dbView();else if(r==='admin')setRole('admin');else setRole('pm',r.slice(3))};
+function setRole(r,name){role=r;if(r==='pm')pmName=name??pmName;home(false);roles(false);list();
+  if(cur&&role==='pm'&&pmName&&jobPM(cur)!==pmName){const f=filtered();cur=null;$('det').innerHTML=`<p class="empty">${f.length?'Pick an invoice on the left.':''}</p>`;if(f.length)show((f.find(i=>S(i).s==='Awaiting PM')||f[0]).id,true)}
+  else if(cur)show(cur.id)}
+/* Home: jobs and suppliers */
+const saveSet=()=>{try{localStorage.setItem('invJobRen',JSON.stringify(JREN));localStorage.setItem('invPMs',JSON.stringify(PMS));localStorage.setItem('invPMmail',JSON.stringify(PMMAIL));localStorage.setItem('invJobs',JSON.stringify(JOBS));localStorage.setItem('invSups',JSON.stringify(SUP))}catch(e){}if(typeof pushSettings==='function')pushSettings()};
+function supEmail(i){const s=SUP.find(x=>x.name===i.s);return (s&&s.email)||i.e||''}
+function home(on){
+  $('apv').hidden=true;$('dbv').hidden=true;
+  $('home').hidden=!on;['stats','mainv'].forEach(k=>$(k).hidden=on);document.querySelector('.filters').hidden=on;
+  roles(on);if(on){drawPack();drawBackup();drawReread();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
+}
+function drawJobs(){
+  const SO={Active:0,'DLP period':1,Finished:2},cards=JOBS.slice().sort((a,b)=>(SO[a.status]||0)-(SO[b.status]||0)||a.no.localeCompare(b.no)).map(j=>{
+    const all=INV.filter(i=>job(i)===j.no),v=all.filter(i=>!arch(i)),na=all.length-v.length,tot=v.reduce((a,i)=>a+(i.sub||0),0),nw=v.filter(i=>S(i).s==='New').length,pm=v.filter(i=>S(i).s==='Awaiting PM').length,up=v.reduce((a,i)=>a+i.fl,0);
+    return `<div class="jc ${j.status==='Finished'?'fin':''}"><div class="no">${esc(j.no)}${jobNew(j.no)?`<span class="jnew" title="New invoices the project manager has not opened yet">${jobNew(j.no)} new</span>`:''}</div><div class="site">${esc(j.site||'Site name not set')}</div><div class="ad">${esc(j.address||'No address yet')}</div><div class="pm">PM: ${esc(j.pm||'not set')}${j.status==='Finished'?' · Finished':''}</div>${j.status==='DLP period'?`<div><span class="pill dlp">DLP period${j.dlpEnd?` · ends ${ddmm(j.dlpEnd)}`:''}</span>${j.dlpEnd&&j.dlpEnd<todayISO()?' <span class="pill bad">DLP ended</span>':j.dlpEnd&&j.dlpEnd<=addDays(30)?' <span class="pill new">ends within 30 days</span>':''}</div>`:''}
+      <div class="nums"><span class="pill ok">${v.length} invoice${v.length===1?'':'s'} · ${money(tot)}</span>${KO.map(k=>{const t=v.filter(i=>kind(i)===k).reduce((a,i)=>a+(i.sub||0),0);return t?`<span class="pill k${k}">${KN[k]} ${money(t)}</span>`:''}).join('')}${nw?`<span class="pill new">${nw} for admin</span>`:''}${pm?`<span class="pill dn">${pm} for PM</span>`:''}${up?`<span class="pill bad">${up} price rise${up>1?'s':''}</span>`:''}${na?`<span class="pill" style="background:var(--line)">${na} archived</span>`:''}</div>
+      <div class="btns"><button class="btn pri" data-open="${esc(j.no)}">Open invoices</button><button class="btn" data-edit="${esc(j.no)}">Edit</button></div></div>`}).join('');
+  const nr=live().filter(i=>job(i)==='Needs Review').length;
+  $('jobs').innerHTML=cards+(nr?`<div class="jc"><div class="no" style="color:var(--newI)">Needs Review</div><div class="ad">Invoices with no job number or site words the app knows. Give each one a job.</div><div class="nums"><span class="pill new">${nr} invoices</span></div><div class="btns"><button class="btn pri" data-open="Needs Review">Open them</button></div></div>`:'')+'<div class="jc add" id="addJob" role="button" tabindex="0">+ Add a job</div>';
+}
+const alertJob=t=>{const n=$('jobmsg');if(n)n.textContent=t};
+function jobForm(no){
+  const j=JOBS.find(x=>x.no===no)||{no:'',site:'',address:'',words:'',pm:'',pmEmail:'',status:'Active'},isNew=!no;
+  $('jform').innerHTML=`<form class="form" id="jf"><label>Job number<input name="no" required value="${esc(j.no)}" placeholder="e.g. OX76"></label><label>Site name<input name="site" value="${esc(j.site)}" placeholder="e.g. Parkes Street"></label>
+    <label>Site address<input name="address" value="${esc(j.address)}" placeholder="Street, suburb"></label><label>Site words for matching<input name="words" value="${esc(j.words)}" placeholder="e.g. parkes, parramatta"></label>
+    <label>Project manager<select name="pm"><option value="">Not set</option>${[...new Set([...PMS,j.pm].filter(Boolean))].map(n=>`<option ${n===j.pm?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+    <label>Status<select name="status" id="jfst"><option ${j.status==='Active'?'selected':''}>Active</option><option ${j.status==='DLP period'?'selected':''}>DLP period</option><option ${j.status==='Finished'?'selected':''}>Finished</option></select></label><label id="jfdlp" ${j.status==='DLP period'?'':'hidden'}>DLP ends<input type="date" name="dlpEnd" value="${esc(j.dlpEnd||'')}"></label>
+    <div class="btns"><button class="btn pri" type="submit">${isNew?'Add job':'Save job'}</button><button class="btn" type="button" id="jfc">Cancel</button>${isNew?'':'<button class="btn" type="button" id="jfdel">Delete job</button>'}<span class="note" id="jfn"></span></div></form>`;
+  $('jfc').onclick=()=>{$('jform').innerHTML=''};
+  $('jfst').onchange=e=>{$('jfdlp').hidden=e.target.value!=='DLP period'};
+  $('jf').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.no=f.no.trim().toUpperCase().replace(/^OX\s*-?\s*/,'OX');
+    if(!f.no){$('jfn').textContent='Give the job a number.';return}
+    if((isNew||f.no!==no)&&JOBS.some(x=>x.no===f.no)){$('jfn').textContent=f.no+' is already on the list. Pick another number.';return}
+    if(isNew){JOBS.push(f)}else{const k=JOBS.findIndex(x=>x.no===no);JOBS[k]={...JOBS[k],...f};
+      if(f.no!==no){Object.keys(JREN).forEach(x=>{if(JREN[x]===no)JREN[x]=f.no});JREN[no]=f.no;
+        [...INV,...HIST].forEach(i=>{if(S(i).j===no)st[i.id].j=f.no});save()}}
+    saveSet();$('jform').innerHTML='';drawJobs();fill();stats();list();if(cur)show(cur.id);
+    if(!isNew&&f.no!==no)alertJob(`${no} is now ${f.no}. Its invoices moved with it, and new invoices marked ${no} will be filed under ${f.no}.`)};
+  const del=$('jfdel');if(del)del.onclick=()=>{const n=INV.filter(i=>job(i)===no).length;
+    if(n){$('jfn').textContent=`${no} has ${n} invoice${n>1?'s':''}. Move them to another job first, or rename the job instead.`;return}
+    if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Sure? Delete '+no;del.classList.add('no');return}
+    JOBS=JOBS.filter(x=>x.no!==no);saveSet();$('jform').innerHTML='';drawJobs();fill();list()};
+  $('jf').scrollIntoView({block:'nearest'});
+}
+$('jobs').onclick=e=>{const o=e.target.closest('[data-open]'),ed=e.target.closest('[data-edit]');
+  if(o){setRole('admin');fill();$('fJob').value=o.dataset.open;$('fSt').value='';list();const first=filtered()[0];if(first)show(first.id);window.scrollTo(0,0)}
+  else if(ed)jobForm(ed.dataset.edit);else if(e.target.closest('#addJob'))jobForm('')};
+$('jobs').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='addJob')jobForm('')};
+/* ---- price list database: the admin's own spreadsheet, kept in its own layout ---- */
+let PL=null,plDraft=null;try{PL=JSON.parse(localStorage.getItem('invPL')||'null')}catch(e){}
+if(PL&&PL.items&&!PL.rows){PL={name:PL.name,loaded:PL.loaded,tol:PL.tol||0,h:['Supplier','Part code','Description','Price','Date'],rows:PL.items,c:{sup:0,code:1,desc:2,price:3,newp:-1,type:-1},log:[],notes:{},upd:{}}}
+const savePL=()=>{try{PL?localStorage.setItem('invPL',JSON.stringify(PL)):localStorage.removeItem('invPL')}catch(e){if(!SHARED)alertPL('This price list is too big to keep in this browser. It works until you refresh.')}if(typeof pushPL==='function')pushPL()};
+const alertPL=t=>{const n=$('pln');if(n)n.textContent=t};
+const normCode=c=>String(c||'').toUpperCase().replace(/[\s*#]/g,'');
+const normSup=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function csvRows(text){
+  const first=text.split(/\r?\n/).find(l=>l.trim())||'',d=[',',';','\t'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],cell='',q=false;
+  for(let k=0;k<text.length;k++){const c=text[k];
+    if(q){if(c==='"'){if(text[k+1]==='"'){cell+='"';k++}else q=false}else cell+=c}
+    else if(c==='"')q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[k+1]==='\n')k++;row.push(cell);if(row.some(x=>x.trim()))rows.push(row.map(x=>x.trim()));row=[];cell=''}else cell+=c}
+  row.push(cell);if(row.some(x=>x.trim()))rows.push(row.map(x=>x.trim()));return rows;
+}
+const toNum=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)?n:null};
+const fmtP=v=>(Math.round(v*10000)/10000).toFixed(v<1?4:2).replace(/(\.\d\d\d?)0+$/,'$1');
+/* find the columns: her sheet is Product | Description | Current Price Type | Current Price Value | NEW INCREASE PRICE */
+function guessCols(h,rows){
+  const H=h.map(x=>String(x||'').trim()),f=(re,not)=>H.findIndex(x=>re.test(x)&&!(not&&not.test(x)));
+  const numShare=k=>{const v=(rows||[]).slice(0,200).filter(r=>String(r[k]??'').trim());return v.length?v.filter(r=>toNum(r[k])!=null).length/v.length:0};
+  let price=f(/price\s*value|^price$|unit\s*price|nett\s*price|net\s*price|^cost|^nett$|^net$|our price|buy price/i,/type|new|increase|old/i);
+  if(price<0)price=H.findIndex((x,k)=>/price|cost|rate|nett|amount/i.test(x)&&!/type|new|increase/i.test(x)&&numShare(k)>0.6);
+  const desc=f(/desc/i);
+  let code=f(/part\s*(no|number|#|code)?|item\s*(no|code|#)|code|sku|cat(alogue)?\s*(no|#)/i,/desc/i);
+  if(code<0)code=f(/^product$|^item$|^product\s*(no|code)/i);
+  return {code,price,desc,sup:f(/supplier|vendor|wholesaler|merchant/i),type:f(/type/i),newp:f(/new|increase/i),date:f(/date|updated|effective/i)};
+}
+function headerAt(rows){for(let k=0;k<Math.min(25,rows.length);k++){const g=guessCols(rows[k],rows.slice(k+1));if(g.code>=0&&g.price>=0)return k}return 0}
+function planPL(name,rows,sheets,sheet,forceForm){
+  rows=rows.map(r=>r.map(x=>String(x??'').trim())).filter(r=>r.some(Boolean));
+  if(rows.length<2){alertPL(`${sheet?'The sheet "'+sheet+'"':'That file'} has no rows to read.`);if(!sheets)return}
+  const k=headerAt(rows),h=(rows[k]||[]).map((x,n)=>x||'Column '+(n+1)),body=rows.slice(k+1),g=guessCols(h,body);
+  plDraft={name,h,rows:body,g,sheets,sheet};
+  const good=g.code>=0&&g.price>=0&&body.filter(r=>normCode(r[g.code])&&toNum(r[g.price])!=null).length>=body.length*0.6;
+  if(good&&!forceForm){usePL(g);return}
+  drawPL();
+}
+function readWorkbook(f){
+  if(!window.XLSX){alertPL('The Excel reader is still loading. Try again in a moment.');return}
+  f.arrayBuffer().then(buf=>{
+    const wb=XLSX.read(buf,{type:'array'}),sheets={};
+    wb.SheetNames.forEach(n=>{sheets[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''})});
+    const best=wb.SheetNames.slice().sort((a,b)=>sheets[b].length-sheets[a].length)[0];
+    if(!best){alertPL('That workbook has no sheets.');return}
+    planPL(f.name,sheets[best],wb.SheetNames.length>1?sheets:null,best);
+  }).catch(()=>alertPL('Could not open that Excel file. If it has a password, remove it, or save it as CSV and try again.'));
+}
+function usePL(given){
+  const g=given||Object.fromEntries(['code','price','desc','type','newp','sup'].map(k=>[k,$('plc_'+k)?+$('plc_'+k).value:-1]));
+  if(g.code<0||g.price<0){alertPL('Pick which column has the part code and which has the price.');return}
+  const w=plDraft.h.length,rows=plDraft.rows.map(r=>{const o=r.slice(0,Math.max(w,r.length));while(o.length<w)o.push('');return o});
+  const usable=rows.filter(r=>normCode(r[g.code])&&toNum(r[g.price])!=null).length;
+  if(!usable){alertPL('No rows had both a part code and a price. Check the column choices.');return}
+  PL={name:plDraft.name,sheet:plDraft.sheet||'Price list',loaded:todayISO(),tol:PL?PL.tol:0,h:plDraft.h,rows,c:{code:g.code,price:g.price,desc:g.desc??-1,type:g.type??-1,newp:g.newp??-1,sup:g.sup??-1},log:[],notes:{},upd:{}};
+  plDraft=null;savePL();applyPL();stats();list();drawPL();drawJobs();if(cur)show(cur.id);
+  const add=Object.keys(PL.added||{}).length;alertPL(`Loaded ${usable} items${add?` and added ${add} part numbers from your invoices that were not on it`:''}. Every invoice is now checked against it.`);
+}
+function plIndex(){const m=new Map();if(PL)PL.rows.forEach((r,ri)=>{const k=normCode(r[PL.c.code]);if(k)(m.get(k)||m.set(k,[]).get(k)).push(ri)});return m}
+let PLIDX=new Map();
+/* part numbers bought on invoices but missing from her sheet get added, at the latest price paid */
+function autoAdd(){
+  if(!PL||PL.autoOff)return 0;
+  const idx=plIndex(),seen=new Map();
+  for(const i of [...INV,...HIST].sort((a,b)=>(a.d||'').localeCompare(b.d||''))){if(i.cr)continue;
+    for(const l of (i.L0||i.L)){const c=normCode(l[0]);if(!c||idx.has(c)||!(l[3]>0))continue;seen.set(c,{code:l[0],desc:l[1],p:l[3],s:i.s,n:i.n,d:i.d})}}
+  const when=todayISO();
+  for(const x of seen.values()){const row=new Array(PL.h.length).fill('');row[PL.c.code]=x.code;if(PL.c.desc>=0)row[PL.c.desc]=x.desc||'';if(PL.c.type>=0)row[PL.c.type]='Nett';row[PL.c.price]=fmtP(x.p);if(PL.c.sup>=0)row[PL.c.sup]=x.s;
+    PL.rows.push(row);const ri=PL.rows.length-1;PL.upd[ri]=when;(PL.added??={})[ri]=1;PL.notes[ri]=`Added from ${x.s} invoice ${x.n} (${ddmm(x.d)}) at ${price(x.p)}.`;
+    PL.log.unshift({d:when,code:x.code,old:null,nw:x.p,who:'Added from invoice',inv:x.n,sup:x.s})}
+  if(seen.size)savePL();return seen.size;
+}
+function applyPL(){
+  autoAdd();
+  PLIDX=plIndex();let hits=0;
+  for(const i of INV){
+    if(!i.L0)continue;const sup=normSup(i.s),supKeys=(SUP.find(x=>x.name===i.s)||{}).keys||[],rep=S(i).rep||{};
+    i.L=i.L0.map((l,k)=>{
+      const keep=()=>{const o=l.slice();if(o[5]==='check'&&o[9]<0)o[5]='down';o[11]=rep[k]||'';return o};
+      const c=normCode(l[0]),cand=PL&&c&&PLIDX.get(c);if(!cand)return keep();
+      let pool=cand;if(PL.c.sup>=0){const mine=cand.filter(ri=>{const n=normSup(PL.rows[ri][PL.c.sup]);return !n||n.includes(sup)||sup.includes(n)||supKeys.some(x=>n.includes(normSup(x)))});if(!mine.length)return keep();pool=mine}
+      const ri=pool[pool.length-1],r=PL.rows[ri];if((PL.added||{})[ri]===1)return keep();let lp=toNum(r[PL.c.price]),np=PL.c.newp>=0?toNum(r[PL.c.newp]):null;if(lp==null||lp<=0)return keep();
+      const u=l[3];let dv=1;if(u>0&&lp/u>=50)dv=[100,1000].sort((a,b)=>Math.abs(lp/a-u)-Math.abs(lp/b-u))[0];lp/=dv;if(np)np/=dv;
+      const ch=Math.round((u-lp)/lp*1000)/10;hits++;
+      let flag=ch>(PL.tol||0)&&u-lp>0.005?'check':ch<-5?'down':'ok',src='PL';
+      if(flag==='check'&&np&&Math.abs(u-np)<=Math.max(0.005,np*0.005)){flag='ok';src='PLN'}
+      return [l[0],l[1]||(PL.c.desc>=0?r[PL.c.desc]:''),l[2],l[3],l[4],flag,Math.round(lp*10000)/10000,PL.upd[ri]||PL.loaded,src,ch,ri,rep[k]||'',dv];
+    });
+    i.fl=i.L.filter(l=>l[5]==='check'&&l[11]!=='credit').length;i.dn=i.L.filter(l=>l[5]==='down').length;
+  }
+  altPrices();
+  return hits;
+}
+/* the wholesaler's answer to a price query: confirmed (update the database) or will credit */
+function reply(i,k,what){
+  const l=i.L[k],s=S(i),rep={...(s.rep||{})};
+  if(what==='undo'){delete rep[k];setS(i,{rep});applyPL();return 'Reply cleared.'}
+  if(what==='credit'){rep[k]='credit';setS(i,{rep});applyPL();return `Noted: ${i.s} will credit item ${k+1}. The price list stays at ${price(l[6])}.`}
+  rep[k]='confirmed';setS(i,{rep});
+  if(!PL){applyPL();return 'Noted as confirmed. Load the price list on Home so confirmed prices are saved into it.'}
+  const who=role==='pm'&&pmName?pmName:'Admin',when=todayISO();let ri=l[8]&&l[8].startsWith('PL')?l[10]:null;const dv=l[12]||1;
+  if(ri==null){const row=new Array(PL.h.length).fill('');row[PL.c.code]=l[0];if(PL.c.desc>=0)row[PL.c.desc]=l[1];if(PL.c.type>=0)row[PL.c.type]='Nett';row[PL.c.price]=fmtP(l[3]);if(PL.c.sup>=0)row[PL.c.sup]=i.s;PL.rows.push(row);ri=PL.rows.length-1;
+    PL.notes[ri]=`Added from ${i.s} invoice ${i.n}: ${i.s} confirmed ${price(l[3])} on ${ddmm(when)} (${who}).`;PL.log.unshift({d:when,code:l[0],old:null,nw:l[3],who,inv:i.n,sup:i.s})}
+  else{const old=toNum(PL.rows[ri][PL.c.price]);PL.rows[ri][PL.c.price]=fmtP(l[3]*dv);if((PL.added||{})[ri])PL.added[ri]=2;
+    PL.notes[ri]=`Was ${price(old)}. ${i.s} confirmed ${price(l[3]*dv)} on ${ddmm(when)}, invoice ${i.n} (${who}).`+(PL.notes[ri]?' Earlier: '+PL.notes[ri]:'');
+    PL.log.unshift({d:when,code:l[0],old,nw:l[3]*dv,who,inv:i.n,sup:i.s})}
+  PL.upd[ri]=when;savePL();applyPL();return `Price list updated: ${l[0]} is now ${price(l[3]*dv)}.`;
+}
+function replyBox(i){
+  const rows=i.L.map((l,k)=>[k,l]).filter(([,l])=>l[5]==='check'||l[11]);
+  if(!rows.length)return '';
+  return `<div class="box" id="repbox"><h3>Wholesaler's reply</h3><p class="note" style="margin:0 0 8px">When the wholesaler answers the price query, record it here. "Price confirmed" updates the price list so future invoices are checked against the new price.</p>`+
+    rows.map(([k,l])=>`<div class="rep"><span><b>Item ${k+1}</b> ${esc(l[0])} · charged ${price(l[3])}, ${esc(was(l))}${l[11]==='confirmed'?' · <span class="pill ok">price confirmed</span>':l[11]==='credit'?' · <span class="pill dn">will credit</span>':''}</span>
+      <span class="btns" style="margin:0">${l[11]?`<button class="btn" data-rep="undo" data-k="${k}">Undo</button>`:`<button class="btn pri" data-rep="confirm" data-k="${k}">Price confirmed: make ${price(l[3])} the new price</button><button class="btn" data-rep="credit" data-k="${k}">Will credit / old price stands</button>`}</span></div>`).join('')+
+    '<p class="note" id="repn"></p></div>';
+}
+function drawPL(){
+  const box=$('pl');if(!box)return;
+  if(plDraft){const {h,rows,g}=plDraft,opt=(k,label,req)=>`<label>${label}${req?'':' (optional)'}<select id="plc_${k}"><option value="-1">${req?'Pick a column':'None'}</option>${h.map((x,n)=>`<option value="${n}" ${g[k]===n?'selected':''}>${esc(x||'Column '+(n+1))}</option>`).join('')}</select></label>`;
+    box.innerHTML=`<div class="form"><p style="grid-column:1/-1;margin:0"><b>${esc(plDraft.name)}</b>${plDraft.sheet?` (sheet "${esc(plDraft.sheet)}")`:''}: ${rows.length} rows. Pick the columns:</p>${plDraft.sheets?`<label>Sheet<select id="plSheet">${Object.keys(plDraft.sheets).map(n=>`<option ${n===plDraft.sheet?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}${opt('code','Part code',1)}${opt('price','Current price',1)}${opt('newp','New increase price')}${opt('desc','Description')}${opt('type','Price type')}${opt('sup','Supplier')}
+      <div class="scroll" style="grid-column:1/-1"><table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,5).map(r=>`<tr>${h.map((_,n)=>`<td>${esc(r[n]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="btns"><button class="btn pri" id="plUse">Use this price list</button><button class="btn" id="plCancel">Cancel</button><span class="note" id="pln"></span></div></div>`;
+    $('plUse').onclick=()=>usePL();$('plCancel').onclick=()=>{plDraft=null;drawPL()};
+    const sh=$('plSheet');if(sh)sh.onchange=()=>planPL(plDraft.name,plDraft.sheets[sh.value],plDraft.sheets,sh.value,true);return}
+  const drop=`<label class="drop" id="pldrop" style="margin:0"><input type="file" id="plfile" accept=".xlsx,.xlsm,.xls,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"><b>${PL?'Drop a new copy of her price list to replace it':'Drop her price list here (Excel or CSV)'}</b><span>or tap to choose the file. It loads straight away.</span></label><p class="note" id="pln"></p>`;
+  if(PL){const lines=INV.reduce((a,i)=>a+i.L.filter(l=>String(l[8]).startsWith('PL')).length,0),over=live().reduce((a,i)=>a+i.L.filter(l=>String(l[8]).startsWith('PL')&&l[5]==='check').length,0),n=PL.rows.filter(r=>normCode(r[PL.c.code])).length;
+    box.innerHTML=`<div class="jc" style="margin-bottom:12px"><div class="site" style="font-size:18px">${esc(PL.name)}</div><div class="ad">${n} items, loaded ${ddmm(PL.loaded)} · checks invoices against "${esc(PL.h[PL.c.price])}" by "${esc(PL.h[PL.c.code])}"${Object.keys(PL.added||{}).length?` · ${Object.keys(PL.added).length} part numbers added from invoices`:''}${PL.log.filter(x=>x.old!=null).length?` · ${PL.log.filter(x=>x.old!=null).length} prices updated`:''}</div>
+      <div class="nums"><span class="pill ok">${lines} invoice lines matched</span>${over?`<span class="pill bad">${over} charged above the list</span>`:''}</div><div class="btns"><button class="btn pri" id="plOpen">Open the price list</button><button class="btn" id="plCols">Change columns</button><label class="chk"><input type="checkbox" id="plAuto" ${PL.autoOff?'':'checked'}> Add new part numbers from invoices automatically</label><button class="btn" id="plOff">Remove</button></div></div>`+drop;
+    $('plOpen').onclick=()=>dbView();$('plAuto').onchange=e=>{PL.autoOff=!e.target.checked;savePL();applyPL();stats();list();drawPL()};
+    $('plCols').onclick=()=>{plDraft={name:PL.name,h:PL.h,rows:PL.rows,g:PL.c,sheet:PL.sheet};drawPL()};
+    $('plOff').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Remove';b.classList.add('no');return}PL=null;savePL();applyPL();stats();list();drawPL();drawJobs();if(cur)show(cur.id)};
+  }else box.innerHTML=drop;
+  const pick=f=>{if(!f)return;alertPL('Reading '+f.name+'…');
+    if(/\.(xlsx|xlsm|xls)$/i.test(f.name))readWorkbook(f);
+    else if(/\.(csv|txt)$/i.test(f.name))f.text().then(t=>planPL(f.name,csvRows(t))).catch(()=>alertPL('Could not read that file.'));
+    else alertPL('That file type is not a price list. Use the Excel file (.xlsx) or a CSV.')};
+  $('plfile').onchange=e=>pick(e.target.files[0]);dz($('pldrop'),f=>pick(f[0]));
+}
+/* ---- supplier prices: what each supplier charges, from invoices and their own price sheets ---- */
+const saveCmp=()=>{try{localStorage.setItem('invLinks',JSON.stringify(LINKS));localStorage.setItem('invSP',JSON.stringify(SPI))}catch(e){}if(typeof pushSettings==='function'){pushSettings();pushSP()}};
+const grp=c=>LINKS[c]||c;
+function drawPack(){const b=$('pack');if(!b)return;if(!SB||PACK){b.innerHTML='';return}
+  b.innerHTML=`<h2 style="margin-top:0">Price history: load this first</h2><div class="jc"><div class="ad">Load the <b>Oxford data pack</b> file once. It holds the prices from your 486 earlier invoices and your supplier list, so price checks and supplier recognition work. It is stored in your private database, not on GitHub.</div><div class="btns"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Load the data pack<input type="file" id="pkf" accept=".json" hidden></label></div><p class="note" id="pkn"></p></div>`;
+  $('pkf').onchange=e=>{if(e.target.files[0])importPack(e.target.files[0])}}
+function backupData(){const o={};try{for(let k=0;k<localStorage.length;k++){const key=localStorage.key(k);if(key&&key.startsWith('inv'))o[key]=localStorage.getItem(key)}}catch(e){}return o}
+function drawBackup(){const b=$('bk');if(!b)return;let last='';try{last=localStorage.getItem('invLastBackup')||''}catch(e){}
+  const pdfs=INV.filter(i=>i.up&&BYTES[i.id]).length;
+  b.innerHTML=`<div class="ad">${last?`Last backup saved ${ddmm(last)}.`:'No backup saved yet.'}${INV.some(i=>i.up)?' Invoices you dropped in are saved as their details and checks; keep the PDFs themselves in your job folders.':''}</div>
+    <div class="btns">${DL?'<button class="btn pri" id="bkSave">Save a backup</button>':''}<label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Load a backup<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div><p class="note" id="bkn">${DL?'':'Saving a file is not available in this window. Open the app in your web browser on a computer.'}</p>`;
+  const sv=$('bkSave');if(sv)sv.onclick=()=>{const data=backupData(),name=`Invoice Approvals backup ${todayISO()}.json`;
+    DL.save({filename:name,data:JSON.stringify({app:'Oxford Invoice Approvals',saved:new Date().toISOString(),data},null,1)}).then(()=>{try{localStorage.setItem('invLastBackup',todayISO())}catch(e){}drawBackup();$('bkn').textContent='Saved '+name+'. Keep it somewhere safe, like your OneDrive.'})
+      .catch(e=>{$('bkn').textContent=e&&e.code==='declined'?'Save cancelled.':'Could not save the file here.'})};
+  $('bkLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let j;try{j=JSON.parse(t)}catch(x){$('bkn').textContent='That is not a backup file from this app.';return}
+    if(j&&j.app==='Oxford data pack'){if(SB){importPack(f,$('bkn'))}else{$('bkn').textContent='That is the data pack. This copy already has the price history built in.'}return}
+    if(!j||j.app!=='Oxford Invoice Approvals'||!j.data){$('bkn').textContent='That is not a backup file from this app.';return}
+    const n=$('bkn');n.innerHTML=`Backup from ${esc(new Date(j.saved).toLocaleString('en-AU'))}. Loading it replaces what is in this browser now. <button class="btn no" id="bkYes">Load it</button> <button class="btn" id="bkNo">Cancel</button>`;
+    $('bkNo').onclick=()=>drawBackup();
+    $('bkYes').onclick=()=>{try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));Object.entries(j.data).forEach(([k,v])=>{if(k.startsWith('inv'))localStorage.setItem(k,v)});if(SHARED)localStorage.setItem('invPushOnLoad','1');location.reload()}catch(x){n.textContent='Could not load it: this browser would not store that much.'}}})};
+}
+let REREAD=0;
+function mergeDups(){const ups=INV.filter(i=>i.up),gone=new Set(),num=i=>Number(String(i.id).replace(/\D/g,''))||0;let n=0;
+  for(const a of ups)for(const b of ups){if(a===b||gone.has(a.id)||gone.has(b.id)||a.s!==b.s||!!a.cr!==!!b.cr||!sameNo(a.n,b.n))continue;
+    const sa=!!st[a.id],sb=!!st[b.id];let keep,drop;if(sa!==sb){keep=sa?a:b;drop=sa?b:a}else{keep=num(a)<=num(b)?a:b;drop=keep===a?b:a}
+    if(num(drop)>num(keep)){const k=INV.findIndex(x=>x.id===keep.id);if(k>=0)INV[k]={...drop,id:keep.id,pdfAsset:keep.pdfAsset||drop.pdfAsset,j:keep.j&&keep.j!=='Needs Review'?keep.j:drop.j}}
+    gone.add(drop.id);n++}
+  if(n){INV=INV.filter(i=>!gone.has(i.id));gone.forEach(id=>{delete st[id];delete BYTES[id]});if(cur&&gone.has(cur.id))cur=null;save()}return n}
+function drawReread(){const b=$('reread');if(!b)return;const up=INV.filter(i=>i.up),ok=up.filter(i=>hasPdf(i));
+  if(!up.length){b.innerHTML='';return}
+  b.innerHTML=`<h2 style="margin-top:32px">Read invoices again</h2><p class="hnote">Runs every uploaded invoice through the latest invoice reader. Statuses, approvals, notes, comments and jobs you changed are kept.</p>
+    <div class="jc"><div class="ad">${ok.length} of ${up.length} uploaded invoice${up.length===1?'':'s'} can be read again${ok.length<up.length?` (${up.length-ok.length} ${up.length-ok.length===1?'has':'have'} no PDF saved)`:''}.</div><div class="btns"><button class="btn pri" id="rrGo" ${ok.length?'':'disabled'}>Read all ${ok.length} again</button></div><p class="note" id="rrN" aria-live="polite"></p></div>`;
+  $('rrGo').onclick=async()=>{const btn=$('rrGo'),n=$('rrN');btn.disabled=true;REREAD=1;let k=0,fixed=0,fail=0;
+    for(const i of INV.filter(i=>i.up&&hasPdf(i))){k++;n.textContent=`Reading ${k} of ${ok.length}: ${i.s} ${i.n}…`;
+      const before=JSON.stringify([i.s,i.n,i.sub,(i.L||[]).length]);
+      try{const bytes=await pdfBytes(i);await handle([new File([bytes],i.f||(i.n+'.pdf'),{type:'application/pdf'})],null,{redo:i});
+        const now=INV.find(x=>x.id===i.id);if(now&&JSON.stringify([now.s,now.n,now.sub,(now.L||[]).length])!==before)fixed++}catch(e){fail++}}
+    REREAD=0;const md=mergeDups();save();stats();fill();list();drawJobs();drawSups();btn.disabled=false;
+    n.textContent=`Done: read ${k} invoice${k===1?'':'s'} again. ${fixed} changed${md?`, ${md} duplicate cop${md===1?'y':'ies'} merged`:''}${fail?`, ${fail} could not be read`:''}. Any new suppliers were added to the suppliers list.`}}
+function delInvs(v){const ids=new Set(v.map(i=>i.id)),files=v.map(i=>i.pdfAsset).filter(Boolean);
+  INV=INV.filter(i=>!ids.has(i.id));ids.forEach(id=>{delete st[id];delete BYTES[id];delete DOCS[id]});if(cur&&ids.has(cur.id))cur=null;save();
+  if(SB&&files.length)SB.storage.from('invoices').remove(files).catch(()=>{});roles(false);stats();fill();list();board();if(typeof drawJobs==='function'&&!$('home').hidden)drawJobs()}
+function drawFresh(){const b=$('fresh');if(!b)return;
+  b.innerHTML=`<div class="jc"><div class="ad">${FRESH?`Starting fresh: only invoices you drop in are shown. The ${BUILTIN.length} earlier invoices stay hidden but still count as price history ("last time we paid" and "cheaper elsewhere"). The price list, jobs, managers and supplier details are kept.`:`Showing the ${BUILTIN.length} sample invoices.`}</div>
+    <div class="btns">${FRESH&&!SB?'<button class="btn" id="frOff">Show the sample invoices again</button>':''}<button class="btn ${FRESH?'':'pri'}" id="frOn">${FRESH?'Clear my test invoices and start again':'Start fresh (keep the price list)'}</button></div><p class="note" id="frn"></p></div>`;
+  $('frOn').onclick=e=>{const t=e.target;if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Sure? This clears statuses, notes and test invoices';t.classList.add('no');return}
+    const gone=INV.filter(i=>i.up&&i.pdfAsset).map(i=>i.pdfAsset);if(SB&&gone.length)SB.storage.from('invoices').remove(gone).catch(()=>{});
+    try{['invSt','invNew','invArch'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('invFresh','1')}catch(x){}
+    st={};ARCH='';FRESH=true;HIST=BUILTIN;INV=[];cur=null;save();pushSettings();applyPL();setSub();stats();fill();list();drawFresh();drawJobs();drawArch();$('det').innerHTML='';$('frn').textContent='Cleared. Go to Admin and drop invoices in to test.'};
+  const off=$('frOff');if(off)off.onclick=()=>{try{localStorage.setItem('invFresh','0')}catch(x){}FRESH=false;INV=[...INV,...BUILTIN];HIST=[];pushSettings();applyPL();setSub();stats();fill();list();drawFresh();drawJobs()};
+}
+function setSub(){const e=$('sub');if(!e)return;const tag=typeof SHARED!=='undefined'&&SHARED?(SHARE_RO?' · Shared data: view only for you':' · Shared live with your team'):' · Saved on this computer only';e.textContent=(FRESH?`Oxford Electrical Group · test mode: starting fresh. Price history from your ${BUILTIN.length} earlier invoices is kept for price checks.`:`Oxford Electrical Group · prototype using your ${BUILTIN.length} uploaded invoices · invoices before 1 Nov 2026 are shown as already approved`)+tag}
+let SPM={},GIDX=new Map();
+function supPrices(){
+  const m={};
+  for(const i of [...HIST,...INV].sort((a,b)=>(a.d||'').localeCompare(b.d||''))){if(i.cr)continue;
+    for(const l of (i.L0||i.L)){const c=normCode(l[0]);if(!c||!(l[3]>0))continue;(m[i.s]??={})[c]=[l[3],i.d||'',l[1]||'','invoice '+i.n]}}
+  for(const sp in SPI)for(const c in SPI[sp]){const x=SPI[sp][c],cu=(m[sp]||{})[c];if(!cu||String(x[1])>=String(cu[1]))(m[sp]??={})[c]=[x[0],x[1],x[2]||(cu?cu[2]:''),'price sheet']}
+  SPM=m;GIDX=new Map();
+  for(const sp in m)for(const c in m[sp]){const g=grp(c);(GIDX.get(g)||GIDX.set(g,[]).get(g)).push({s:sp,c,p:m[sp][c][0],d:m[sp][c][1],desc:m[sp][c][2],src:m[sp][c][3]})}
+}
+function altPrices(){
+  supPrices();
+  for(const i of INV){let sv=0;
+    i.L.forEach(l=>{l[13]=null;const c=normCode(l[0]),u=l[3];if(!c||!(u>0))return;
+      const alts=(GIDX.get(grp(c))||[]).filter(x=>x.s!==i.s);let best=null;
+      for(const x of alts){let p=x.p;if(p/u>=50)p=[p/100,p/1000].sort((a,b)=>Math.abs(a-u)-Math.abs(b-u))[0];if(!best||p<best.p)best={...x,p}}
+      if(best&&best.p<u*0.98&&u-best.p>0.009){l[13]=[best.s,Math.round(best.p*10000)/10000,best.c,best.d,best.src];sv+=(u-best.p)*(l[2]||1)}});
+    i.sv=Math.round(sv*100)/100;
+  }
+}
+/* matching items with different codes at different suppliers */
+const STOP=new Set(['the','and','with','for','per','x','mm','m','pk','pack','of','to','in','a','white','grey','gray','black','pvc','ea','each','box','roll','metre','metres','meter']);
+const toks=t=>new Set(String(t||'').toLowerCase().replace(/(\d)\s*(mm|m|a|amp|w|v|g|core|c)\b/g,'$1$2').match(/[a-z0-9.+/]+/g)?.filter(w=>!STOP.has(w)&&w.length>1)||[]);
+function similar(c,desc,n){const A=toks(desc);if(!A.size)return[];const g=grp(c),out=[];
+  for(const [gg,list] of GIDX){if(gg===g)continue;for(const x of list){const B=toks(x.desc);if(!B.size)continue;let k=0;for(const w of A)if(B.has(w))k++;const sc=k/(A.size+B.size-k);if(sc>=0.25)out.push({...x,sc})}}
+  return out.sort((a,b)=>b.sc-a.sc).slice(0,n||8)}
+function linkSame(a,b){const ga=grp(a),gb=grp(b);if(ga===gb)return;for(const k of Object.keys(LINKS))if(LINKS[k]===gb)LINKS[k]=ga;LINKS[b]=ga;if(gb!==b)LINKS[gb]=ga;saveCmp()}
+function unlink(c){const g=grp(c);if(LINKS[c]){delete LINKS[c]}else{const rest=Object.keys(LINKS).filter(k=>LINKS[k]===g);if(rest.length){const ng=rest[0];rest.forEach(k=>{if(k===ng)delete LINKS[k];else LINKS[k]=ng})}}saveCmp()}
+/* importing a supplier's own price sheet */
+let spDraft=null,cmpQ='',cmpPage=0,cmpOnlyMulti=true,cmpOpen='';
+function planSP(sup,name,rows){
+  rows=rows.map(r=>r.map(x=>String(x??'').trim())).filter(r=>r.some(Boolean));
+  const k=headerAt(rows),h=(rows[k]||[]).map((x,n)=>x||'Column '+(n+1)),body=rows.slice(k+1),g=guessCols(h,body);
+  spDraft={sup,name,h,body,g};summSP();drawDB();
+}
+function summSP(){
+  const {sup,body,g}=spDraft,old=(SPM[sup]||{}),items={};let up=0,dn=0,same=0,nw=0;const big=[];
+  if(g.code<0||g.price<0){spDraft.items=null;return}
+  for(const r of body){const c=normCode(r[g.code]),p=toNum(r[g.price]);if(!c||p==null||p<=0)continue;items[c]=[p,todayISO(),g.desc>=0?r[g.desc]:''];
+    const o=old[c];if(!o)nw++;else{let op=o[0];if(p/op>=50)op*=100;else if(op/p>=50)op/=100;const ch=(p-op)/op;if(ch>0.005){up++;big.push([c,op,p,ch])}else if(ch<-0.005)dn++;else same++}}
+  spDraft.items=items;spDraft.sum={up,dn,same,nw,n:Object.keys(items).length,big:big.sort((a,b)=>b[3]-a[3]).slice(0,10)};
+}
+function drawCmp(){
+  const b=$('cmpBody');if(!b)return;supPrices();
+  const sups=SUP.filter(x=>!x.gone).sort((a,c)=>(a.cat==='M'?0:1)-(c.cat==='M'?0:1)||a.name.localeCompare(c.name));
+  let imp=`<div class="form" style="border-width:1px"><label>Supplier<select id="spSup">${sups.map(x=>`<option ${spDraft&&spDraft.sup===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="drop" id="spDrop" style="margin:0;grid-column:span 2"><input type="file" id="spFile" accept=".xlsx,.xlsm,.xls,.csv,.txt"><b>Drop this supplier's price sheet here</b><span>Excel or CSV. You see what changed before anything is saved.</span></label><p class="note" id="spn" style="grid-column:1/-1;margin:0"></p></div>`;
+  if(spDraft){const d=spDraft,opt=(k,l)=>`<label>${l}<select data-spc="${k}"><option value="-1">Pick a column</option>${d.h.map((x,n)=>`<option value="${n}" ${d.g[k]===n?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+    imp+=`<div class="box"><h3>${esc(d.sup)}: ${esc(d.name)}</h3><div class="form" style="border-width:1px;margin:8px 0">${opt('code','Part code')}${opt('price','Price')}${opt('desc','Description')}</div>`+
+      (d.items?`<div class="nums" style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">${d.sum.n} prices</span><span class="pill bad">${d.sum.up} went up</span><span class="pill dn">${d.sum.dn} went down</span><span class="pill">${d.sum.same} same</span><span class="pill new">${d.sum.nw} new to us</span></div>
+        ${d.sum.big.length?`<table style="margin-top:8px"><thead><tr><th>Biggest rises</th><th class="num">Was</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${d.sum.big.map(x=>`<tr><td>${esc(x[0])}</td><td class="num">${price(x[1])}</td><td class="num">${price(x[2])}</td><td class="num">+${(x[3]*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`:''}
+        <div class="btns"><button class="btn pri" id="spOk">Save ${esc(d.sup)}'s prices</button><button class="btn" id="spNo">Cancel</button></div>`:'<p class="note">Pick the part code and price columns.</p><div class="btns"><button class="btn" id="spNo">Cancel</button></div>')+'</div>';}
+  const q=cmpQ.trim().toLowerCase(),qc=normCode(cmpQ);
+  let groups=[...GIDX.entries()].map(([g,list0])=>{const ps=list0.map(x=>x.p).sort((a,c)=>a-c),base=ps[0];const list=list0.map(x=>{if(base>0&&x.p/base>=50){const p=[x.p/100,x.p/1000].sort((a,c)=>Math.abs(a-base)-Math.abs(c-base))[0];return {...x,p,raw:x.p}}return x});const by={};list.forEach(x=>{if(!by[x.s]||x.p<by[x.s].p)by[x.s]=x});const v=Object.values(by).sort((a,c)=>a.p-c.p);return {g,v,desc:(list.find(x=>x.desc)||{}).desc||''}});
+  groups=groups.filter(G=>(!cmpOnlyMulti||G.v.length>1)&&(!q||G.v.some(x=>normCode(x.c).includes(qc))||G.desc.toLowerCase().includes(q)));
+  groups.sort((a,c)=>(c.v.length>1)-(a.v.length>1)||((c.v.length>1?c.v[c.v.length-1].p/c.v[0].p:0)-(a.v.length>1?a.v[a.v.length-1].p/a.v[0].p:0)));
+  const per=50,pages=Math.max(1,Math.ceil(groups.length/per));if(cmpPage>=pages)cmpPage=pages-1;const pg=groups.slice(cmpPage*per,cmpPage*per+per);
+  const multi=[...GIDX.values()].filter(l=>new Set(l.map(x=>x.s)).size>1).length;
+  b.innerHTML=`<h3 class="mon">Import a supplier's price sheet</h3>${imp}
+    <h3 class="mon">Compare suppliers <small class="note">${multi} items have prices from more than one supplier · ${Object.keys(LINKS).length} linked by hand</small></h3>
+    <div class="filters" style="padding:10px 0;border:0"><input type="search" id="cmpQ" placeholder="Search part code or description, e.g. GPO" value="${esc(cmpQ)}" aria-label="Search suppliers' prices"><label class="chk"><input type="checkbox" id="cmpMulti" ${cmpOnlyMulti?'checked':''}> Only items with 2 or more suppliers</label></div>
+    <div class="scroll"><table class="cmp"><thead><tr><th>Item</th><th>Cheapest</th><th>All supplier prices (cheapest first)</th><th></th></tr></thead><tbody>${pg.map(G=>{const lo=G.v[0];
+      return `<tr><td><b>${esc(lo.c)}</b><span class="code">${esc(G.desc)}</span></td><td><span class="pill ok">${esc(lo.s)} ${price(lo.p)}</span></td><td>${G.v.map((x,k)=>`<span class="pill ${k?'':'ok'}" title="${esc(x.c)} · ${esc(x.src)}, ${ddmm(x.d)}">${esc(x.s)} ${price(x.p)}${x.raw?' <small>('+price(x.raw)+' per 100)</small>':''}${x.c!==lo.c?' ('+esc(x.c)+')':''}</span>`).join(' ')}</td><td><button class="btn" data-lk="${esc(lo.c)}">${cmpOpen===lo.c?'Close':'Link a match'}</button></td></tr>`+
+      (cmpOpen===lo.c?`<tr><td colspan="4" style="background:var(--zone)">${linkPanel(lo.c,G)}</td></tr>`:'')}).join('')}</tbody></table></div>
+    ${groups.length?'':'<p class="empty">Nothing matches. Untick "Only items with 2 or more suppliers" to see every item.</p>'}
+    ${pages>1?`<div class="btns"><button class="btn" id="cmpPrev" ${cmpPage?'':'disabled'}>Previous</button><span class="note" style="align-self:center">Page ${cmpPage+1} of ${pages}</span><button class="btn" id="cmpNext" ${cmpPage<pages-1?'':'disabled'}>Next</button></div>`:''}`;
+  const qi=$('cmpQ');qi.oninput=()=>{cmpQ=qi.value;cmpPage=0;const ps=qi.selectionStart;drawCmp();const n=$('cmpQ');n.focus();n.setSelectionRange(ps,ps)};
+  $('cmpMulti').onchange=e=>{cmpOnlyMulti=e.target.checked;cmpPage=0;drawCmp()};
+  const pv=$('cmpPrev'),nx=$('cmpNext');if(pv)pv.onclick=()=>{cmpPage--;drawCmp()};if(nx)nx.onclick=()=>{cmpPage++;drawCmp()};
+  const pickSP=f=>{if(!f)return;const sp=$('spSup').value;$('spn').textContent='Reading '+f.name+'…';
+    if(/\.(xlsx|xlsm|xls)$/i.test(f.name)){if(!window.XLSX){$('spn').textContent='The Excel reader is still loading.';return}f.arrayBuffer().then(buf=>{const wb=XLSX.read(buf,{type:'array'}),best=wb.SheetNames.slice().sort((a,c)=>XLSX.utils.sheet_to_json(wb.Sheets[c],{header:1}).length-XLSX.utils.sheet_to_json(wb.Sheets[a],{header:1}).length)[0];planSP(sp,f.name,XLSX.utils.sheet_to_json(wb.Sheets[best],{header:1,raw:false,defval:''}))}).catch(()=>{$('spn').textContent='Could not open that file.'})}
+    else f.text().then(t=>planSP(sp,f.name,csvRows(t))).catch(()=>{$('spn').textContent='Could not read that file.'})};
+  $('spFile').onchange=e=>pickSP(e.target.files[0]);dz($('spDrop'),f=>pickSP(f[0]));
+  b.querySelectorAll('[data-spc]').forEach(sel=>sel.onchange=()=>{spDraft.g[sel.dataset.spc]=+sel.value;summSP();drawCmp()});
+  const ok=$('spOk'),no=$('spNo');if(no)no.onclick=()=>{spDraft=null;drawCmp()};
+  if(ok)ok.onclick=()=>{const d=spDraft;SPI[d.sup]={...(SPI[d.sup]||{}),...d.items};saveCmp();spDraft=null;applyPL();stats();list();drawCmp();$('spn').textContent=`Saved ${d.sum.n} prices for ${d.sup}. Invoices from other suppliers are now compared with them.`};
+}
+function linkPanel(c,G){
+  const cand=similar(c,G.desc,8);
+  const mine=G.v.length>1||LINKS[c]||Object.values(LINKS).includes(grp(c));
+  return `<p class="note" style="margin:0 0 6px">Items at other suppliers that look the same as <b>${esc(c)}</b> (${esc(G.desc)}). Click <b>Same item</b> to compare their prices from now on.</p>`+
+    (cand.length?`<table><tbody>${cand.map(x=>`<tr><td>${esc(x.s)}</td><td><b>${esc(x.c)}</b><span class="code">${esc(x.desc)}</span></td><td class="num">${price(x.p)}</td><td><button class="btn pri" data-same="${esc(x.c)}" data-to="${esc(c)}">Same item</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">No close matches found by description.</p>')+
+    (mine?`<div class="btns"><button class="btn" data-unl="${esc(c)}">Unlink ${esc(c)} from its group</button></div>`:'');
+}
+$('dbv').addEventListener('click',e=>{const t=e.target;
+  const lk=t.closest('[data-lk]');if(lk){cmpOpen=cmpOpen===lk.dataset.lk?'':lk.dataset.lk;drawCmp();return}
+  const sm=t.closest('[data-same]');if(sm){linkSame(sm.dataset.to,sm.dataset.same);applyPL();stats();list();cmpOpen='';drawCmp();return}
+  const ul=t.closest('[data-unl]');if(ul){unlink(ul.dataset.unl);applyPL();stats();list();cmpOpen='';drawCmp();return}
+  const tb=t.closest('[data-dbtab]');if(tb){dbTab=tb.dataset.dbtab;drawDB()}});
+let dbTab='list';
+/* ---- Price list tab: the database itself ---- */
+let dbQ='',dbOnly=false,dbAdd=false,dbPage=0;
+function hideViews(){['home','apv','dbv'].forEach(k=>$(k).hidden=true);['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true}
+function dbView(){hideViews();$('dbv').hidden=false;roles('db');drawDB();window.scrollTo(0,0)}
+function drawDB(){
+  const b=$('dbv'),tabs=`<div class="jtabs" role="tablist"><button data-dbtab="list" aria-pressed="${dbTab==='list'}">Our price list</button><button data-dbtab="cmp" aria-pressed="${dbTab==='cmp'}">Compare suppliers</button></div>`;
+  if(dbTab==='cmp'){b.innerHTML=tabs+'<div id="cmpBody"></div>';drawCmp();return}
+  if(!PL){b.innerHTML=tabs+'<h2>Price list</h2><p class="hnote">No price list loaded yet. Go to Home and drop her Excel file into the Price list box.</p>';return}
+  const c=PL.c,q=normCode(dbQ),ql=dbQ.trim().toLowerCase();
+  const all=PL.rows.map((r,ri)=>ri).filter(ri=>normCode(PL.rows[ri][c.code]));
+  const hits=all.filter(ri=>{const r=PL.rows[ri];if(dbOnly&&!PL.upd[ri])return false;if(dbAdd&&!(PL.added||{})[ri])return false;if(!ql)return true;return normCode(r[c.code]).includes(q)||(c.desc>=0&&String(r[c.desc]).toLowerCase().includes(ql))});
+  const per=100,pages=Math.max(1,Math.ceil(hits.length/per));if(dbPage>=pages)dbPage=pages-1;const show=hits.slice(dbPage*per,dbPage*per+per);
+  b.innerHTML=tabs+`<div class="apsum"><div><h2>Price list</h2><p>${esc(PL.name)} · ${all.length} items · ${Object.keys(PL.added||{}).length} added from invoices · ${PL.log.filter(x=>x.old!=null).length} prices updated</p></div><div class="btns" style="margin:0">${DL&&window.XLSX?'<button class="btn pri" id="dbX">Download updated Excel</button>':''}</div></div><p class="note" id="dbn"></p>
+    <div class="filters" style="padding:10px 0;border:0"><input type="search" id="dbQ" placeholder="Search part code or description" value="${esc(dbQ)}" aria-label="Search price list"><label class="chk"><input type="checkbox" id="dbOnly" ${dbOnly?'checked':''}> Only prices updated in the app</label><label class="chk"><input type="checkbox" id="dbAdd" ${dbAdd?'checked':''}> Only part numbers added from invoices (${Object.keys(PL.added||{}).length})</label></div>
+    <div class="scroll"><table class="dbt"><thead><tr><th>${esc(PL.h[c.code])}</th>${c.desc>=0?`<th>${esc(PL.h[c.desc])}</th>`:''}${c.type>=0?`<th>${esc(PL.h[c.type])}</th>`:''}<th class="num">${esc(PL.h[c.price])}</th>${c.newp>=0?`<th class="num">${esc(PL.h[c.newp])}</th>`:''}<th>Updated</th><th>Notes</th></tr></thead><tbody>`+
+    show.map(ri=>{const r=PL.rows[ri];return `<tr data-ri="${ri}" class="${PL.upd[ri]?'chg':''}"><td><b>${esc(r[c.code])}</b>${(PL.added||{})[ri]?' <span class="pill new">added</span>':''}</td>${c.desc>=0?`<td>${esc(r[c.desc])}</td>`:''}${c.type>=0?`<td>${esc(r[c.type])}</td>`:''}<td class="num"><input data-f="price" inputmode="decimal" value="${esc(r[c.price])}" aria-label="Price for ${esc(r[c.code])}"></td>${c.newp>=0?`<td class="num"><input data-f="newp" inputmode="decimal" value="${esc(r[c.newp])}" aria-label="New increase price for ${esc(r[c.code])}"></td>`:''}<td>${PL.upd[ri]?ddmm(PL.upd[ri]):''}</td><td><input data-f="note" value="${esc(PL.notes[ri]||'')}" style="min-width:260px" aria-label="Notes for ${esc(r[c.code])}"></td></tr>`}).join('')+
+    `</tbody></table></div>${hits.length?'':'<p class="empty">Nothing matches.</p>'}
+    ${pages>1?`<div class="btns"><button class="btn" id="dbPrev" ${dbPage?'':'disabled'}>Previous</button><span class="note" style="align-self:center">Page ${dbPage+1} of ${pages} · ${hits.length} items</span><button class="btn" id="dbNext" ${dbPage<pages-1?'':'disabled'}>Next</button></div>`:''}
+    ${PL.log.length?`<h3 class="mon">Price changes made in the app</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Code</th><th>Supplier</th><th class="num">Was</th><th class="num">Now</th><th>By</th><th>Invoice</th></tr></thead><tbody>${PL.log.slice(0,200).map(x=>`<tr><td>${ddmm(x.d)}</td><td>${esc(x.code)}</td><td>${esc(x.sup||'')}</td><td class="num">${x.old==null?'new item':price(x.old)}</td><td class="num">${price(x.nw)}</td><td>${esc(x.who)}</td><td>${esc(x.inv||'')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  const qi=$('dbQ');qi.oninput=()=>{dbQ=qi.value;dbPage=0;const pos=qi.selectionStart;drawDB();const n=$('dbQ');n.focus();n.setSelectionRange(pos,pos)};
+  $('dbOnly').onchange=e=>{dbOnly=e.target.checked;dbPage=0;drawDB()};$('dbAdd').onchange=e=>{dbAdd=e.target.checked;dbPage=0;drawDB()};
+  const pv=$('dbPrev'),nx=$('dbNext');if(pv)pv.onclick=()=>{dbPage--;drawDB()};if(nx)nx.onclick=()=>{dbPage++;drawDB()};
+  const x=$('dbX');if(x)x.onclick=exportPL;
+}
+function exportPL(){
+  const n=$('dbn');try{
+    const h=[...PL.h,'Updated in app','App notes'],rows=PL.rows.map((r,ri)=>[...r.map(v=>{const t=String(v);return /^-?\d+(\.\d+)?$/.test(t)?+t:t}),PL.upd[ri]?ddmm(PL.upd[ri]):'',PL.notes[ri]||'']);
+    const ws=XLSX.utils.aoa_to_sheet([h,...rows]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,(PL.sheet||'Price list').slice(0,31));
+    const out=XLSX.write(wb,{type:'array',bookType:'xlsx'}),base=PL.name.replace(/\.(xlsx|xlsm|xls|csv|txt)$/i,'');
+    const name=`${base} - updated ${todayISO()}.xlsx`.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ');
+    DL.save({filename:name,data:new Blob([out])}).then(()=>{n.textContent='Saved '+name+'.'}).catch(e=>{n.textContent=e&&e.code==='declined'?'Download cancelled.':'Could not save the file here.'});
+  }catch(e){n.textContent='Could not make the Excel file.'}
+}
+$('dbv').addEventListener('change',e=>{const inp=e.target.closest('input[data-f]');if(!inp)return;const ri=+inp.closest('tr').dataset.ri,c=PL.c,r=PL.rows[ri],f=inp.dataset.f,v=inp.value.trim();
+  if(f==='note'){PL.notes[ri]=v;savePL();return}
+  const col=f==='price'?c.price:c.newp,old=toNum(r[col]),nw=toNum(v);if(v&&nw==null){inp.value=r[col];$('dbn').textContent='That is not a price.';return}
+  r[col]=v;if(f==='price'&&nw!=null&&nw!==old){if((PL.added||{})[ri])PL.added[ri]=2;PL.upd[ri]=todayISO();PL.log.unshift({d:todayISO(),code:r[c.code],old,nw,who:'Edited by hand',inv:'',sup:''})}
+  savePL();applyPL();stats();$('dbn').textContent=`Saved ${r[c.code]}.`;});
+/* ---- zip of approved invoices ---- */
+function addDays(n){const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function todayISO(){const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`}
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const safe=t=>String(t||'').replace(/&/g,' and ').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()||'Unknown';
+function zipPick(){const j=$('zJob').value,f=$('zFrom').value,t=$('zTo').value,nw=$('zNew').checked;
+  return INV.filter(i=>S(i).s==='Approved'&&(!j||job(i)===j)&&(!f||(i.d||'')>=f)&&(!t||(i.d||'')<=t)&&(!nw||!S(i).dl))}
+function zipCount(){if(!$('zJob'))return;const v=zipPick();$('zN').textContent=v.length?`${v.length} approved invoice${v.length===1?'':'s'} will go in the zip.`:'No approved invoices match. Untick "Only ones not downloaded before" or change the dates.'}
+function drawZip(){const keep=$('zJob').value;$('zJob').innerHTML='<option value="">All jobs</option>'+jobs().map(j=>`<option ${j===keep?'selected':''}>${esc(j)}</option>`).join('');zipCount();
+  $('zGo').hidden=!DL;if(!DL)$('zN').textContent='Downloading is not available in this window. Open the app in your web browser on a computer.'}
+['zJob','zFrom','zTo','zNew'].forEach(k=>$(k).onchange=zipCount);
+$('zGo').onclick=()=>{const v=zipPick();if(!v.length){zipCount();return}makeZip(v,$('zJob').value||'all jobs',$('zN'),$('zGo'))};
+async function makeZip(v,label,n,b){
+  if(!window.JSZip||!window.PDFLib||!window.MarkPdf){n.textContent='The zip tools did not load. Refresh and try again.';return}
+  b.disabled=true;const zip=new JSZip(),rows=[['Invoice date','Job','Type','Supplier','Invoice no','Ex GST','Inc GST','Approved by','Approved on','PM comment','Admin note','Price rises','File in zip']];let k=0,missing=0;
+  try{
+    for(const i of v){k++;n.textContent=`Stamping ${k} of ${v.length}…`;const s=S(i);
+      const d=i.d||'0000-00-00',[y,m]=d.split('-'),month=i.d?`${y}-${m} ${MON[+m-1]}`:'No date';
+      const path=`${safe(job(i))}/${KN[kind(i)].replace('&','and')}/${month}/${safe(i.s)}/${safe(`${i.d||'no date'} ${i.s} ${i.cr?'credit '+i.n:i.n}`)}.pdf`;
+      let bytes=null;try{bytes=(i.pdf||i.pdfAsset||BYTES[i.id])?await pdfBytes(i):null}catch(e){}
+      if(bytes){const line=s.at?`by ${s.by||'project manager'} on ${ddmm(s.at)}`:'(approved before this app was in use)';
+        let out;try{out=await MarkPdf.approve(window.PDFLib,bytes,line,s.pc||'')}catch(e){out=bytes}
+        zip.file(path,out,{binary:true})}else missing++;
+      rows.push([i.d||'',job(i),KN[kind(i)],i.s,i.n,i.sub??'',i.tot??'',s.by||'',s.at||'',s.pc||'',s.an||'',i.fl||0,bytes?path:'PDF not in app']);
+    }
+    const csv=rows.map(r=>r.map(c=>{c=String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n');
+    zip.file('Approved invoices list.csv','﻿'+csv);
+    n.textContent='Packing the zip…';
+    const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+    const name=`Approved invoices ${label} ${todayISO()}.zip`.replace(/[^\p{L}\p{N} ._-]+/gu,' ');
+    await DL.save({filename:name,data:blob});
+    v.forEach(i=>{st[i.id]={...S(i),dl:todayISO()}});save();
+    n.textContent=`Saved ${name}: ${v.length} invoice${v.length===1?'':'s'}${missing?`. ${missing} had no PDF saved, so ${missing===1?'it is':'they are'} only in the spreadsheet: drop ${missing===1?'that PDF':'those PDFs'} on the Admin page again to attach ${missing===1?'it':'them'}`:''}.`;
+  }catch(e){n.textContent={declined:'Download cancelled.',rate_limited:'Another download is waiting. Try again in a moment.',host_unavailable:'This app cannot save files. Open it in a browser on a computer.'}[e&&e.code]||'Could not make the zip here.'}
+  b.disabled=false;if(!$('apv').hidden){const m=n.textContent;drawApv();$('apN').textContent=m}else zipCount();
+}
+/* ---- Approved tab: one job at a time ---- */
+let apJob='';const apSel=new Set();
+const hasPdf=i=>!!(i.pdf||i.pdfAsset||BYTES[i.id]);
+function approvedView(){$('dbv').hidden=true;$('home').hidden=true;['stats','mainv'].forEach(k=>$(k).hidden=true);document.querySelector('.filters').hidden=true;$('apv').hidden=false;roles('approved');drawApv()}
+function drawApv(){
+  const appr=INV.filter(i=>S(i).s==='Approved'&&!arch(i)),js=[...new Set([...JOBS.map(j=>j.no),...appr.map(job)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b));
+  if(!apJob||!js.includes(apJob))apJob=js.slice().sort((a,b)=>appr.filter(i=>job(i)===b).length-appr.filter(i=>job(i)===a).length)[0]||'';
+  $('apTabs').innerHTML=js.map(j=>{const c=appr.filter(i=>job(i)===j).length;return `<button role="tab" data-j="${esc(j)}" aria-pressed="${j===apJob}">${esc(j)}<small>${c}</small></button>`}).join('');
+  const v=appr.filter(i=>job(i)===apJob).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||a.s.localeCompare(b.s)),nw=v.filter(i=>!S(i).dl),tot=v.reduce((a,i)=>a+(i.sub||0),0),J=JOBS.find(j=>j.no===apJob)||{};
+  const months={};v.forEach(i=>{const k=i.d?i.d.slice(0,7):'No date';(months[k]??=[]).push(i)});
+  [...apSel].forEach(id=>{if(!appr.some(i=>i.id===id))apSel.delete(id)});const selV=appr.filter(i=>apSel.has(i.id)),noPdf=v.filter(i=>!hasPdf(i)).length;
+  $('apBody').innerHTML=`<div class="apsum"><div><h2>${esc(apJob)} approved invoices</h2><p>${esc([J.site,J.pm?'PM: '+J.pm:''].filter(Boolean).join(' · '))}${J.site||J.pm?' · ':''}${v.length} invoice${v.length===1?'':'s'} · ${money(tot)} ex GST${nw.length&&nw.length<v.length?` · ${nw.length} not downloaded yet`:''}</p></div>
+    <div class="btns" style="margin:0">${DL?`${nw.length&&nw.length<v.length?`<button class="btn pri" id="apNew">Download new ones (${nw.length})</button>`:''}<button class="btn ${nw.length&&nw.length<v.length?'':'pri'}" id="apAll" ${v.length?'':'disabled'}>Download zip for ${esc(apJob)} (${v.length})</button><button class="btn" id="apSel" ${selV.length?'':'disabled'}>Download ticked (${selV.length})</button><button class="btn" id="apEvery" ${appr.length?'':'disabled'}>Download every job (${appr.length})</button>`:''}</div></div><p class="note" id="apN">${noPdf?`${noPdf} of these ${noPdf===1?'has':'have'} no PDF saved in the shared database (marked <b>No PDF</b>). Drop ${noPdf===1?'that PDF':'those PDFs'} on the Admin page again and ${noPdf===1?'it':'they'} will be attached.`:'Tick invoices to download just those, or use the buttons to download a whole job or everything.'}</p>`+
+    (v.length?Object.keys(months).sort().reverse().map(m=>{const [y,mo]=m.split('-');const rows=months[m];
+      return `<h3 class="mon">${mo?MON[+mo-1]+' '+y:m} <small class="note">${rows.length} · ${money(rows.reduce((a,i)=>a+(i.sub||0),0))}</small></h3><div class="scroll"><table class="aptab"><thead><tr><th class="ck"><input type="checkbox" data-mon="${esc(m)}" aria-label="Tick all in this month" ${rows.every(i=>apSel.has(i.id))?'checked':''}></th><th>Date</th><th>Type</th><th>Supplier</th><th>Invoice</th><th class="num">Ex GST</th><th>Approved by</th><th>Comment</th><th>Downloaded</th></tr></thead><tbody>`+
+      rows.map(i=>{const s=S(i);return `<tr class="go" data-id="${esc(i.id)}"><td class="ck"><input type="checkbox" data-pick="${esc(i.id)}" aria-label="Tick ${esc(i.s+' '+i.n)}" ${apSel.has(i.id)?'checked':''}></td><td class="num">${ddmm(i.d)}</td><td><span class="pill k${kind(i)}">${KN[kind(i)]}</span></td><td>${esc(i.s)}</td><td>${esc(i.cr?'Credit '+i.n:i.n)}${i.fl?` <span class="pill bad">${i.fl} rise${i.fl>1?'s':''}</span>`:''}${hasPdf(i)?'':' <span class="pill" style="background:var(--line)">No PDF</span>'}</td><td class="num">${money(i.sub)}</td><td>${esc(s.by||(s.at?'':'before the app'))}${s.at?' · '+ddmm(s.at):''}</td><td>${esc(s.pc||'')}</td><td>${s.dl?ddmm(s.dl):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')
+    :`<p class="empty">No approved invoices for ${esc(apJob)} yet.</p>`);
+  const go=(id,list,lab)=>{const e=$(id);if(e)e.onclick=()=>makeZip(list,lab||apJob,$('apN'),e)};go('apNew',nw);go('apAll',v);go('apSel',selV,'ticked');go('apEvery',appr,'all jobs');
+}
+$('apTabs').onclick=e=>{const b=e.target.closest('[data-j]');if(b){apJob=b.dataset.j;drawApv()}};
+$('apBody').onclick=e=>{const c=e.target.closest('input[type=checkbox]');if(c){if(c.dataset.pick){c.checked?apSel.add(c.dataset.pick):apSel.delete(c.dataset.pick)}else if(c.dataset.mon){INV.filter(i=>S(i).s==='Approved'&&!arch(i)&&job(i)===apJob&&(i.d?i.d.slice(0,7):'No date')===c.dataset.mon).forEach(i=>c.checked?apSel.add(i.id):apSel.delete(i.id))}drawApv();return}if(e.target.closest('td.ck'))return;const tr=e.target.closest('tr.go');if(!tr)return;setRole('admin');fill();$('fJob').value=apJob;$('fSt').value='Approved';list();show(tr.dataset.id);window.scrollTo(0,0)};
+function drawPMs(){
+  $('pms').innerHTML=PMS.map(n=>{const js=JOBS.filter(j=>j.pm===n).map(j=>j.no),w=live().filter(i=>jobPM(i)===n&&S(i).s==='Awaiting PM').length;
+    return `<div class="jc"><div class="site" style="font-size:18px">${esc(n)}</div><label class="ad" style="display:flex;flex-direction:column;gap:4px">Email<input data-pmmail="${esc(n)}" type="email" value="${esc(pmMail(n))}" placeholder="name@oxfordgroup.com.au" style="min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)"></label><div class="ad">${js.length?'Jobs: '+esc(js.join(', ')):'No jobs yet'}</div><div class="nums">${w?`<span class="pill dn">${w} waiting for approval</span>`:''}</div>
+      <div class="btns"><button class="btn pri" data-pm="${esc(n)}">Open</button><button class="btn" data-pmdel="${esc(n)}">Remove</button></div></div>`}).join('')+
+    '<div class="jc"><label class="ad" style="display:flex;flex-direction:column;gap:6px">Add a project manager<input id="npm" placeholder="Full name" style="min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)"></label><div class="btns"><button class="btn pri" id="npmA">Add</button></div></div>';
+}
+$('pms').oninput=e=>{const m=e.target.closest('[data-pmmail]');if(m){PMMAIL[m.dataset.pmmail]=m.value.trim();saveSet()}};
+$('pms').onclick=e=>{const o=e.target.closest('[data-pm]'),d=e.target.closest('[data-pmdel]');
+  if(o)setRole('pm',o.dataset.pm);
+  else if(d){const n=d.dataset.pmdel;if(d.dataset.sure){PMS=PMS.filter(x=>x!==n);JOBS.forEach(j=>{if(j.pm===n)j.pm=''});saveSet();roles(true);drawPMs();drawJobs()}else{d.dataset.sure=1;d.textContent='Sure? Remove';d.classList.add('no')}}
+  else if(e.target.closest('#npmA')){const n=$('npm').value.trim().replace(/\s+/g,' ');if(n&&!PMS.includes(n)){PMS.push(n);saveSet();roles(true);drawPMs()}}};
+let showGone=false;
+function drawSups(){
+  const last={};INV.forEach(i=>{if(i.d&&(!last[i.s]||i.d>last[i.s]))last[i.s]=i.d});
+  const gone=SUP.filter(s=>s.gone).length,rows=SUP.filter(s=>showGone||!s.gone).sort((a,b)=>a.name.localeCompare(b.name));
+  $('sups').innerHTML=rows.map(s=>`<tr data-n="${esc(s.name)}" style="${s.gone?'opacity:.55':''}"><td>${esc(s.name)}${s.auto?` <span class="pill ok" title="Added automatically from an invoice on ${ddmm(s.auto)}. Check the details.">new · from invoice</span>`:''}</td><td class="num">${last[s.name]?ddmm(last[s.name]):'—'}</td>`.replace('<td class="num">',`<td><select data-cat aria-label="Type for ${esc(s.name)}">${KO.map(k=>`<option value="${k}" ${k===(s.cat||'M')?'selected':''}>${KN[k]}</option>`).join('')}</select></td><td class="num">`)+['contact','email','phone','abn'].map(k=>`<td><input data-k="${k}" aria-label="${k} for ${esc(s.name)}" value="${esc(s[k]||'')}" class="${s[k]?'':'miss'}" ${k==='email'?'type="email"':''}></td>`).join('')+
+    `<td>${s.gone?'<button class="btn" data-back>Bring back</button>':'<button class="btn" data-del>Remove</button>'}</td></tr>`).join('');
+  const b=$('showGone');b.hidden=!gone;b.textContent=showGone?'Hide removed suppliers':`Show removed suppliers (${gone})`;
+}
+$('showGone').onclick=()=>{showGone=!showGone;drawSups()};
+$('sups').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;const s=SUP.find(x=>x.name===tr.dataset.n);if(!s)return;
+  if(e.target.closest('[data-del]')){const td=e.target.closest('td');td.innerHTML='<span style="white-space:nowrap">Remove? <button class="btn no" data-yes>Yes</button> <button class="btn" data-no>No</button></span>'}
+  else if(e.target.closest('[data-yes]')){s.gone=true;saveSet();drawSups()}
+  else if(e.target.closest('[data-no]'))drawSups();
+  else if(e.target.closest('[data-back]')){delete s.gone;saveSet();drawSups()}};
+function drawArch(){
+  const d=$('archD').value||ARCH,n=d?INV.filter(i=>i.d&&i.d<d&&S(i).a==null).length:0,na=INV.length-live().length;
+  $('archD').value=d;$('archN').textContent=(d?`${n} invoice${n===1?'':'s'} dated before ${ddmm(d)}. `:'Pick a date to see how many invoices it covers. ')+(na?`${na} archived right now.`:'Nothing archived yet.');
+}
+$('archD').oninput=drawArch;
+$('archGo').onclick=()=>{const d=$('archD').value;if(!d)return;ARCH=d;try{localStorage.setItem('invArch',d)}catch(e){}pushSettings();stats();drawArch();drawJobs()};
+$('archClr').onclick=()=>{ARCH='';try{localStorage.removeItem('invArch')}catch(e){}pushSettings();INV.forEach(i=>{if(st[i.id]&&st[i.id].a!=null)delete st[i.id].a});save();$('archD').value='';stats();drawArch();drawJobs()};
+$('sups').onchange=e=>{const c=e.target.closest('select[data-cat]');if(!c)return;const s=SUP.find(x=>x.name===c.closest('tr').dataset.n);if(s){s.cat=c.value;saveSet();list()}};
+$('sups').oninput=e=>{const inp=e.target.closest('input');if(!inp)return;const s=SUP.find(x=>x.name===inp.closest('tr').dataset.n);if(!s)return;s[inp.dataset.k]=inp.value.trim();inp.classList.toggle('miss',!inp.value.trim());saveSet()};
+$('addSup').onclick=()=>{const tr=document.createElement('tr');tr.innerHTML='<td><input placeholder="Supplier name" id="nsn"></td><td colspan="4"><button class="btn pri" id="nsa">Add</button></td>';$('sups').prepend(tr);$('nsn').focus();
+  $('nsa').onclick=()=>{const n=$('nsn').value.trim();if(!n||SUP.some(x=>x.name.toLowerCase()===n.toLowerCase()))return;SUP.push({name:n,keys:[n.toLowerCase()],abn:'',email:'',phone:'',contact:''});saveSet();drawSups()}};
+['fJob','fSup','fType','fSt','fFlag','fAlt','fArch'].forEach(k=>$(k).onchange=list);$('fQ').oninput=list;
+$('list').onclick=e=>{const b=e.target.closest('.inv');if(b)show(b.dataset.id)};
+$('board').onclick=e=>{const al=e.target.closest('[data-alt]');if(al){$('fAlt').checked=!$('fAlt').checked;$('fSt').value='';list();const f=filtered();if(f.length&&$('fAlt').checked)show(f.sort((a,b)=>b.sv-a.sv)[0].id);return}
+  const c=e.target.closest('[data-st]');if(c){const v=c.dataset.st;$('fSt').value=$('fSt').value===v?'':v;if(v==='Approved'&&$('fSt').value)$('fJob').value='';list();const f=filtered().filter(i=>v!=='Approved'||S(i).at);if(f.length&&$('fSt').value)show((f.find(i=>S(i).nA)||f[0]).id);return}
+  if(e.target.closest('#seenAll')){INV.forEach(i=>{if(st[i.id]&&st[i.id].nA)st[i.id].nA=0});save();roles(false);list()}};
+/* ---- shared database: everyone the app is shared with works on the same data, live ---- */
+let SDB=null,ASSETS=null,SHARED=false,SHARE_RO=false,started=false,restoring=false;const LW={},QW=new Map(),FIRST={},SNAP={};let qBusy=false,qT=null;
+const enc=x=>String(x).replace(/[^A-Za-z0-9_.~:@+-]/g,'_').slice(0,150)||'_';
+function qset(path,obj){if(!SDB||!started||SHARE_RO)return;const j=obj==null?null:JSON.stringify(obj);if((LW[path]??null)===j)return;QW.set(path,j);clearTimeout(qT);qT=setTimeout(flushQ,400)}
+async function flushQ(){if(qBusy)return;qBusy=true;try{while(QW.size){const [p,j]=QW.entries().next().value;QW.delete(p);
+  try{if(j==null)await SDB.doc(p).delete();else await SDB.doc(p).set(JSON.parse(j));if(j==null)delete LW[p];else LW[p]=j}
+  catch(e){const c=e&&e.code;if(c==='invalid_argument'){SHARE_RO=true;QW.clear();setSub()}else if(c==='quota_exceeded'){shareNote('The shared storage is full. Archive or clear old invoices.')}else if(c==='unavailable'||c==='resource_exhausted'){QW.set(p,j);await new Promise(r=>setTimeout(r,1500+Math.random()*1000))}}}}finally{qBusy=false}}
+const shareNote=t=>{const e=$('sub');if(e)e.textContent=t};
+function pushPrefix(prefix,want){if(!SHARED)return;Object.keys(LW).filter(k=>k.startsWith(prefix)&&!(k in want)).forEach(k=>qset(k,null));for(const k in want)qset(k,want[k])}
+function pushSt(){const w={};for(const id in st)w['inv/'+enc(id)]={...st[id],_id:id};pushPrefix('inv/',w)}
+function pushUp(){const w={};INV.filter(i=>i.up).forEach(i=>{const {L,sv,...r}=i;w['up/'+enc(i.id)]=r});pushPrefix('up/',w)}
+function pushSettings(){if(!SHARED)return;qset('app/settings',{...(SB?{jobsClean:true}:{}),jobs:JOBS,pms:PMS,pmMail:PMMAIL,sups:SUP,jren:JREN,arch:ARCH,fresh:FRESH,links:LINKS})}
+function pushPL(){const w={};if(PL){const {rows,...meta}=PL;const n=Math.ceil(rows.length/400)||1;w['pl/meta']={...meta,chunks:n};for(let k=0;k<n;k++)w['plrows/c'+k]={k,rows:rows.slice(k*400,k*400+400)}}pushPrefix('pl/',Object.fromEntries(Object.entries(w).filter(([k])=>k.startsWith('pl/'))));pushPrefix('plrows/',Object.fromEntries(Object.entries(w).filter(([k])=>k.startsWith('plrows/'))))}
+function pushSP(){const w={};for(const sp in SPI){const e=Object.entries(SPI[sp]);for(let k=0;k*1000<Math.max(e.length,1);k++)w['sp/'+enc(sp)+'-'+k]={sup:sp,k,items:Object.fromEntries(e.slice(k*1000,k*1000+1000))}}pushPrefix('sp/',w)}
+function pushAll(){pushSettings();pushSt();pushUp();pushPL();pushSP()}
+const busyIn=id=>{const a=document.activeElement;return a&&$(id)&&$(id).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
+let redrawLater=false;
+function refreshAll(){if(!REREAD)mergeDups();applyPL();setSub();stats();fill();roles(!$('home').hidden?true:!$('apv').hidden?'approved':!$('dbv').hidden?'db':false);list();
+  if(!$('home').hidden&&!busyIn('home')){drawBackup();drawFresh();drawPL();drawZip();drawJobs();drawArch();drawPMs();drawSups()}
+  if(!$('apv').hidden)drawApv();if(!$('dbv').hidden&&!busyIn('dbv'))drawDB();
+  if(cur&&$('home').hidden){if(busyIn('det'))redrawLater=true;else{const c=byId(cur.id);if(c)show(c.id,true)}}}
+document.addEventListener('focusout',()=>{if(redrawLater){redrawLater=false;setTimeout(()=>{if(cur&&!busyIn('det'))show(cur.id,true)},50)}});
+function rec(prefix,snap){Object.keys(LW).filter(k=>k.startsWith(prefix)).forEach(k=>delete LW[k]);snap.docs.forEach(d=>{LW[prefix+d.id]=JSON.stringify(d.data())})}
+function applySettings(){const s=SNAP.settings;if(!s||!s.exists)return;const d=s.data();
+  JOBS=d.jobs||JOBS;if(SB&&!d.jobsClean){const auto=new Set(BUILTIN.map(i=>i.j));JOBS=JOBS.filter(j=>!(auto.has(j.no)&&(!j.site||j.site==='Parkes Street, Parramatta')&&(!j.address||j.address.startsWith('5-7 Parkes Street'))));setTimeout(pushSettings,0)}PMS=d.pms||PMS;PMMAIL=d.pmMail||PMMAIL;if(d.sups&&(d.sups.length||!SUP.length))SUP=d.sups.map(x=>({...x}));JREN=d.jren||{};ARCH=d.arch||'';LINKS=d.links||{};
+  if(typeof d.fresh==='boolean'&&d.fresh!==FRESH&&!SB){FRESH=d.fresh;HIST=FRESH?BUILTIN:[];INV=[...INV.filter(i=>i.up),...(FRESH?[]:BUILTIN)]}}
+function applyInv(){const s=SNAP.inv;if(!s)return;const n={};s.docs.forEach(d=>{const {_id,...v}=d.data();n[_id||d.id]=v});st=n}
+function applyUp(){const s=SNAP.up;if(!s)return;const old=Object.fromEntries(INV.filter(i=>i.up).map(i=>[String(i.id),i]));
+  const ups=s.docs.map(d=>{const v=d.data(),o=old[String(v.id)];return {...v,L0:(v.L0||[]).map(l=>l.slice()),L:(v.L0||[]).map(l=>l.slice()),sv:o?o.sv:0}});
+  INV=[...ups.sort((a,b)=>String(b.id).localeCompare(String(a.id))),...(FRESH?[]:BUILTIN)]}
+function applyPLr(){const m=SNAP.pl,c=SNAP.plrows;if(!m||!c)return;const meta=m.docs.find(d=>d.id==='meta');if(!meta){PL=null;return}
+  const {chunks,...rest}=meta.data(),parts=c.docs.map(d=>d.data()).sort((a,b)=>a.k-b.k);if(parts.length<chunks)return;PL={...rest,rows:parts.slice(0,chunks).flatMap(p=>p.rows)}}
+function applySP(){const s=SNAP.sp;if(!s)return;const n={};s.docs.forEach(d=>{const v=d.data();Object.assign(n[v.sup]??={},v.items)});SPI=n}
+function onSnap(key,prefix,snap){SNAP[key]=snap;
+  if(prefix)rec(prefix,snap);else{if(snap.exists)LW['app/settings']=JSON.stringify(snap.data());else delete LW['app/settings']}
+  if(!snap.metadata.fromCache)FIRST[key]=true;
+  if(!started){if(['settings','inv','up','pl','plrows','sp'].every(k=>FIRST[k]))begin();return}
+  if(snap.metadata.hasPendingWrites)return;
+  ({settings:applySettings,inv:applyInv,up:applyUp,pl:applyPLr,plrows:applyPLr,sp:applySP})[key]();
+  try{localSave()}catch(e){}clearTimeout(onSnap.t);onSnap.t=setTimeout(refreshAll,120)}
+function begin(){started=true;SHARED=true;
+  if(restoring||!SNAP.settings.exists){try{localStorage.removeItem('invPushOnLoad')}catch(e){}pushAll()}
+  else{applySettings();applyInv();applyUp();applyPLr();applySP();try{localSave()}catch(e){}}
+  refreshAll()}
+function localSave(){try{localStorage.setItem('invSt',JSON.stringify(st));localStorage.setItem('invNew',JSON.stringify(INV.filter(i=>i.up).map(({L,...r})=>({...r,L}))));localStorage.setItem('invJobs',JSON.stringify(JOBS));localStorage.setItem('invPMs',JSON.stringify(PMS));localStorage.setItem('invPMmail',JSON.stringify(PMMAIL));localStorage.setItem('invSups',JSON.stringify(SUP));localStorage.setItem('invJobRen',JSON.stringify(JREN));localStorage.setItem('invLinks',JSON.stringify(LINKS));localStorage.setItem('invSP',JSON.stringify(SPI));PL?localStorage.setItem('invPL',JSON.stringify(PL)):localStorage.removeItem('invPL');localStorage.setItem('invFresh',FRESH?'1':'0');ARCH?localStorage.setItem('invArch',ARCH):localStorage.removeItem('invArch')}catch(e){}}
+async function shareInit(){
+  if(SB){SDB=supaDB(SB);ASSETS=supaAssets(SB)}else{
+  try{SDB=window.claude?await window.claude.use('db'):null}catch(e){SDB=null}
+  try{ASSETS=window.claude?await window.claude.use('assets'):null}catch(e){ASSETS=null}}
+  if(!SDB)return;try{restoring=localStorage.getItem('invPushOnLoad')==='1'}catch(e){}
+  const err=k=>e=>{FIRST[k]=true;if(!started&&['settings','inv','up','pl','plrows','sp'].every(x=>FIRST[x]))begin()};
+  SDB.doc('app/settings').onSnapshot(s=>onSnap('settings',null,s),err('settings'));
+  [['inv','inv/'],['up','up/'],['pl','pl/'],['plrows','plrows/'],['sp','sp/']].forEach(([k,p])=>SDB.collection(k).onSnapshot(s=>onSnap(k,p,s),err(k)));
+  setTimeout(()=>{if(!started)shareNote('Oxford Electrical Group · connecting to the shared data… (showing this computer\'s copy for now)')},10000);
+}
+async function shareFile(i,bytes){if(!ASSETS||!SHARED||i.pdfAsset)return;let err;for(let t=0;t<3;t++){try{const r=await ASSETS.upload(new Blob([bytes],{type:'application/pdf'}),{type:'application/pdf'});i.pdfAsset=r.id;save();return}catch(e){err=e;await new Promise(r=>setTimeout(r,1500*(t+1)))}}
+  const l=$('log');if(l){const li=document.createElement('li');li.className='bad';li.textContent=`${i.s} ${i.n}: the PDF could not be saved to the shared database${err&&err.message?' ('+err.message+')':''}. Others will not see it and it will not be in the zip. Drop it again to retry.`;l.prepend(li)}}
+/* ---- GitHub version: Supabase logins, shared data and PDF storage (only when config.js sets OXF_CONFIG) ---- */
+const CFG=window.OXF_CONFIG||null;let SB=null;
+function supaDB(sb){
+  const cache=new Map(),subs=[];let ready=null;
+  const meta={fromCache:false,hasPendingWrites:false};
+  const dsnap=p=>({id:p.split('/').pop(),exists:cache.has(p),data:()=>cache.get(p),metadata:meta});
+  const csnap=k=>{const docs=[...cache.keys()].filter(p=>p.startsWith(k)&&!p.slice(k.length).includes('/')).sort().map(dsnap);return {docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:()=>[]}};
+  const emit=p=>subs.forEach(x=>{if(x.doc?x.k===p:p.startsWith(x.k))x.cb(x.doc?dsnap(x.k):csnap(x.k))});
+  async function loadAll(){let from=0;for(;;){const {data,error}=await sb.from('docs').select('path,data').not('path','like','hist/%').order('path').range(from,from+499);if(error)throw error;data.forEach(r=>cache.set(r.path,r.data));if(data.length<500)break;from+=500}}
+  function live(){sb.channel('oxf-docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},ev=>{const p=(ev.new&&ev.new.path)||(ev.old&&ev.old.path);if(!p||p.startsWith('hist/'))return;
+    if(ev.eventType==='DELETE')cache.delete(p);else cache.set(p,ev.new.data);emit(p)}).subscribe()}
+  const start=()=>ready||(ready=loadAll().then(live));
+  const fail=e=>({code:/JWT|auth|401|403/i.test(String(e&&e.message))?'invalid_argument':'unavailable',message:String(e&&e.message||e)});
+  return {
+    doc(p){return {
+      async set(d){const {error}=await sb.from('docs').upsert({path:p,data:d});if(error)throw fail(error);cache.set(p,d);emit(p)},
+      async delete(){const {error}=await sb.from('docs').delete().eq('path',p);if(error)throw fail(error);cache.delete(p);emit(p)},
+      onSnapshot(cb,err){const x={k:p,doc:true,cb};subs.push(x);start().then(()=>cb(dsnap(p)),e=>err&&err(fail(e)));return ()=>{subs.splice(subs.indexOf(x),1)}}}},
+    collection(n){const k=n+'/';return {onSnapshot(cb,err){const x={k,doc:false,cb};subs.push(x);start().then(()=>cb(csnap(k)),e=>err&&err(fail(e)));return ()=>{subs.splice(subs.indexOf(x),1)}}}}
+  };
+}
+const supaAssets=sb=>({async upload(blob){const id=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.pdf';
+  const {error}=await sb.storage.from('invoices').upload(id,blob,{contentType:'application/pdf',upsert:false});if(error)throw {code:'upstream_error',message:error.message};return {id,url:''}}});
+async function supaPdf(id){const {data,error}=await SB.storage.from('invoices').download(id);if(error)throw new Error('pdf');return new Uint8Array(await data.arrayBuffer())}
+function loginScreen(msg){return new Promise(res=>{
+  const o=document.createElement('div');o.id='login';o.innerHTML=`<div class="lg"><img src="brand/emblem.png" alt="" style="height:90px"><h2 style="font:700 24px Cinzel,Georgia,serif;color:#16794b;margin:8px 0 2px">Invoice Approvals</h2><p class="note" style="margin:0 0 16px">Oxford Electrical Group staff sign-in</p>
+    <form id="lgf"><label>Email<input type="email" id="lge" autocomplete="username" required></label><label>Password<input type="password" id="lgp" autocomplete="current-password" required></label>
+    <button class="btn pri" type="submit" style="width:100%">Sign in</button><button class="btn" type="button" id="lgr" style="width:100%;margin-top:8px">Forgot password</button><p class="note" id="lgn">${esc(msg||'')}</p></form></div>`;
+  document.body.appendChild(o);$('lge').focus();
+  $('lgf').onsubmit=async e=>{e.preventDefault();$('lgn').textContent='Signing in…';const {error}=await SB.auth.signInWithPassword({email:$('lge').value.trim(),password:$('lgp').value});
+    if(error){$('lgn').textContent=/invalid/i.test(error.message)?'That email or password is not right.':'Could not sign in: '+error.message;return}o.remove();res()};
+  $('lgr').onclick=async()=>{const em=$('lge').value.trim();if(!em){$('lgn').textContent='Type your email first, then press Forgot password.';return}
+    const {error}=await SB.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('lgn').textContent=error?'Could not send: '+error.message:'If that email has an account, a reset link is on its way.'};
+})}
+async function newPassword(){return new Promise(res=>{const o=document.createElement('div');o.id='login';o.innerHTML=`<div class="lg"><h2 style="font:700 22px Cinzel,Georgia,serif;color:#16794b">Choose a new password</h2><form id="npf"><label>New password<input type="password" id="npp" minlength="8" required autocomplete="new-password"></label><button class="btn pri" type="submit" style="width:100%">Save password</button><p class="note" id="npn"></p></form></div>`;
+  document.body.appendChild(o);$('npf').onsubmit=async e=>{e.preventDefault();const {error}=await SB.auth.updateUser({password:$('npp').value});if(error){$('npn').textContent=error.message;return}o.remove();res()}})}
+async function supaStart(){
+  if(!window.supabase||!CFG.url||!CFG.key){document.body.innerHTML='<p style="padding:40px;font:16px Inter,sans-serif">This copy is not set up yet: add the Supabase address and key to config.js.</p>';throw new Error('config')}
+  SB=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,detectSessionInUrl:true}});
+  let {data:{session}}=await SB.auth.getSession();
+  if(/type=recovery/.test(location.hash)){await newPassword();history.replaceState(null,'',location.pathname)}
+  if(!session)await loginScreen();
+  ({data:{session}}=await SB.auth.getSession());
+  ME=(session.user.email||'').toLowerCase();const who=$('who');if(who){who.hidden=false;who.querySelector('span').textContent=session.user.email}
+  SB.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')location.reload()});
+  SB.storage.from('invoices').list('',{limit:1}).then(({error})=>{if(error){const b=document.createElement('p');b.className='stwarn';b.textContent='PDF storage is not working ('+error.message+'). New PDFs will not be shared or go in the zip. Tell Stephen.';document.querySelector('header').after(b)}}).catch(()=>{});
+  const {data:packs,error}=await SB.from('docs').select('path,data').like('path','hist/%').order('path');if(error)throw error;
+  const sup=packs.find(r=>r.path==='hist/suppliers'),inv=packs.filter(r=>/^hist\/c\d+$/.test(r.path)).sort((a,b)=>a.data.k-b.data.k).flatMap(r=>r.data.list);
+  PACK=!!sup;return [inv,sup?sup.data.list:[]];
+}
+let PACK=true;
+async function importPack(f,n){n=n||$('pkn');try{const j=JSON.parse(await f.text());if(!j||j.app!=='Oxford data pack')throw 0;
+    n.textContent='Uploading your price history…';const rows=[{path:'hist/suppliers',data:{list:j.suppliers}}];for(let k=0;k*60<j.invoices.length;k++)rows.push({path:'hist/c'+String(k).padStart(3,'0'),data:{k,list:j.invoices.slice(k*60,k*60+60)}});
+    for(let k=0;k<rows.length;k+=10){const {error}=await SB.from('docs').upsert(rows.slice(k,k+10));if(error)throw error}
+    {const {data:cs}=await SB.from('docs').select('path,data').eq('path','app/settings');const cur=cs&&cs[0]&&cs[0].data;if(cur&&!(cur.sups||[]).length){const {error}=await SB.from('docs').upsert({path:'app/settings',data:{...cur,sups:j.suppliers}});if(error)throw error}}
+    n.textContent='Done. Reloading…';setTimeout(()=>location.reload(),800)}catch(e){n.textContent=e&&e.message?'Could not upload: '+e.message:'That is not the Oxford data pack file.'}}
+function loadBase(){if(window.__OXMS)return new Promise(()=>{});if(CFG)return supaStart();return Promise.all([fetch('invoices.json').then(r=>r.json()),fetch('suppliers.json').then(r=>r.json())])}
+loadBase().then(([d,s])=>{
+  let savedS=null,savedJ=null;try{savedS=JSON.parse(localStorage.getItem('invSups')||'null');savedJ=JSON.parse(localStorage.getItem('invJobs')||'null')}catch(e){}
+  SUP=s.map(x=>({...x,...((savedS||[]).find(y=>y.name===x.name)||{})}));(savedS||[]).forEach(y=>{if(!SUP.some(x=>x.name===y.name))SUP.push(y)});
+  d.forEach(i=>{i.L.forEach(l=>{if(l[5]==='check'&&l[9]<0)l[5]='down'});i.fl=i.L.filter(l=>l[5]==='check').length;i.dn=i.L.filter(l=>l[5]==='down').length});
+  try{if(!localStorage.getItem('invFreshDone')){['invSt','invNew','invArch'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('invFresh','1');localStorage.setItem('invFreshDone','1');st={};added=[];ARCH=''}}catch(e){}
+  BUILTIN=d;FRESH=SB?true:(()=>{try{return localStorage.getItem('invFresh')==='1'}catch(e){return false}})();
+  d.forEach(i=>{i.L0=i.L.map(l=>l.slice())});added.forEach(i=>{i.L0=(i.L0||i.L).map(l=>l.slice())});
+  if(FRESH){HIST=d;INV=[...added]}else{HIST=[];INV=[...added,...d]}
+  setSub();
+  JOBS=(savedJ&&savedJ.length?savedJ:null)||(SB?[]:0)||[...new Set(d.map(i=>i.j).filter(j=>j!=='Needs Review'))].sort().map(no=>no==='OX57'?{no,site:'Parkes Street, Parramatta',address:'5-7 Parkes Street (cnr Anderson St), Parramatta NSW 2150',words:'parkes, parks st, parramatta',pm:'',pmEmail:'',status:'Active'}:{no,site:'',address:'',words:'',pm:'',pmEmail:'',status:'Active'});
+  try{PMS=JSON.parse(localStorage.getItem('invPMs')||'null')}catch(e){}
+  PMS=PMS||['Stephen Nicolas','Anthony Calavrias','Ahmed Zainedine'];
+  {const j=JOBS.find(x=>x.no==='OX57');if(j&&!j.pm&&!localStorage.getItem?.('invPMset'))j.pm='Stephen Nicolas'}
+  applyPL();roles(false);fill();stats();list();
+  const first=INV.find(i=>i.fl&&i.pdf)||INV[0];if(first)show(first.id);else $('det').innerHTML='<div class="box"><h3>Ready to test</h3><p style="margin:0">Drop invoice PDFs into the box on the left. Each one is read, filed to its job and supplier, and checked against the price list, your past prices and other suppliers.</p></div>';
+  shareInit();if(SB){$('signout').onclick=()=>SB.auth.signOut()}
+}).catch(()=>{$('list').innerHTML='<p class="empty">Could not load the invoices.</p>'});
+}
+</script>
+</body>
+</html>
