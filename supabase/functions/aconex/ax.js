@@ -22,6 +22,9 @@ export function lobbyClientOk(status, j) {
   return !(status === 401 || status === 403);
 }
 
+/* a client secret copied while the Lobby still hid it (dots or stars), or with spaces in it: not the secret itself */
+export function maskedSecret(v) { const t = String(v || ''); return !!t && (/[•●∙◦·*]{3,}/.test(t) || /[^\x21-\x7e]/.test(t)); }
+
 export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
@@ -394,7 +397,10 @@ export async function handle(req, deps) {
   const act = String((b && b.action) || '');
   const admin = () => deps.isAdmin(jwt).catch(() => false);
   try {
-    if (act === 'status') { const a = await deps.ax.status(); return json({ ...a, admin: await admin() }); }
+    if (act === 'status') {
+      const a = await deps.ax.status(); const wi = a && a.web && deps.ax.webInfo ? await deps.ax.webInfo().catch(() => null) : null;
+      return json({ ...a, admin: await admin(), webMine: !!(wi && wi.by && wi.by === user.id) });
+    }
     if (act === 'login') {
       const sc0 = await deps.scope(jwt).catch(() => ''); if (sc0 === 'packages') return json({ error: 'You don’t have access to the drawings.' }, 403);
       const p0 = ID.test(String(b.project || '')) ? String(b.project) : '';
@@ -410,6 +416,8 @@ export async function handle(req, deps) {
       if (act === 'webclear') { await deps.ax.webClear(); return json({ web: false }); }
       const clientId = String(b.clientId || '').trim().slice(0, 300), clientSecret = String(b.clientSecret || '').trim().slice(0, 500);
       if (!clientId) return json({ error: 'Enter the client ID from the Oracle Lobby (OAuth Clients).' }, 400);
+      if (maskedSecret(clientSecret)) return json({ error: 'That’s the hidden secret (dots), not the secret itself. In the Oracle Lobby, click the eye icon next to Client Secret so it shows letters and numbers, then copy and paste it here.' }, 400);
+      if (/[^\x21-\x7e]/.test(clientId)) return json({ error: 'The client ID has spaces or odd characters in it. Copy it again from the Oracle Lobby.' }, 400);
       await deps.ax.webSave({ clientId, clientSecret, by: user.id }); return json({ web: true });
     }
     if (act === 'save' || act === 'clear') {

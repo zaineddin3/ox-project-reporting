@@ -21,7 +21,7 @@ a{color:#b5541c;font-weight:600}
   function t(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
   m.innerHTML=ok
     ?'<h1 class="ok">Signed in to Aconex</h1><p>'+(who?'<b>'+t(who)+'</b> ':'This account ')+'can see '+t(n)+' Aconex project'+(n==='1'?'':'s')+'.</p><p>Go back to Project Reporting: the Drawings tab now reads each job from whichever signed-in account is on its Aconex project.</p><p>You can close this window.</p>'
-    :'<h1 class="bad">Aconex sign-in didn’t work</h1><p>'+t(err||'Something went wrong.')+'</p><p>Close this window and try <b>Sign in with Aconex</b> again in the Drawings tab.</p>';
+    :'<h1 class="bad">Aconex sign-in didn’t work</h1><p>'+t(err||'Something went wrong.')+'</p>'+(/sign-in client/.test(err)?'<p>Once that’s done, try <b>Sign in with Aconex</b> again.</p>':'<p>Close this window and try <b>Sign in with Aconex</b> again in the Drawings tab.</p>');
   m.innerHTML+='<p><a href="./">Open Project Reporting</a></p>';
   try{if(window.opener)window.opener.postMessage({aconex:ok?'ok':'err',who:who,n:+n,err:err},'*')}catch(e){}
   try{history.replaceState(null,'',location.pathname)}catch(e){}

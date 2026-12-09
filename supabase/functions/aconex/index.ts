@@ -245,7 +245,9 @@ async function callback(u: URL): Promise<Response> {
   try {
     const w = await webRow(); if (!w) throw new Error('Aconex sign-in isn’t set up.');
     const r = await lobbyToken(new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT }), w);
-    const t = tokOf(r.j); if (!r.ok || !t.at) throw new Error('Oracle didn’t accept the sign-in' + (r.why ? `: ${r.why}` : '.'));
+    const t = tokOf(r.j);
+    if (!r.ok && !lobbyClientOk(r.status, r.j)) throw new Error('Oracle didn’t accept the client secret saved for Aconex sign-in' + (r.why ? ` (${String(r.why).replace(/\.$/, '')})` : '') + '. Whoever set up Aconex sign-in (or an admin) needs to enter it again: Drawings tab → Change the sign-in client. In the Oracle Lobby, click the eye icon next to Client Secret so it shows letters and numbers before copying it.');
+    if (!r.ok || !t.at) throw new Error('Oracle didn’t accept the sign-in' + (r.why ? `: ${r.why}` : '.'));
     const c = jwtClaims(t.at);
     const sub = String(c.sub || c.user_id || c.uid || ''), email = String(c.email || c.user_email || c.upn || c.preferred_username || '');
     const label = String(c.name || [c.given_name, c.family_name].filter(Boolean).join(' ') || email || c.user_name || '').slice(0, 120);

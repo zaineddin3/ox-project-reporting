@@ -9605,15 +9605,18 @@ const axLoginWait=()=>{const L=AXC.login;if(!L)return'';
   return `<p class="hint ax-wait" role="status">${!L.href?'Opening the Oracle sign-in…':axDesk()?'The Oracle sign-in opened in your web browser. Sign in there, then come back here.':L.url?'Your browser blocked the sign-in window.':'Sign in in the Oracle window that opened, then come back here.'}${L.href?` <button class="rowlink" data-dr="ax-reopen">${L.url&&!axDesk()?'Open the sign-in':'Open the sign-in again'}</button> ·`:''} <button class="rowlink" data-dr="ax-cancel">Cancel</button></p>`};
 async function axAcctDel(id){if(AXC.delAcct!==id){AXC.delAcct=id;render();setTimeout(()=>{if(AXC.delAcct===id){AXC.delAcct='';render()}},4000);return}AXC.delAcct='';
   try{await axCall({action:'acctdel',id});AXC.prj={};AXC.st=Object.assign({},AXC.st,{accounts:axAccts().filter(a=>a.id!==id)});axStatus(true)}catch(e){AXC.loginErr=dpErrMsg(e)}render()}
+const axMasked=t=>!!t&&(/[•●∙◦·*]{3,}/.test(t)||/[^\x21-\x7e]/.test(t));
 async function axWebSave(){const v=id=>String((document.getElementById(id)||{}).value||AXC.draft[id]||'').trim();
-  const body={action:'websave',clientId:v('axw_id'),clientSecret:v('axw_secret')};AXC.webErr='';AXC.webBusy=true;render();
+  const body={action:'websave',clientId:v('axw_id'),clientSecret:v('axw_secret')};AXC.webErr='';
+  if(axMasked(body.clientSecret)){AXC.webErr='That’s the hidden secret (dots), not the secret itself. In the Oracle Lobby, click the eye icon next to Client Secret so it shows letters and numbers, then copy and paste it here.';render();return}
+  AXC.webBusy=true;render();
   try{await axCall(body);AXC.draft={};AXC.webOpen=false;AXC.st=Object.assign({},AXC.st||{},{web:true});AXC.loginMsg='Aconex sign-in is set up. Anyone can now press Sign in with Aconex.'}
   catch(e){AXC.webErr=dpErrMsg(e)}finally{AXC.webBusy=false;render()}}
 const AXW_HOW=r=>`<details class="dr-how"${AXC.webOpen?' open':''}><summary>How to set up Aconex sign-in (once, by a Lobby Admin)</summary><ol>
   <li>A <b>Lobby Admin</b> for Oxford’s organisation signs in to the Oracle Lobby (constructionandengineering.oraclecloud.com).</li>
   <li><b>OAuth Clients</b> → <b>Add</b>. Name “Oxford Project Reporting sign-in”, Resource Application <b>Aconex</b>, Type <b>Web Server Application</b>.</li>
   <li>Redirect URL, exactly: <code style="user-select:all;word-break:break-all">${esc(r||'')}</code></li>
-  <li>Tick Oxford under Organizations, accept the terms and click <b>Add</b>. Show the <b>Client Secret</b> (eye icon) and enter the Client ID and secret here.</li></ol></details>`;
+  <li>Tick Oxford under Organizations, accept the terms and click <b>Add</b>. Click the eye icon next to <b>Client Secret</b> so it shows letters and numbers (the dots aren’t the secret), then copy the Client ID and secret into here.</li></ol></details>`;
 function axWebForm(){const a=AXC.st||{};
   return `<div class="form dp-linkf"><p class="hint" style="margin:0 0 6px">The Oracle Lobby’s <b>Web Server Application</b> client that people sign in through. Kept on the server; nobody can read it back from the app.</p>
     <label class="wide">Client ID<input class="f" id="axw_id" autocomplete="off" spellcheck="false" value="${esc(AXC.draft.axw_id||'')}"></label>
@@ -9633,8 +9636,8 @@ function axAcctHtml(ro){const a=AXC.st||{};const admin=axAdmin();const L=AXC.acc
     ${a.main?`<p class="hint" style="margin:0">Also used: the app’s own Aconex connection (set up by an admin).</p>`:''}
     ${rows?`<ul class="ax-list">${rows}</ul>`:''}
     ${a.web||ro?'':(AXC.webOpen?axWebForm():`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`)+AXW_HOW(a.redirect)}
-    <div class="toolbar">${btn}${a.web&&admin&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>${ro?'':axLoginWait()}
-    ${a.web&&admin&&AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}
+    <div class="toolbar">${btn}${a.web&&(admin||a.webMine)&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>${ro?'':axLoginWait()}
+    ${a.web&&(admin||a.webMine)&&AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}
     ${L2&&L2.url?`<p class="dp-early">Your browser blocked the sign-in window. <a href="${esc(L2.url)}" target="_blank" rel="noopener">Open the Aconex sign-in</a>, then come back here.</p>`:L2?'<p class="hint" role="status">Sign in to Aconex in the window that opened; this page picks it up by itself.</p>':''}
     ${AXC.loginErr?`<p class="dp-err" role="alert">${esc(AXC.loginErr)}</p>`:''}${AXC.loginMsg?`<p class="dp-msg" role="status">${esc(AXC.loginMsg)}</p>`:''}</div>`}
 /* the PDF of a drawing: kept in file storage, or (not downloaded yet) fetched from Aconex by the server first */
@@ -9757,7 +9760,7 @@ function drLinkHtml(){const a=AXC.st||{};const me=window.__me||{};const list0=ax
   const ord=[...list].sort((x,y)=>(y.id===sug)-(x.id===sug)||String(x.name).localeCompare(String(y.name)));
   const s1=!a.web
     ?`<p class="hint">First time for Oxford only: Oracle needs Project Reporting registered once with Oxford’s Oracle Lobby. It takes about 5 minutes and needs someone who’s a Lobby Admin. After that, everyone just signs in here.</p>${AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`}`
-    :`${accts?`<ul class="ax-list">${accts}</ul>`:''}<div class="toolbar"><button class="btn${list0.some(mine)?'':' primary'}" data-dr="ax-login"${L?' disabled':''}>${L?'Waiting for the Aconex sign-in…':list0.some(mine)?'Sign in with another Aconex account':'Sign in with Aconex'}</button></div>${axLoginWait()}`;
+    :`${accts?`<ul class="ax-list">${accts}</ul>`:''}<div class="toolbar"><button class="btn${list0.some(mine)?'':' primary'}" data-dr="ax-login"${L?' disabled':''}>${L?'Waiting for the Aconex sign-in…':list0.some(mine)?'Sign in with another Aconex account':'Sign in with Aconex'}</button></div>${axLoginWait()}${a.admin||a.webMine?`<p class="hint" style="margin:4px 0 0"><button class="rowlink" data-dr="web-open">${AXC.webOpen?'Cancel changing the sign-in client':'Change the sign-in client'}</button>${a.webMine&&!a.admin?' (you set it up)':''}</p>${AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}`:''}`;
   const s2=!have?`<p class="hint">Once you’re signed in, the projects your Aconex account can see show here.</p>`
     :C&&C.loading?`<p class="hint">Reading the projects your Aconex account can see…</p>`
     :C&&C.err?`<p class="dp-err">${esc(C.err)}</p>`
