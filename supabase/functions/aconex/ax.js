@@ -469,7 +469,7 @@ export async function handle(req, deps) {
       if (('ax' in b || 'off' in b) && D._aconex) { const s = { ...D._aconex }; delete s.ax; delete s.need; delete s.cands; puts.push({ id: '_aconex', data: s }); }
       await deps.docs.put(pid, puts); return json({ set: next });
     }
-    if (act === 'sync') { const r = await syncJob(deps, job, { force: !!b.force, metaMs: 60000, pdfBy: deps.now() + 75000 }); return json(r); }
+    if (act === 'sync') { const r = await syncJob(deps, job, { force: !!b.force, metaMs: 60000, pdfBy: deps.now() + 60000 }); return json(r); }
     if (act === 'pdfs') {
       const D = await deps.docs.list(pid); const st = D._aconex || {}; if (!st.ax) return json({ error: 'Sync the job with Aconex first.' }, 400);
       const r = await fetchPdfs(deps, pid, st.ax.id, D, deps.now() + 80000);
