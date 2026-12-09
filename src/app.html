@@ -6967,6 +6967,40 @@ function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){
 const teamOn=()=>!!((HOSTED||window.__mcpMode)&&window.__me);
 function canView(k){if(k==='team')return teamOn()&&(!myTabs()||myTabs().has('team'));const T=myTabs();return !T||T.has(k)}
 function firstView(){const v=ALL_TABS().find(([k])=>canView(k));return v?v[0]:null}
+/* ---------- Invoice Approvals → Mass Invoice Check: an invoice approved in Invoice Approvals arrives, stamped APPROVED, in its job's
+   project (Orders & invoices → Mass Invoice Check), ready to file to its PO. The Invoice approvals tab does the sending while it's open on
+   the website or desktop app (signed in to both): it stamps the PDF the way its "Download approved invoices" does and hands it over here.
+   Each project's check remembers what came in (iaSent), so an approval arrives once, wherever it was made. The job number (OX63, OX-63)
+   picks the project. Approvals from IA_SINCE on. */
+const IA_SINCE='2026-12-09';
+const iaPath=(pid,p)=>pid==='main'?p:'p/'+pid+'/'+p;
+function iaPidFor(j){const c=isCode(j);if(!c)return '';const hits=projList().map(x=>x.id).filter(id=>isCode(PROJ[id]&&PROJ[id].name)===c||(id===PID&&(isCode(S.info.job)===c||isCode(S.info.name)===c)));return hits.length===1?hits[0]:''}
+async function iaCheckDoc(pid){if(pid===PID)return micDoc();const r=await db.doc(iaPath(pid,'project/invcheck')).get();const d=(r.exists&&r.data())||{};if(!Array.isArray(d.items))d.items=[];return d}
+window.oxIaBridge={since:IA_SINCE,
+  ready:()=>!!(HOSTED&&db&&assets),
+  pidFor:j=>iaPidFor(j),
+  async sent(jobs){const out=new Set();for(const pid of [...new Set((jobs||[]).map(iaPidFor).filter(Boolean))]){try{const d=await iaCheckDoc(pid);for(const k in (d.iaSent||{}))out.add(k)}catch(e){console.error(e)}}return out},
+  async add(r){const pid=iaPidFor(r.job);if(!pid||!r||!r.iaId||!r.bytes)return {ok:false};
+    const base=String(r.name||'Approved invoice').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120)||'Approved invoice';const name=/\.pdf$/i.test(base)?base:base+'.pdf';
+    const blob=new Blob([r.bytes],{type:'application/pdf'});
+    const fresh=async()=>{const d=await iaCheckDoc(pid);return !(d.iaSent&&d.iaSent[r.iaId])};if(!(await fresh()))return {ok:true,dup:true};
+    const up=await micLimit(assets.upload(blob,{type:'application/pdf'}),MIC_T.upload,'Uploading');const hash=await micHash(blob);
+    const ex=num(r.exGst),amt=ex?Math.round(Math.abs(ex)*100)/100*(r.credit?-1:1):0;
+    const it={id:uid('mic'),name,from:`Invoice Approvals: approved${r.by?' by '+String(r.by).slice(0,60):''}${/^\d{4}-\d{2}-\d{2}$/.test(r.at||'')?' on '+fmtDate(r.at):''}`,st:'ok',at:Date.now(),seq:Date.now(),
+      ref:String(r.ref||'').slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'',amount:amt?String(amt):'',hash,file:{id:up.id,name,type:'application/pdf',size:blob.size},
+      ia:{id:String(r.iaId),by:String(r.by||'').slice(0,60),at:String(r.at||''),pc:String(r.pc||'').slice(0,500),sup:String(r.supplier||'').slice(0,120)},iaRead:false};
+    if(pid===PID){const D=micDoc();D.iaSent=D.iaSent||{};if(D.iaSent[r.iaId])return {ok:true,dup:true};D.iaSent[r.iaId]=todayISO();D.items.unshift(it);persist('project/invcheck');micRefreshSoon(300);setTimeout(micIaFill,500)}
+    else{const path=iaPath(pid,'project/invcheck');const d=await iaCheckDoc(pid);d.iaSent=d.iaSent||{};if(d.iaSent[r.iaId])return {ok:true,dup:true};d.iaSent[r.iaId]=todayISO();d.items.unshift(it);await db.doc(path).set(d)}
+    return {ok:true,pid,project:projName(pid)}}};
+/* an approved invoice that came in: read it here to guess its PO and its lines (once, when its project is open) */
+let IA_FILL=false;
+async function micIaFill(){if(IA_FILL)return;IA_FILL=true;try{for(;;){const D=micDoc();const it=D.items.find(x=>x.ia&&!x.iaRead&&x.file&&x.file.id&&x.st==='ok');if(!it)break;
+    try{const bl=await fileBlob(it.file);const t=bl?await micLimit(micReadFile(new File([bl],it.name,{type:'application/pdf'})),MIC_T.read,'Reading'):'';
+      if(t){if(!it.po){const m=scanMatch(t);if(m){it.po=m.id;it.by=m.by.startsWith('supplier')?'supplier name':'PO number'}}
+        const P=parseInvoiceText(t);if(!it.ref&&P.invoiceNo)it.ref=String(P.invoiceNo).slice(0,60);if(!it.date&&/^\d{4}-\d{2}-\d{2}$/.test(P.date||''))it.date=P.date;if(!it.amount&&num(P.totalExGst)>0)it.amount=String(Math.round(num(P.totalExGst)*100)/100);
+        if(!it.lines&&P.lines&&P.lines.length&&!(P.lines.length===1&&P.lines[0].lump))it.lines=P.lines.map(l=>({id:uid('m'),mat:String(l.mat||'').slice(0,300),qty:String(num(l.qty)||1),unit:String(l.unit||'').slice(0,20),rate:String(Math.round(num(l.rate)*10000)/10000)}))}}
+    catch(e){console.error(e)}
+    it.iaRead=true;persist('project/invcheck');micRefreshSoon(300)}}finally{IA_FILL=false}}
 /* ---------- Invoice approvals: the Oxford Invoice Approvals program, as a tab above Projects ----------
    It keeps its own database, staff logins (@oxfordgroup.com.au), stored invoice PDFs and price history; its code sits beside this page
    (invoices/ on the website) and the tab shows it in a frame that stays loaded while you go to a project and back. The Claude page can't
@@ -7339,6 +7373,7 @@ function micRefresh(){clearTimeout(MIC_RT);if(UI.view!=='orders')return;const el
   const ae=document.activeElement;if(ae&&el.contains(ae)&&ae.matches('input:not([type=file]),select,textarea')){micRefreshSoon(900);return}
   const t=document.createElement('div');t.innerHTML=micPanel();const n=t.firstElementChild;if(n)el.replaceWith(n)}
 function micDoc(){const d=S.invchk=S.invchk||{};if(!Array.isArray(d.items))d.items=[];return d}
+function micIaSoon(){if(!IA_FILL&&micDoc().items.some(x=>x.ia&&!x.iaRead&&x.file&&x.st==='ok'))setTimeout(micIaFill,800)}
 const micNref=t=>String(t||'').toLowerCase().replace(/^(inv(oice)?|tax\s*invoice)\s*(no\.?|number|#)?\s*/,'').replace(/[^a-z0-9]/g,'').replace(/^0+/,'');
 async function micHash(f){try{const b=await f.arrayBuffer();if(window.crypto&&crypto.subtle){const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
   /* no secure hashing here (e.g. plain http): two FNV-1a passes over the bytes */const u=new Uint8Array(b);let h1=0x811c9dc5,h2=0x01000193^u.length;for(let i=0;i<u.length;i++){h1=Math.imul(h1^u[i],16777619);h2=Math.imul(h2^u[u.length-1-i],16777619)}return 'f'+(h1>>>0).toString(16)+(h2>>>0).toString(16)+u.length.toString(16)}catch(e){return ''}}
@@ -7363,7 +7398,7 @@ function micState(it){if(it.st==='busy'&&!micStalled(it))return 'busy';if(it.dup
 function micPoOpts(sel){const SECS=ordSecs();const rows=ordTreeRows();const lab=o=>esc(ordOptLab(o));
   const loose=rows.filter(([,o])=>!ordSecOf(o)||!SECS.some(s=>s.id===ordSecOf(o)));
   return `<option value="">Choose the PO…</option>${loose.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}${SECS.map(s=>{const R=rows.filter(([,o])=>ordSecOf(o)===s.id);return R.length?`<optgroup label="${esc(s.name||'Untitled section')}">${R.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}</optgroup>`:''}).join('')}`}
-function micPanel(){const D=micDoc();const L=D.items;const open=UI.micOpen!==false;const st=L.map(micState);const nDup=st.filter(x=>x==='dup').length,nMay=st.filter(x=>x==='maybe').length,nClr=st.filter(x=>x==='clear').length,nBusy=st.filter(x=>x==='busy').length;
+function micPanel(){try{micIaSoon()}catch(e){}const D=micDoc();const L=D.items;const open=UI.micOpen!==false;const st=L.map(micState);const nDup=st.filter(x=>x==='dup').length,nMay=st.filter(x=>x==='maybe').length,nClr=st.filter(x=>x==='clear').length,nBusy=st.filter(x=>x==='busy').length;
   const ready=L.filter((it,i)=>st[i]==='clear'&&it.po&&S.orders[it.po]).length;
   const rows=L.map((it,i)=>{const s=st[i];const Ds=s==='busy'?[]:micDups(it);
     const what=Ds.slice(0,3).map(d=>d.kind==='po'?(()=>{const o=S.orders[d.oid];const x=o&&o.inv[d.j];return `<div>Matches <b>PO ${esc(o&&o.poNo||'?')}</b>${o&&o.supplier?' · '+esc(o.supplier):''}: invoice ${esc(x&&x.ref||'(no number)')}${x&&x.date?' of '+fmtDate(x.date):''}${x?' for '+money2(invAmt(x)):''} — ${d.why.join(', ')}. <button class="btn ghost mic-mini" data-act="mic-see" data-v="${d.oid}|${d.j}">View it</button></div>`})():`<div>Matches <b>${esc(d.name)}</b> in this check — ${d.why.join(', ')}.</div>`).join('');
