@@ -959,20 +959,6 @@ tr.sel td{background:var(--accent-soft)}
 @media (max-width:760px){.gt-name .f{width:150px}}
 .gt-split{align-self:stretch;cursor:col-resize;background:var(--line);border-left:3px solid var(--surface);border-right:3px solid var(--surface);touch-action:none}.gt-split:hover,.gt-split:focus-visible,.gt-split.on{background:var(--accent)}
 .mic{border:1px solid var(--accent)}.mic.mic-on{outline:3px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-.is-h{margin:14px 0 6px;font-size:14px}
-.is-grp{border:1px solid var(--line);border-radius:8px;margin:8px 0;overflow:hidden;background:var(--surface)}
-.is-gh{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.is-gname{max-width:340px;font-weight:600}
-.is-gname,.is-sup{border:1px dashed var(--line)!important;background:var(--surface)}.is-gname:focus,.is-sup:focus{border-style:solid!important}
-.is-row{display:grid;grid-template-columns:minmax(180px,1.3fr) minmax(150px,auto) minmax(160px,1.2fr) minmax(150px,.9fr) auto;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line);background:var(--surface)}
-.is-gh+.is-row{border-top:0}
-.is-panel>.is-row,.is-out>.is-row{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;margin:6px 0}
-.is-out>.is-row{border-left-color:var(--line)}
-.is-file{min-width:0;overflow-wrap:anywhere}.is-name{text-align:left;font-weight:600}
-.is-facts{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
-.is-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
-.is-out summary{cursor:pointer;margin:12px 0 4px}.is-wait{margin:8px 0}
-@media (max-width:800px){.is-row{grid-template-columns:1fr}.is-acts{justify-content:flex-start}}
 .mic-empty{margin-top:10px;padding:22px;border:2px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted)}
 .mic-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 6px}.mic-c-dup{color:var(--bad)}.mic-c-may{color:var(--warn)}.mic-c-ok{color:var(--good)}
 .mic-list{display:flex;flex-direction:column;gap:6px}.mic-row{display:grid;grid-template-columns:minmax(180px,1.4fr) 130px 140px 120px minmax(200px,1.3fr) auto;gap:8px;align-items:end;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -3115,7 +3101,6 @@ V.orders=()=>{
   ${nDup?`<div class="banner inv-dupbar" role="alert"><b>⚠ ${nDup} invoice${nDup===1?' looks like a duplicate':'s look like duplicates'}.</b> Orders with a possible duplicate are marked <span class="tag bad">⚠ duplicate?</span>. <button class="btn" data-act="inv-duplist" aria-expanded="${!!UI.dupList}">${UI.dupList?'Hide the list':'Show them all'}</button></div>${UI.dupList?invDupList(DUP):''}`:''}
   ${invRereadBar()}
   ${micPanel()}
-  ${isPanel()}
   ${rows.length?scanDropPanel():''}
   ${rows.length?ordSearchBox(nHit,Object.keys(S.orders).length,OQ):''}
   ${rows.length?invSearchHtml():''}
@@ -7486,149 +7471,8 @@ viewEl.addEventListener('change',e=>{if(UI.view!=='orders')return;const t=e.targ
 viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-micdrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('mic-on');try{e.dataTransfer.dropEffect='copy'}catch(x){}},true);
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-micdrop]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('mic-on')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-micdrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('mic-on');const E=dropEntries(e.dataTransfer);micFiles([...e.dataTransfer.files],E.some(x=>x.isDirectory)?E:null)},true);
-/* ---------- Sort invoices: drop a pile of invoices; the ones for this job are kept and sorted into a folder per supplier, as one zip ----------
-   Everything happens on this device: nothing is uploaded and nothing is added to the orders. Each invoice is read (its text, or text
-   recognition for a scan) and checked for what ties it to a job:
-   - this job: one of its PO numbers, its job number (OX63, OX-63, OX 63), its site address (two of the street or suburb words) or a word
-     from its name (Sanctuary), or an order number given as the customer's in the range of this job's POs (20xxx);
-   - another job: another project's job number, or a customer order number in a range this job's POs don't use.
-   Nothing either way (or both): "Not sure", for you to keep or leave out. The supplier is the company named at the top of the invoice (the
-   first "… Pty Ltd" that isn't Oxford, else the name above its ABN), and invoices from the same company share a folder. The same invoice
-   twice (the same file, or the same supplier, invoice number and amount) goes in once.
-   Invoices for another job, second copies and the ones you leave out are cleared from the list as soon as they're read (ISORT.cleared),
-   with a Bring back in case one was wrong. */
-const ISORT={items:[],cleared:[],msg:'',open:true,outOpen:false,q:[],lanes:0};
-function isSweep(){const keep=[];for(const it of ISORT.items){const g=it.st!=='ok'||isIn(it)?'':it.keep===false?'out':it.dup?'dup':it.keep==null&&it.v==='other'?'other':'';if(g){it.gone=g;ISORT.cleared.push(it)}else keep.push(it)}ISORT.items=keep}
+/* a job number written any of the usual ways (OX63, OX-63, OX 63, OX063) → OX63 */
 const isCode=s=>{const m=String(s||'').match(/(?:^|[^A-Za-z0-9])OX[\s\-_]*0*(\d{1,4})(?![0-9])/i);return m?'OX'+(+m[1]):''};
-const isCodeRe=c=>new RegExp('(?:^|[^A-Za-z0-9])OX[\\s\\-_]*0*'+c.slice(2)+'(?![0-9])','i');
-const IS_GEN=/^(street|road|avenue|corner|drive|lane|place|parade|highway|close|court|crescent|boulevard|level|unit|suite|building|stage|project|central|site|north|south|east|west|park|point|lots?|block|tower|precinct|apartments?|residential|retail|works|this|that|with|from)$/;
-function isJob(){const name=String(S.info.name||(PROJ[PID]&&PROJ[PID].name)||'').trim();const code=isCode(S.info.job)||isCode(name);
-  const words=t=>[...new Set(String(t||'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>=4&&!IS_GEN.test(w)))];
-  const addr=words(S.info.siteAddr),nm=words(name.replace(/(?:^|[^A-Za-z0-9])OX[\s\-_]*\d+/i,' ')).filter(w=>w.length>=5&&!addr.includes(w));
-  const others=[];for(const id in PROJ){if(id===PID)continue;const c=isCode(PROJ[id]&&PROJ[id].name);if(c&&c!==code&&!others.some(o=>o.code===c))others.push({code:c,name:String(PROJ[id].name||'')})}
-  const POS=ordRows().map(([oid,o])=>({oid,po:String(o.poNo||'').trim(),sup:o.supplier||''})).filter(x=>x.po.length>=3&&/\d/.test(x.po));
-  const n={};for(const x of POS){const m=x.po.match(/^(\d{2})\d{3}(?![0-9])/);if(m)n[m[1]]=(n[m[1]]||0)+1}
-  return {code,name,addr,nm,others,POS,series:Object.keys(n).filter(k=>n[k]>=2).sort()}}
-const isEscRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-/* customer order numbers: "Purchase order 20031", "PO: 20031", "Your order no. 20031", "Cust ref 20031" (not "P.O. Box 55") */
-const IS_REF=/(?:purchase\s*order|(?:customer|cust\.?|client|your)\s*(?:order|ref(?:erence)?|p\.?\s?o\.?)|(?:^|[^A-Za-z])p\.?\s?o\.?)\s*(?:no\.?|number|#)?\s*[:#.\-]?\s*(?!box\b)([A-Z]{0,3}-?\d{4,6}[A-Z]{0,2}\d{0,2})(?![0-9])/gi;
-function isClassify(text,J){const T=String(text||'').replace(/[−–—]/g,'-');const lo=' '+T.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';const why=[];
-  const po=J.POS.filter(x=>new RegExp('(?:^|[^A-Za-z0-9]|PO)'+isEscRe(x.po).replace(/[\s\-]+/g,'[\\s\\-]*')+'(?![A-Za-z0-9])','i').test(T)).sort((a,b)=>b.po.length-a.po.length)[0];
-  if(po)why.push('PO '+po.po);
-  const own=J.code&&isCodeRe(J.code).test(T);if(own)why.push('job no. '+J.code);
-  /* site and name words count only on a row about the job (Site, Project, Job, Deliver to… on it or just above), not in the supplier's own
-     letterhead: a supplier in Parramatta isn't the Parramatta job */
-  const R=T.toLowerCase().split('\n').map(r=>' '+r.replace(/[^a-z0-9]+/g,' ')+' ');const LBL=/\b(project|job|site|deliver(y|ed)?|ship(ped)?|ref(erence)?|order|location|contract|works?|address|attention|attn)\b/;
-  const near=w=>R.some((r,i)=>r.includes(' '+w+' ')&&[r,R[i-1]||'',R[i-2]||''].some(x=>LBL.test(x)));
-  const aw=J.addr.filter(near);if(aw.length&&aw.length>=Math.min(2,J.addr.length))why.push('site address ('+aw.slice(0,3).join(', ')+')');
-  const nw=J.nm.filter(near);if(nw.length)why.push('“'+nw[0][0].toUpperCase()+nw[0].slice(1)+'”');
-  const not=J.others.filter(o=>isCodeRe(o.code).test(T));
-  let ownRef='',farRef='';if(!po)for(const m of T.matchAll(IS_REF)){const r=m[1].toUpperCase(),d=r.replace(/^[A-Z]+-?/,'');if(!/^\d{5}/.test(d)||isCode(r))continue;if(J.series.includes(d.slice(0,2))){ownRef=ownRef||r}else farRef=farRef||r}
-  if(ownRef)why.push('order no. '+ownRef+' is in this job’s PO numbers');
-  const strong=!!po||own;
-  if(not.length&&strong)return {v:'unsure',why:'Mentions this job ('+why[0]+') and '+not.map(o=>o.code).join(', ')};
-  if(not.length)return {v:'other',why:'For '+not.map(o=>o.name||o.code).join(', ')};
-  if(why.length)return {v:'job',why:why.join(' · ')};
-  if(farRef&&J.series.length)return {v:'other',why:'Order no. '+farRef+' isn’t one of this job’s POs ('+J.series.map(s=>s+'xxx').join(', ')+')'};
-  return {v:'unsure',why:'Nothing on it ties it to this job or another one'}}
-/* the supplier: the company at the top of the first page */
-const IS_SUF=/^(.*?[A-Za-z].*?)\s*\b(pty\.?\s*(?:ltd|limited)\.?|p\/l|limited|ltd\.?)(?=[^A-Za-z]|$)/i;
-const IS_SKIP=/oxford|bill(ed)?\s*to|invoice\s*to|sold\s*to|ship\s*to|deliver(y|ed)?\s*(to|address)|customer|attention|attn|account\s*name|acc(oun)?t\s*(no|number|name)|bsb|remit|bank|payable|pay\s*to|cheque|trustee/i;
-const IS_DOC=/^(tax\s*invoice|invoice|adjustment\s*note|credit\s*note|statement|quote|quotation|page\s*\d|original|copy|recipient|abn|acn|date|due|total|amount|gst|terms|phone|tel|fax|email|e-mail|www\.|http|po\b|p\.o\.|order|ref|number|no\.?)\b/i;
-function isSupplier(text){const pg=String(text||'').split(/\n--- page [2-9]/)[0];
-  const rows=pg.split('\n').map(r=>r.trim()).filter(r=>r&&!/^--- page/.test(r)).slice(0,80);
-  const cells=r=>r.split(/\s{2,}/).map(c=>c.replace(/\s+/g,' ').trim()).filter(Boolean);
-  const clean=n=>n.replace(/^.*?\b(?:from|supplier|company|trading\s+as|t\/as)\s*[:\-]\s*/i,'').replace(/^[^A-Za-z0-9]+|[\s,.\-]+$/g,'').replace(/\s+/g,' ').slice(0,60).trim();
-  for(const r of rows){if(IS_SKIP.test(r))continue;for(const c of cells(r)){const m=c.match(IS_SUF);if(m){const n=clean(m[1]);if(/[A-Za-z]{2}/.test(n)&&!IS_DOC.test(n)&&!/^the$/i.test(n))return n}}}
-  for(let i=0;i<rows.length;i++){if(!/\bA\.?B\.?N\b/i.test(rows[i])||IS_SKIP.test(rows[i]))continue;for(const r of [rows[i],rows[i-1],rows[i-2]]){if(!r||IS_SKIP.test(r))continue;for(const c of cells(r)){const n=clean(c.replace(/\bA\.?B\.?N\b.*$/i,''));if(n.length>=3&&/[A-Za-z]{3}/.test(n)&&!IS_DOC.test(n)&&!/\d{3}/.test(n))return n}}}
-  for(const r of rows.slice(0,12)){if(IS_SKIP.test(r))continue;for(const c of cells(r)){const n=clean(c);if(n.length>=3&&n.length<=50&&/[A-Za-z]{3}/.test(n)&&!IS_DOC.test(n)&&!/\d{3}|@|\.com/i.test(n))return n}}
-  return ''}
-const IS_STOP=new Set(['the','pty','ltd','limited','p','l','co','company','and','australia','aust','australian','group','holdings','trading','electrical','electric','electrics','wholesale','wholesalers','supplies','supply','services','service','nsw','sydney','trust','trustee','for','of']);
-const isKeyWords=n=>String(n||'').toLowerCase().replace(/&/g,' and ').split(/[^a-z0-9]+/).filter(w=>w&&!IS_STOP.has(w));
-const isSafe=n=>String(n||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,80);
-/* folders: one per supplier. "TLE" and "TLE Alexandria" are the same company (one's words start the other's) */
-function isGroups(list){const G=[];const by=new Map();
-  for(const it of list){const nm=(it.sup||'').trim()||'Unknown supplier';const k=isKeyWords(nm).join(' ')||nm.toLowerCase();let g=by.get(k);if(!g){g={k,w:k.split(' '),names:{},items:[]};by.set(k,g);G.push(g)}g.items.push(it);g.names[nm]=(g.names[nm]||0)+1}
-  G.sort((a,b)=>a.w.length-b.w.length);const out=[];
-  for(const g of G){const h=out.find(o=>o.w.length<=g.w.length&&o.w.every((w,i)=>g.w[i]===w)&&o.k!=='unknown supplier'&&g.k!=='unknown supplier');if(h){h.items.push(...g.items);for(const n in g.names)h.names[n]=(h.names[n]||0)+g.names[n]}else out.push(g)}
-  for(const g of out){g.name=Object.entries(g.names).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0][0];g.total=g.items.reduce((a,it)=>a+num(it.amount),0);g.items.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||a.name.localeCompare(b.name))}
-  return out.sort((a,b)=>a.name==='Unknown supplier'?1:b.name==='Unknown supplier'?-1:a.name.localeCompare(b.name))}
-const isIn=it=>it.st==='ok'&&!it.dup&&(it.keep===true||(it.keep==null&&it.v==='job'));
-/* the same invoice twice: the same file, or the same supplier, invoice number and amount */
-function isDups(){const seen=new Map();for(const it of ISORT.items){it.dup='';if(it.st!=='ok')continue}
-  /* the one whose name doesn't look like a copy ("Copy of …", "… (2)") is the one kept */
-  const cp=it=>/\bcopy\b|\(\d+\)\.[a-z0-9]+$/i.test(it.name)?1:0;const L=ISORT.items.map((it,i)=>[it,i]).sort((a,b)=>cp(a[0])-cp(b[0])||a[1]-b[1]).map(x=>x[0]);
-  for(const it of L){if(it.st!=='ok')continue;const keys=[];if(it.hash)keys.push('h'+it.hash);const r=micNref(it.ref);if(r&&num(it.amount)>0)keys.push('r'+isKeyWords(it.sup).join(' ')+'|'+r+'|'+Math.round(num(it.amount)*100));
-    for(const k of keys){const f=seen.get(k);if(f&&f!==it){if(it.keep!==true)it.dup=f.name;break}}for(const k of keys)if(!seen.has(k))seen.set(k,it)}}
-async function isFiles(files,entries){if(!files.length&&!(entries&&entries.length))return;ISORT.open=true;
-  const needOpen=(entries&&entries.some(x=>x.isDirectory))||files.some(isZipFile);if(needOpen){ISORT.msg='Opening folders and zip files…';isRefresh()}
-  const X=await expandInvFiles(files,entries);const ok=X.files;
-  ISORT.msg=(X.zips||needOpen||X.skipped||X.bad)?`Found ${ok.length} invoice${ok.length===1?'':'s'}${X.zips?` (including ${X.zips} zip file${X.zips===1?'':'s'})`:''}${X.skipped?` · ${X.skipped} other file${X.skipped===1?'':'s'} skipped`:''}${X.bad?` · ${X.bad} zip${X.bad===1?'':'s'} couldn’t be opened`:''}.`:'';
-  const room=Math.max(0,500-ISORT.items.length-ISORT.cleared.length);if(ok.length>room){ISORT.msg=`Only ${room} more invoice${room===1?'':'s'} fit (500 at a time): download and clear the list for the rest.`;ok.length=room}
-  const items=ok.map(f=>({id:uid('is'),name:f.name||'invoice.pdf',from:f._from&&f._from!==f.name?String(f._from).slice(0,200):'',st:'wait',f}));ISORT.items.push(...items);ISORT.q.push(...items);isRefresh();
-  const one=async it=>{it.st='busy';isRefreshSoon();const J=isJob();
-    try{const hp=micHash(it.f);let t='';try{t=await micLimit(micReadFile(it.f),MIC_T.read,'Reading')}catch(e){console.error(e);try{t=await micLimit(scanText(it.f),MIC_T.read,'Reading')}catch(e2){console.error(e2)}}
-      const P=t?parseInvoiceText(t):{};it.ref=P.invoiceNo?String(P.invoiceNo).slice(0,60):'';it.date=/^\d{4}-\d{2}-\d{2}$/.test(P.date||'')?P.date:'';it.amount=num(P.totalExGst)>0?String(Math.round(num(P.totalExGst)*100)/100):'';
-      it.credit=!!P.credit;const C=t?isClassify(t,J):{v:'unsure',why:'Couldn’t read any text on it'};it.v=C.v;it.why=C.why;it.sup=t?isSupplier(t):'';if(!it.sup){const m=C.why.match(/^PO (.+?)( ·|$)/);const o=m&&J.POS.find(x=>x.po===m[1]);if(o&&o.sup)it.sup=o.sup}
-      it.hash=await hp;it.st='ok'}catch(e){console.error(e);it.st='ok';it.v='unsure';it.why='Couldn’t read this file';it.sup=it.sup||''}
-    isDups();isSweep();isRefreshSoon()};
-  const lane=async()=>{ISORT.lanes++;try{while(ISORT.q.length){const it=ISORT.q.shift();if(!ISORT.items.includes(it))continue;await one(it);await new Promise(r=>setTimeout(r,20))}}finally{ISORT.lanes--;if(!ISORT.lanes){isDups();isSweep();isRefresh()}}};
-  while(ISORT.lanes<Math.min(3,ISORT.lanes+ISORT.q.length))lane()}
-let IS_RT=null;function isRefreshSoon(ms=300){clearTimeout(IS_RT);IS_RT=setTimeout(isRefresh,ms)}
-function isRefresh(){clearTimeout(IS_RT);if(UI.view!=='orders')return;const el=document.getElementById('is_panel');if(!el){scheduleRender();return}
-  const ae=document.activeElement;if(ae&&el.contains(ae)&&ae.matches('input:not([type=file]),select,textarea')){isRefreshSoon(900);return}
-  const t=document.createElement('div');t.innerHTML=isPanel();const n=t.firstElementChild;if(n)el.replaceWith(n)}
-function isPanel(){const L=ISORT.items,open=ISORT.open;const J=isJob();const busy=L.filter(it=>it.st!=='ok').length,done=L.length-busy;
-  const IN=L.filter(isIn),UN=L.filter(it=>it.st==='ok'&&!it.dup&&it.keep==null&&it.v==='unsure'),C=ISORT.cleared;const G=isGroups(IN);
-  const nC=k=>C.filter(it=>it.gone===k).length,cParts=[nC('other')?nC('other')+' for other jobs':'',nC('dup')?nC('dup')+' the same invoice twice':'',nC('out')?nC('out')+' you left out':''].filter(Boolean).join(' · ');
-  const nm=it=>`<button class="rowlink is-name" data-isact="view" data-v="${it.id}" title="View ${esc(it.name)}">${esc(it.name)}</button>${it.from?`<div class="hint is-from" title="${esc(it.from)}">from ${esc(it.from.replace(/[›\/][^›\/]*$/,'').trim()||it.from)}</div>`:''}`;
-  const facts=it=>`<span class="is-facts">${it.ref?`<span>Inv ${esc(it.ref)}</span>`:''}${it.date?`<span>${esc(fmtDate(it.date))}</span>`:''}${it.amount?`<span class="mono">${money2(num(it.amount))}${it.credit?' credit':''}</span>`:''}</span>`;
-  const sup=it=>`<input class="f is-sup" data-issup="${it.id}" value="${esc(it.sup||'')}" placeholder="Supplier or contractor" aria-label="Supplier of ${esc(it.name)}" list="is_sups">`;
-  const row=(it,acts,showSup)=>`<div class="is-row" data-isid="${it.id}"><div class="is-file">${nm(it)}</div>${facts(it)}<div class="is-why hint">${esc(it.gone==='dup'||it.dup?'Same invoice as '+(it.dup||'another')+': in the zip once':it.gone==='out'||it.keep===false?'You left this out':it.why||'')}</div>${showSup?sup(it):'<span></span>'}<div class="is-acts">${acts}</div></div>`;
-  const btn=(a,id,t,cls='')=>`<button class="btn ${cls}" data-isact="${a}" data-v="${id}">${t}</button>`;
-  const groups=G.map(g=>`<div class="is-grp"><div class="is-gh"><span class="is-folder" aria-hidden="true">📁</span><input class="f is-gname" data-isgrp="${esc(g.items.map(i=>i.id).join(','))}" value="${esc(g.name)}" aria-label="Folder name" title="Rename the folder (every invoice in it)"><span class="hint">${g.items.length} invoice${g.items.length===1?'':'s'}${g.total?` · ${money2(g.total)} ex GST`:''}</span></div>${g.items.map(it=>row(it,btn('out',it.id,'Leave out','ghost'),true)).join('')}</div>`).join('');
-  const sups=[...new Set(G.map(g=>g.name))];
-  return `<div class="panel mic is-panel" data-isdrop="1" id="is_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-isact="tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Sort invoices">${open?'▾':'▸'}</button>Sort invoices for this job${L.length?` <span class="tag">${L.length}</span>`:''}</h3>
-    ${open?`<p class="hint" style="margin:2px 0 0">Drop a pile of invoices: PDFs, photos, whole folders or zip files. Each one is read on this device to see if it’s for ${esc(J.code||'this job')}: ${[J.POS.length?'its PO numbers':'',J.code?'the job number':'',J.addr.length?'the site address':'',J.nm.length?'the job’s name':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' or $1')||'its PO numbers and job number'}. The ones for this job are sorted into a folder per supplier or contractor, ready to download as one zip. Invoices for other jobs and second copies are cleared from the list as they’re read. Nothing is uploaded or added to the orders.</p>`:''}</div>
-    <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-ispick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is read">Choose folder<input type="file" data-ispick="1" webkitdirectory directory multiple hidden></label></span></div>
-    ${open?(L.length?`<div class="mic-sum hint" role="status">${busy?`Reading… ${done} of ${L.length} done · `:''}<b class="mic-c-ok">${IN.length}</b> for this job in <b>${G.length}</b> folder${G.length===1?'':'s'} · <b class="mic-c-may">${UN.length}</b> not sure · <b>${C.length}</b> cleared
-      ${IN.length?`<button class="btn primary" data-isact="zip" ${busy?'title="You can download now, or wait until every invoice has been read"':''}>Download zip (${IN.length} invoice${IN.length===1?'':'s'})</button>`:''} <button class="btn ghost" data-isact="clear" title="Empty the list">Clear list</button></div>
-      ${UN.length?`<h4 class="is-h">Not sure: check these <span class="hint" style="font-weight:400">· nothing on them ties them to this job, or they mention another job too</span></h4>${UN.map(it=>row(it,btn('keep',it.id,'Keep','primary')+btn('out',it.id,'Leave out','ghost'),true)).join('')}`:''}
-      ${G.length?`<h4 class="is-h">For this job · ${G.length} folder${G.length===1?'':'s'}</h4>${groups}`:''}
-      ${busy?`<div class="hint is-wait">${L.filter(it=>it.st!=='ok').slice(0,6).map(it=>esc(it.name)).join(', ')}${busy>6?' and '+(busy-6)+' more':''}: ${busy===1?'it’s':'they’re'} being read.</div>`:''}
-      ${C.length?`<details class="is-out" ${ISORT.outOpen?'open':''} data-isout="1"><summary><b>Cleared · ${C.length}</b> <span class="hint">${esc(cParts)}: not in the list or the zip</span></summary>${C.length>1?`<div style="margin:4px 0"><button class="btn ghost" data-isact="backall">Bring them all back</button></div>`:''}${C.map(it=>row(it,btn('back',it.id,it.gone==='dup'?'Keep this copy too':'Bring back','ghost'),false)).join('')}</details>`:''}
-      <datalist id="is_sups">${sups.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`
-      :`<div class="mic-empty">Drop invoices, folders or zip files here to sort them</div>`)+(ISORT.msg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(ISORT.msg)}</p>`:''):''}
-  </div>`}
-async function isZip(btn){const L=ISORT.items.filter(isIn);if(!L.length)return;const old=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Making the zip…'}
-  try{if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');const z=new window.JSZip();const used=new Set();
-    const rows=[['Folder','File','Invoice no.','Date','Amount ex GST','Why it’s for this job','Came from']];
-    for(const g of isGroups(L)){const dir=isSafe(g.name)||'Unknown supplier';for(const it of g.items){const fn=isSafe(it.name)||'invoice.pdf';let p=dir+'/'+fn,k=2;while(used.has(p.toLowerCase()))p=dir+'/'+fn.replace(/(\.[A-Za-z0-9]{1,5})?$/,m=>` (${k++})`+m);used.add(p.toLowerCase());z.file(p,it.f);rows.push([dir,p.slice(dir.length+1),it.ref||'',it.date||'',it.amount||'',it.keep===true?'Kept by hand'+(it.why?' · '+it.why:''):it.why||'',it.from||''])}}
-    const q=c=>{c=String(c??'');return /[",\r\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c};z.file('Invoice list.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'));
-    const blob=await z.generateAsync({type:'blob',compression:'STORE'});const name=`${isSafe(S.info.job||isJob().code||'Job').replace(/\s+/g,'_')} invoices by supplier ${todayISO()}.zip`;
-    try{await (downloads||browserDownloads).save({filename:name,data:blob})}catch(e){if(!(e&&e.code==='declined'))throw e}}
-  catch(e){console.error(e);setSave('error','Could not make the zip')}finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=old}}}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-isact]');if(!b)return;const a=b.dataset.isact,it=ISORT.items.find(x=>x.id===b.dataset.v);
-  if(a==='tog'){ISORT.open=!ISORT.open;isRefresh();return}
-  if(a==='zip'){isZip(b);return}
-  if(a==='clear'){if(b.dataset.armed!=='1'&&ISORT.items.length){b.dataset.armed='1';b.textContent='Clear all '+ISORT.items.length+'?';b.classList.add('armed');setTimeout(()=>{if(b.isConnected&&b.dataset.armed==='1'){b.dataset.armed='';b.textContent='Clear list';b.classList.remove('armed')}},5000);return}
-    ISORT.items=[];ISORT.cleared=[];ISORT.q=[];ISORT.msg='';isRefresh();return}
-  const back=x=>{ISORT.cleared=ISORT.cleared.filter(y=>y!==x);x.keep=true;x.dup='';delete x.gone;ISORT.items.push(x)};
-  if(a==='back'){const x=ISORT.cleared.find(y=>y.id===b.dataset.v);if(x){back(x);isDups();isSweep();isRefresh()}return}
-  if(a==='backall'){for(const x of [...ISORT.cleared])back(x);isDups();isSweep();isRefresh();return}
-  const vit=it||ISORT.cleared.find(y=>y.id===b.dataset.v);if(a==='view'&&vit){pdfView(async()=>vit.f,vit.name);return}
-  if(a==='keep'&&it){it.keep=true;if(it.dup)it.dup='';isDups();isRefresh();return}
-  if(a==='out'&&it){it.keep=false;isDups();isSweep();isRefresh();return}});
-document.addEventListener('toggle',e=>{if(e.target&&e.target.dataset&&e.target.dataset.isout)ISORT.outOpen=e.target.open},true);
-document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return;
-  if(t.dataset.ispick){const fl=[...t.files];fl.forEach(f=>{if(f.webkitRelativePath)try{Object.defineProperty(f,'_from',{value:f.webkitRelativePath})}catch(_){}});t.value='';isFiles(fl);return}
-  if(t.dataset.issup){const it=ISORT.items.find(x=>x.id===t.dataset.issup);if(it){it.sup=t.value.trim();isDups();isSweep();setTimeout(isRefresh,0)}return}
-  if(t.dataset.isgrp){const ids=new Set(t.dataset.isgrp.split(','));const v=t.value.trim();if(!v)return;for(const it of ISORT.items)if(ids.has(it.id))it.sup=v;isDups();isSweep();setTimeout(isRefresh,0)}});
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t&&t.dataset&&(t.dataset.issup||t.dataset.isgrp)){e.preventDefault();t.blur()}});
-/* drop onto the Sort invoices panel (caught before the tab's own drop-to-file) */
-viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-isdrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('mic-on');try{e.dataTransfer.dropEffect='copy'}catch(x){}},true);
-viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-isdrop]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('mic-on')},true);
-viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-isdrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('mic-on');const E=dropEntries(e.dataTransfer);isFiles([...e.dataTransfer.files],E.some(x=>x.isDirectory)?E:null)},true);
 
 function scanDropPanel(){return `<div class="panel scan-drop" data-scandrop="1"><div class="sec-head" style="margin:0"><div><b>Drop scanned invoices here</b><p class="hint" style="margin:2px 0 0">Drop scans, PDFs or photos anywhere on this tab (not on an order) and they’re read automatically: the PO number or supplier on the document picks the order, then its lines, total, invoice number and date are filled in.</p></div>
   <label class="btn" style="cursor:pointer">Choose scans<input type="file" data-scanpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-scanpick="1" webkitdirectory directory multiple hidden></label></div>
