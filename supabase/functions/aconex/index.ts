@@ -4,7 +4,7 @@
 // policies), so the app can't read them back; only this function can. Anyone calling it must be signed in and able to see the job;
 // the scheduler calls it with the same key as the "dashpivot" function (public.dp_cron). See ax.js for the logic.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { handle, CORS, readProjects } from './ax.js';
+import { handle, CORS, readProjects, lobbyClientOk } from './ax.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? '';
 const keyFrom = (single: string, many: string): string => {
@@ -144,7 +144,7 @@ const ax = {
     const prev = await webRow(); const secret = c.clientSecret || (prev && prev.client_id === c.clientId ? prev.client_secret : '') || '';
     if (!secret) throw new Error('Enter the client secret too.');
     const r = await lobbyToken(new URLSearchParams({ grant_type: 'authorization_code', code: 'check-' + crypto.randomUUID(), redirect_uri: REDIRECT }), { client_id: c.clientId, client_secret: secret });
-    if (r.status === 401 || /invalid_client|unauthorized_client|client/i.test(String(r.j.error || ''))) throw new Error('The Oracle Lobby didn’t accept that client ID and secret' + (r.why ? ` (Oracle says: ${r.why})` : '') + '. Check it’s a Web Server Application client for Aconex.');
+    if (!lobbyClientOk(r.status, r.j)) throw new Error('The Oracle Lobby didn’t accept that client ID and secret' + (r.why ? ` (Oracle says: ${r.why})` : '') + '. Check it’s a Web Server Application client for Aconex.');
     const { error } = await server.from('ax_web').upsert({ id: 1, client_id: c.clientId, client_secret: secret, updated_at: new Date().toISOString(), updated_by: c.by }); if (error) throw error;
   },
   webClear: async () => { await server.from('ax_web').delete().eq('id', 1); },

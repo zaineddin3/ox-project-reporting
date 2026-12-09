@@ -12,6 +12,16 @@
 // Drawings added by hand (m…) and the categories people pick (_user) are written by the app itself and never touched here.
 // A job with no Aconex project picked is matched to one by its name and site address, so every new job is linked by itself.
 
+/* the Lobby's answer to a made-up sign-in code, when checking a Web Server Application client: the code is refused either way, so only an
+   answer about the client itself (invalid_client, "client authentication failed") means the client ID or secret is wrong. Oracle answers
+   a good client with 401 "Invalid or expired authorization code" (invalid_grant). */
+export function lobbyClientOk(status, j) {
+  const e = String((j && j.error) || ''), d = String((j && j.error_description) || '');
+  if (/invalid_client|unauthorized_client/i.test(e) || /client/i.test(d)) return false;
+  if (/invalid_grant/i.test(e) || /authori[sz]ation code|\bcode\b|grant/i.test(d)) return true;
+  return !(status === 401 || status === 403);
+}
+
 export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
