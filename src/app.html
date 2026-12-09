@@ -184,7 +184,7 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .dp-tbl td{vertical-align:top}.dp-tbl tr.dp-bad td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.dp-tbl tr.dp-warn td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
 .dp-map{text-decoration:none;font-size:12px}.dp-err{color:var(--bad);margin:0 0 8px;font-weight:600}.dp-msg{color:var(--good);margin:0 0 8px;font-weight:600}
 .dp-steps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.dp-tile{padding-top:12px;padding-bottom:12px}.dp-tile-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.dp-tile-txt{min-width:0;flex:1 1 240px}
-.dp-early{color:var(--warn,#a33a2a);font-weight:500}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.ax-list{margin:6px 0;padding-left:18px}.ax-acct{margin:4px 0}.ax-accts .toolbar{margin-top:6px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
+.dp-early{color:var(--warn,#a33a2a);font-weight:500}.dp-tile-txt .hint{margin-top:2px}.dp-tile .dp-msg,.dp-tile .dp-err,.dp-prog{margin:8px 0 0}.dp-pullb{white-space:nowrap}.dp-linkf{margin-top:8px}.ax-list{margin:6px 0;padding-left:18px}.dr-link{display:flex;flex-direction:column;gap:6px;border-color:var(--accent)}.dr-link-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.dr-link .dr-steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}.dr-link .dr-steps .hint{margin:2px 0 4px}.dr-link .toolbar{margin:4px 0 0}.dr-pick select{max-width:min(560px,100%)}.ax-acct{margin:4px 0}.ax-accts .toolbar{margin-top:6px}.dp-info{margin-top:8px;font-size:12.5px}.dp-info summary{cursor:pointer;color:var(--accent);font-weight:600}
 .site-time.dp-nosign{box-shadow:inset 3px 0 0 var(--bad);border-radius:6px}
 /* on a phone each person is a small card instead of a wide table */
 @media (max-width:640px){.dp-card .tw{overflow:visible;max-height:none}.dp-tbl thead{display:none}.dp-tbl,.dp-tbl tbody{display:block;width:100%}
@@ -9546,12 +9546,13 @@ const axSig=()=>axAccts().map(a=>a.id+':'+a.n+':'+(a.err?1:0)).join('|');
 function axLoginDone(ok,txt){const L=AXC.login;if(!L)return;clearInterval(L.t);AXC.login=null;try{if(L.w&&!L.w.closed)L.w.close()}catch(e){}
   if(!ok){AXC.loginErr=txt||'Aconex sign-in didn’t finish.';render();return}
   AXC.prj={};AXC.loginErr='';AXC.loginMsg=txt;render();
-  const A=drAx();if(UI.view==='drawings'&&L.pid===PID&&!drSet().off&&(!A||!A.ax||A.need==='pick'||A.err))axSync(false)}
+  /* the job's project is chosen next (Connect to Aconex, step 2); a job already linked that couldn't be read is tried again */
+  const A=drAx(),T=drSet();if(UI.view==='drawings'&&L.pid===PID){if(T.ax&&T.ax.id&&!T.off&&A&&A.err)axSync(false);else axProjects(true)}}
 async function axLogin(){if(AXC.login)return;AXC.loginErr='';AXC.loginMsg='';
   /* the window opens straight away (so it isn't blocked), then goes to the Oracle sign-in once the server has made the link */
   let w=null;try{w=window.open('','ox_aconex','width=520,height=760')}catch(e){}
   try{if(w)w.document.write('<p style="font:16px system-ui;margin:24px">Opening the Aconex sign-in…</p>')}catch(e){}
-  const pid=PID;AXC.login={pid,w,sig:axSig(),t0:Date.now()};render();
+  const pid=PID;AXC.login={pid,w,sig:axSig(),t0:Date.now()};AXC.first=AXC.first||{};AXC.first[pid]=1;render();
   let d;try{d=await axCall({action:'login'},pid)}catch(e){try{w&&w.close()}catch(x){}AXC.login=null;AXC.loginErr=dpErrMsg(e);render();return}
   if(w&&!w.closed){try{w.location.href=d.url}catch(e){AXC.login.url=d.url}}else AXC.login.url=d.url;
   render();
@@ -9594,7 +9595,7 @@ function axAcctHtml(ro){const a=AXC.st||{};const admin=axAdmin();const L=AXC.acc
     <p class="hint" style="margin:0">Each job’s drawings are read from its Aconex project with whichever signed-in account is on that project, so sign in with every Aconex account between you that covers a job. If your Oracle login has more than one Aconex account, Oracle asks which one; sign in again for each.</p>
     ${a.main?`<p class="hint" style="margin:0">Also used: the app’s own Aconex connection (set up by an admin).</p>`:''}
     ${rows?`<ul class="ax-list">${rows}</ul>`:''}
-    ${a.web?'':admin?(AXC.webOpen?axWebForm():`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in</button></div>`)+AXW_HOW(a.redirect):'<p class="hint" style="margin:0">Aconex sign-in isn’t set up yet. Ask an admin to set it up here (Drawings → Aconex accounts).</p>'}
+    ${a.web||ro?'':(AXC.webOpen?axWebForm():`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`)+AXW_HOW(a.redirect)}
     <div class="toolbar">${btn}${a.web&&admin&&!ro?`<button class="btn ghost" data-dr="web-open">${AXC.webOpen?'Cancel':'Sign-in client'}</button>`:''}</div>
     ${a.web&&admin&&AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):''}
     ${L2&&L2.url?`<p class="dp-early">Your browser blocked the sign-in window. <a href="${esc(L2.url)}" target="_blank" rel="noopener">Open the Aconex sign-in</a>, then come back here.</p>`:L2?'<p class="hint" role="status">Sign in to Aconex in the window that opened; this page picks it up by itself.</p>':''}
@@ -9708,11 +9709,41 @@ function drSetHtml(){const A=drAx()||{};const T=drSet();const C=axProjects();con
     <label class="dr-sl">Also count drawing numbers starting with <input class="f" id="dr_pre" value="${esc(T.pre||'')}" placeholder="e.g. E-, EL (optional)" autocomplete="off" spellcheck="false"></label>
     <label class="chk"><input type="checkbox" id="dr_types"${T.types==='all'?' checked':''}> Include other documents too (specifications, schedules, reports)</label>
     <div class="toolbar"><button class="btn primary" data-dr="set-save"${AXC.busy?' disabled':''}>Save and sync</button><button class="btn ghost" data-dr="set-x">Cancel</button></div></div>`}
+/* ---------- Connect a job to Aconex: the job's PM signs in with their own Aconex login and chooses the job's Aconex project; from then on
+   it syncs by itself (every hour, and whenever the tab is opened). Oracle needs Project Reporting registered once for Oxford (a Lobby
+   Admin, about 5 minutes); whoever is first does it from here, so there's no central admin. ---------- */
+function drLinkHtml(){const a=AXC.st||{};const me=window.__me||{};const list0=axAccts();const T=drSet();const A=drAx()||{};const L=AXC.login;
+  const job=esc(S.info.job||PROJ[PID]?.name||'this job');const mine=x=>!!(me.email&&(x.by===me.email||x.email===me.email));
+  const accts=list0.map(x=>`<li>${mine(x)?'<b>You</b>: ':''}${esc(x.label||x.email||'Aconex account')} · ${x.n} project${x.n===1?'':'s'}${x.err?` <span class="dp-err">${esc(x.err)}</span>`:''}</li>`).join('');
+  const have=list0.length||a.main||a.configured;const C=have?axProjects():null;const list=(C&&C.list)||[];const sg=C&&C.suggest;const sug=String((sg&&typeof sg==='object'?sg.id:sg)||'');
+  const cur=UI.drPick&&list.some(p=>p.id===UI.drPick)?UI.drPick:(T.ax&&T.ax.id)||(A.ax&&A.ax.id)||sug||'';
+  const ord=[...list].sort((x,y)=>(y.id===sug)-(x.id===sug)||String(x.name).localeCompare(String(y.name)));
+  const s1=!a.web
+    ?`<p class="hint">First time for Oxford only: Oracle needs Project Reporting registered once with Oxford’s Oracle Lobby. It takes about 5 minutes and needs someone who’s a Lobby Admin. After that, everyone just signs in here.</p>${AXC.webOpen?axWebForm()+AXW_HOW(a.redirect):`<div class="toolbar"><button class="btn primary" data-dr="web-open">Set up Aconex sign-in for Oxford</button></div>`}`
+    :`${accts?`<ul class="ax-list">${accts}</ul>`:''}<div class="toolbar"><button class="btn${list0.some(mine)?'':' primary'}" data-dr="ax-login"${L?' disabled':''}>${L?'Waiting for the Aconex sign-in…':list0.some(mine)?'Sign in with another Aconex account':'Sign in with Aconex'}</button></div>`;
+  const s2=!have?`<p class="hint">Once you’re signed in, the projects your Aconex account can see show here.</p>`
+    :C&&C.loading?`<p class="hint">Reading the projects your Aconex account can see…</p>`
+    :C&&C.err?`<p class="dp-err">${esc(C.err)}</p>`
+    :!list.length?`<p class="hint">The signed-in Aconex accounts can’t see any projects. Sign in with the account that’s on this job’s Aconex project.</p>`
+    :`<div class="toolbar dr-pick"><select class="f" id="dr_pick" aria-label="This job’s Aconex project"><option value="">Choose the Aconex project…</option>${ord.map(p=>`<option value="${esc(p.id)}"${p.id===cur?' selected':''}>${esc(p.name)}${p.short&&p.short!==p.name?` (${esc(p.short)})`:''}${p.id===sug?' · best match':''}${p.acct?` · via ${esc(p.acct)}`:''}</option>`).join('')}</select><button class="btn primary" data-dr="pick-save"${AXC.busy?' disabled':''}>Save and sync</button></div>
+      <p class="hint">Not on Aconex? <button class="rowlink" data-dr="pick-off">This job isn’t on Aconex</button></p>`;
+  return `<div class="panel dr-link" role="group" aria-label="Connect this job to Aconex"><div class="dr-link-h"><b>Connect ${job} to Aconex</b>${UI.drLinkOpen?'<button class="btn ghost" data-dr="link-x">Cancel</button>':''}</div>
+    <ol class="dr-steps"><li><b>Sign in to Aconex</b> with your own Aconex login: the one that’s on this job’s Aconex project.${s1}</li>
+    <li><b>Choose this job’s Aconex project.</b>${s2}</li>
+    <li><b>That’s it.</b> The drawings come in straight away, then sync by themselves every hour and whenever this tab is opened. Nobody else needs to do anything.</li></ol>
+    ${AXC.loginErr?`<p class="dp-err" role="alert">${esc(AXC.loginErr)}</p>`:''}${AXC.loginMsg?`<p class="dp-msg" role="status">${esc(AXC.loginMsg)}</p>`:''}${AXC.webErr&&!AXC.webOpen?`<p class="dp-err" role="alert">${esc(AXC.webErr)}</p>`:''}
+    ${axAdmin()?`<p class="hint" style="margin:2px 0 0"><button class="rowlink" data-dr="api-open">${a.main?'The shared Aconex connection (admin)':'Or connect one shared Aconex account for everyone (User-Bound Integration, admin)'}</button></p>`:''}</div>`}
+async function axPickSave(){const pid=PID;const v=(document.getElementById('dr_pick')||{}).value||UI.drPick||'';if(!v){AXC.loginErr='Choose the job’s Aconex project first.';render();return}
+  const C=AXC.prj[pid]||{};const p=(C.list||[]).find(x=>x.id===v)||{};AXC.err='';AXC.loginErr='';AXC.loginMsg='';AXC.mpid=pid;AXC.busy=pid;render();
+  try{await axCall({action:'set',ax:{id:v,name:p.name||''},off:false},pid);AXC.busy='';UI.drLinkOpen=false;UI.drPick=''}catch(e){AXC.busy='';AXC.err=dpErrMsg(e);render();return}
+  axSync(false)}
+async function axPickOff(){const pid=PID;AXC.err='';AXC.mpid=pid;try{await axCall({action:'set',off:true},pid);UI.drLinkOpen=false;AXC.msg='This job won’t be synced with Aconex. Change that under Aconex settings.'}catch(e){AXC.err=dpErrMsg(e)}render()}
 function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint dr-st">${A&&A.ax?`From Aconex (${esc(A.ax.name||'')})${A.ok?', synced '+esc(dpWhen(A.ok)):''}. `:''}The server syncs the drawings with Aconex by itself about every hour; to sync now or change the Aconex settings, use the website or desktop app.</p>`}
   if(!axOk())return `<p class="hint dr-st">Aconex is synced by the Oxford Project Reporting server, which this copy of the app can’t reach.</p>`;
   const a=axStatus();const admin=axAdmin();const A=drAx();const busy=AXC.busy===PID;
   const form=AXC.apiOpen&&admin?axApiForm():'';const amsg=AXC.apiMsg?`<p class="dp-msg">${esc(AXC.apiMsg)}</p>`:'';
   if(!a||(a.loading&&!('configured' in a)))return `<p class="hint dr-st">Checking the Aconex connection…</p>`;
+  {const T0=drSet();if(!ro&&!busy&&!T0.off&&(UI.drLinkOpen||!(T0.ax&&T0.ax.id)&&(!A||!A.ax||A.need==='pick'||(A.err&&!A.n))))return drLinkHtml()+amsg+form+(UI.drSetOpen?drSetHtml():'')}
   if(!a.configured)return `<div class="panel dr-ax"><b>Aconex isn’t connected yet</b><p class="hint" style="margin:0">Sign in with an Aconex account below and the server reads each job’s latest drawings from the builder’s Aconex project by itself, sorts them here and keeps their PDFs. Until then, add drawing PDFs here with <b>Add PDFs</b>.</p></div>`
     +axAcctHtml(ro)+(admin?`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="api-open">Or connect one shared Aconex account (User-Bound Integration)</button></p>${form}`:'')+amsg;
   const T=drSet();let line='';
@@ -9720,7 +9751,7 @@ function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint
   else if(T.off)line=`<p class="hint dr-st">This job is set as not on Aconex, so it isn’t synced.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`;
   else if(A&&A.need==='pick')line=`<p class="dp-early dr-st">Couldn’t tell which Aconex project is this job’s${A.cands&&A.cands.length?` (closest: ${A.cands.slice(0,3).map(c=>esc(c.name)).join(', ')})`:' (none of the signed-in Aconex accounts has a project with a similar name)'}.${ro?'':` <button class="btn" data-dr="set-open">Pick the Aconex project</button>${a.web?` <button class="btn" data-dr="ax-login"${AXC.login?' disabled':''}>Sign in with another Aconex account</button>`:''}`}</p>`;
   else if(A&&A.ax){const pd=(A.have||0)+(A.need||0)+(A.big||0);const all=A.scope==='all';
-    line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${all?`${A.n||0} drawing${A.n===1?'':'s'} across every discipline, ${A.nel||0} electrical`:`${A.n||0} electrical drawing${A.n===1?'':'s'}`}${pd?` · ${A.have||0} of ${pd} electrical PDFs downloaded`:''}${all?' (other disciplines’ PDFs download when opened)':''}. New drawings and disciplines come in by themselves (every hour, and when this tab is opened), or press Sync with Aconex.${ro?'':' <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
+    line=`<p class="hint dr-st">From Aconex project <b>${esc(A.ax.name||A.ax.id)}</b> (${A.ax.how==='picked'?'picked for this job':'found by the job’s name'})${A.ok?` · synced ${esc(dpWhen(A.ok))}`:''} · ${all?`${A.n||0} drawing${A.n===1?'':'s'} across every discipline, ${A.nel||0} electrical`:`${A.n||0} electrical drawing${A.n===1?'':'s'}`}${pd?` · ${A.have||0} of ${pd} electrical PDFs downloaded`:''}${all?' (other disciplines’ PDFs download when opened)':''}. New drawings and disciplines come in by themselves (every hour, and when this tab is opened), or press Sync with Aconex.${ro?'':' <button class="rowlink" data-dr="link-open">Change Aconex project</button> · <button class="rowlink" data-dr="set-open">Aconex settings</button>'}</p>`
       +(A.part?`<p class="hint dr-st">Aconex didn’t send every document in time${A.q==='all'?'; picking the electrical disciplines under Aconex settings makes it quicker':''}, so some may be missing until the next sync.</p>`:'')
       +(A.kept?`<p class="dp-early dr-st">${A.kept} drawing${A.kept===1?' wasn’t':'s weren’t'} in Aconex’s answer this time but ${A.kept===1?'is':'are'} kept, in case Aconex sent a short list.</p>`:'')}
   else line=`<p class="hint dr-st">Not synced with Aconex yet. The server finds this job’s Aconex project by its name and site address and syncs it by itself within the hour${ro?'':', or press Sync with Aconex now'}.</p>`;
@@ -9728,12 +9759,13 @@ function drAxHtml(ro){if(window.__mcpMode){const A=drAx();return `<p class="hint
   return line+err+`<p class="hint dr-st" style="margin-top:0"><button class="rowlink" data-dr="acct-open">Aconex accounts (${axAccts().length+(a.main?1:0)})</button>${admin?` · <button class="rowlink" data-dr="api-open">Shared Aconex connection</button>`:''}</p>`
     +(UI.drAcctOpen||AXC.login||AXC.loginErr||AXC.loginMsg?axAcctHtml(ro):'')+amsg+form+(UI.drSetOpen&&!ro?drSetHtml():'')}
 V.drawings=()=>{if(!S.dreg)S.dreg={};if(!UI.drBy){try{UI.drBy=localStorage.getItem('ox_dr_by2')||'dc'}catch(e){UI.drBy='dc'}}if(!DR_BY[UI.drBy])UI.drBy='dc';
-  UI.drShut=UI.drShut||new Set();UI.drMore=UI.drMore||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;AXC.delArm=''}
+  UI.drShut=UI.drShut||new Set();UI.drMore=UI.drMore||new Set();UI.drKeys1=[];if(AXC.pid!==PID){AXC.pid=PID;UI.drMenu=null;UI.drSetOpen=false;UI.drLinkOpen=false;UI.drPick='';AXC.delArm=''}
   const ro=roView('drawings');const all=drRows();const live=all.filter(r=>!r.hide);const nHid=all.length-live.length;if(UI.drShow==='hidden'&&!nHid)UI.drShow='all';
   const discs=[...new Set(live.map(r=>r.disc).filter(Boolean))].sort(drCmpDisc);if(UI.drDisc&&UI.drDisc!=='~el'&&!discs.some(d=>itpKey(d)===UI.drDisc))UI.drDisc='';
   const vis=drVisible(all);const nFresh=live.filter(r=>r.fresh).length;const nPdf=live.filter(r=>r.file&&r.file.id).length;const nEl=live.filter(r=>r.el).length;
   const A=drAx();const conf=axOk()&&AXC.st&&AXC.st.configured;const busy=AXC.busy===PID;const T=drSet();
-  /* a job never synced with Aconex: its first sync starts by itself when the tab is opened (after that the server syncs every hour) */
+  /* a job never synced with Aconex: its first sync starts by itself when the tab is opened (after that the server syncs every hour);
+     not when someone has just signed in from the Connect to Aconex steps: they choose the job's project next */
   AXC.first=AXC.first||{};if(conf&&!ro&&!T.off&&!A&&!AXC.busy&&!AXC.first[PID]){AXC.first[PID]=1;setTimeout(()=>axSync(),0)}
   /* opened and the last sync is 20 minutes old or more: check Aconex now, so new drawings and new disciplines show straight away */
   AXC.fresh=AXC.fresh||{};if(conf&&!ro&&!T.off&&A&&A.ax&&!AXC.busy&&!(Date.now()-(AXC.fresh[PID]||0)<20*60e3)&&!(Date.now()-Date.parse(A.ok||A.at||0)<20*60e3)){AXC.fresh[PID]=Date.now();setTimeout(()=>axSync(true),0)}
@@ -9776,10 +9808,14 @@ document.addEventListener('click',e=>{if(UI.view!=='drawings'||!e.target.closest
   if(a==='acct-tog'){AXC.accts=AXC.accts||{};AXC.accts[v]=!AXC.accts[v];render();return}
   if(a==='acct-del'){axAcctDel(v);return}
   if(a==='web-open'){AXC.webOpen=!AXC.webOpen;AXC.webErr='';render();return}
+  if(a==='link-open'){UI.drLinkOpen=!UI.drLinkOpen;if(UI.drLinkOpen){AXC.prj={};axStatus(true);axProjects(true)}render();return}
+  if(a==='link-x'){UI.drLinkOpen=false;UI.drPick='';render();return}
   if(a==='web-save'){axWebSave();return}
   if(a==='api-clear'){axApiClear();return}
   if(roView('drawings'))return;
   if(a==='sync'){axSync(false);return}
+  if(a==='pick-save'){axPickSave();return}
+  if(a==='pick-off'){axPickOff();return}
   if(a==='set-open'){UI.drSetOpen=!UI.drSetOpen;if(UI.drSetOpen)axProjects(true);render();return}
   if(a==='set-x'){UI.drSetOpen=false;render();return}
   if(a==='set-save'){axSaveSet();return}
@@ -9791,11 +9827,12 @@ document.addEventListener('change',e=>{if(UI.view!=='drawings')return;const t=e.
   if(t.id==='dr_files'){const fs=[...(t.files||[])];t.value='';if(fs.length)drUpload(fs);return}
   if(t.id==='dr_by'){UI.drBy=DR_BY[t.value]?t.value:'dc';try{localStorage.setItem('ox_dr_by2',UI.drBy)}catch(x){}UI.drShut=new Set();render();return}
   if(t.id==='dr_disc'){UI.drDisc=t.value;render();return}
+  if(t.id==='dr_pick'){UI.drPick=t.value;return}
   if(t.id==='dr_show'){UI.drShow=t.value;render();return}
   if(t.id==='dr_stat'){UI.drStat=t.value;render();return}});
 document.addEventListener('input',e=>{if(UI.view!=='drawings')return;const t=e.target;if(!t)return;
   if(t.id==='dr_q'){UI.drQ=t.value;clearTimeout(AXC.qt);AXC.qt=setTimeout(render,220);return}
-  if(/^ax_(id|secret|user|site)$/.test(t.id||''))AXC.draft[t.id]=t.value});
+  if(/^axw?_(id|secret|user|site)$/.test(t.id||''))AXC.draft[t.id]=t.value});
 document.addEventListener('keydown',e=>{if(UI.view!=='drawings')return;const t=e.target;
   if(e.key==='Enter'&&t&&t.id==='dr_cat'){e.preventDefault();const b=document.querySelector('[data-dr="cat-go"]');if(b)b.click();return}
   if(e.key==='Escape'&&UI.drMenu&&!PDFV){UI.drMenu=null;render()}});

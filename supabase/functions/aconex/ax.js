@@ -392,7 +392,11 @@ export async function handle(req, deps) {
     }
     if (act === 'acctdel') { await deps.ax.acctDel(String(b.id || ''), user, await admin()); resetCache(); return json({ ok: true }); }
     if (act === 'websave' || act === 'webclear') {
-      if (!(await admin())) return json({ error: 'Only an admin can change the Aconex sign-in client.' }, 403);
+      // no central admin: anyone on the team (not someone who only sees packages) can register Oxford's sign-in client the first time;
+      // changing or removing it after that is for an admin or whoever registered it
+      const isAd = await admin(); const cur = deps.ax.webInfo ? await deps.ax.webInfo().catch(() => null) : null;
+      const sc = isAd ? '' : await deps.scope(jwt).catch(() => '');
+      if (!isAd && (sc === 'packages' || (cur && cur.by !== user.id))) return json({ error: cur ? 'Aconex sign-in is already set up. Only an admin or whoever set it up can change it.' : 'You don’t have access to set up Aconex sign-in.' }, 403);
       if (act === 'webclear') { await deps.ax.webClear(); return json({ web: false }); }
       const clientId = String(b.clientId || '').trim().slice(0, 300), clientSecret = String(b.clientSecret || '').trim().slice(0, 500);
       if (!clientId) return json({ error: 'Enter the client ID from the Oracle Lobby (OAuth Clients).' }, 400);

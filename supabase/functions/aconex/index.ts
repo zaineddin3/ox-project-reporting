@@ -148,8 +148,9 @@ const ax = {
     const { error } = await server.from('ax_web').upsert({ id: 1, client_id: c.clientId, client_secret: secret, updated_at: new Date().toISOString(), updated_by: c.by }); if (error) throw error;
   },
   webClear: async () => { await server.from('ax_web').delete().eq('id', 1); },
+  webInfo: async () => { const w = await webRow(); return w ? { by: String(w.updated_by || '') } : null; },
   login: async (u: { id: string; email: string }, pid: string) => {
-    const w = await webRow(); if (!w) throw new Error('Aconex sign-in isn’t set up yet. An admin adds the Lobby sign-in client first (Drawings → Aconex accounts).');
+    const w = await webRow(); if (!w) throw new Error('Aconex sign-in isn’t set up yet: it’s set up once for Oxford in the Drawings tab (Connect to Aconex, step 1).');
     await server.from('ax_login').delete().lt('created_at', new Date(Date.now() - 30 * 60000).toISOString());
     const state = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
     const { error } = await server.from('ax_login').insert({ state, user_id: u.id, user_email: u.email || '', pid }); if (error) throw error;
