@@ -323,13 +323,20 @@ export async function syncJob(deps, job, o = {}) {
     throw e;
   }
 }
+// PDFs downloaded together: up to 4 at a time, but no more than about 24 MB between them (each is held in memory while it's stored,
+// and the function only has so much), so big drawings go one or two at a time
+export function pdfBatches(list, maxBytes = 24 * 1024 * 1024, maxN = 4) {
+  const out = []; let cur = [], sum = 0;
+  for (const x of list) { const z = Math.max(1, +(x[1] && x[1].fsize) || 4 * 1024 * 1024); if (cur.length && (cur.length >= maxN || sum + z > maxBytes)) { out.push(cur); cur = []; sum = 0; } cur.push(x); sum += z; }
+  if (cur.length) out.push(cur); return out;
+}
 export async function fetchPdfs(deps, pid, prj, all, by) {
   const want = Object.entries(all).filter(([id, d]) => d && d.src === 'aconex' && id[0] !== '_' && d.axp === prj && d.el !== 0 && !(d.file && d.file.id) && !d.nopdf && !d.big)
     .sort((a, b) => String(b[1].upd || '').localeCompare(String(a[1].upd || '')) || String(a[1].no).localeCompare(String(b[1].no)));
   let err = ''; const puts = []; let stop = false;
-  for (let i = 0; i < want.length && !stop; i += 4) {
-    if (deps.now() > by) break;
-    await Promise.all(want.slice(i, i + 4).map(async ([id, d]) => {
+  for (const batch of pdfBatches(want)) {
+    if (stop || deps.now() > by) break;
+    await Promise.all(batch.map(async ([id, d]) => {
       try { const r = await storePdf(deps, pid, prj, d); puts.push({ id, data: { ...d, ...r } }); all[id] = { ...d, ...r }; }
       catch (e) { err = String((e && e.message) || e).slice(0, 200); if (e && (e.status === 401 || e.status === 403 || e.status === 429)) stop = true; }
     }));
@@ -341,7 +348,8 @@ export async function fetchPdfs(deps, pid, prj, all, by) {
 }
 
 /* ---------- by itself (the scheduler, about every hour): every job, new ones included ---------- */
-export async function runAuto(deps, budgetMs = 150000) {
+// the function is stopped at 150 seconds, so the run stops starting work well before that (a download already going can take a while)
+export async function runAuto(deps, budgetMs = 100000) {
   if (!(await deps.ax.configured())) return { skipped: 'not connected' };
   const t0 = deps.now(); const jobs = await deps.projects(); const out = []; const done = [];
   const order = await Promise.all(jobs.map(async (j) => { const D = await deps.docs.list(j.id, ['_aconex']).catch(() => ({})); return { j, at: (D._aconex && D._aconex.ok) || '' }; }));

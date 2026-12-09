@@ -172,12 +172,20 @@ const ax = {
   get: async (path: string) => { const r = await axFetch(path); return { status: r.status, text: await r.text() }; },
   // one file, read whole (up to max bytes); bigger ones are left in Aconex and streamed when opened
   pdf: async (prj: string, doc: string, max: number) => {
-    const r = await axFetch(`/api/projects/${prj}/register/${doc}`, 60000);
+    const r = await axFetch(`/api/projects/${prj}/register/${doc}`, 40000);
     if (r.status !== 200) return { status: r.status, text: await r.text().catch(() => '') };
     if (+(r.headers.get('content-length') || 0) > max) { await r.body?.cancel(); return { status: 200, tooBig: true }; }
-    const reader = r.body!.getReader(); const parts: Uint8Array[] = []; let n = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > max) { await reader.cancel(); return { status: 200, tooBig: true }; } parts.push(value); }
-    const bytes = new Uint8Array(n); let o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; }
+    // read straight into one buffer when the size is known (no second copy: the function's memory is limited)
+    const len = +(r.headers.get('content-length') || 0); const reader = r.body!.getReader(); let n = 0; let bytes: Uint8Array;
+    if (len > 0) {
+      bytes = new Uint8Array(len);
+      for (;;) { const { done, value } = await reader.read(); if (done) break; if (n + value.length > len) { await reader.cancel(); return { status: 200, tooBig: true }; } bytes.set(value, n); n += value.length; }
+      if (n < len) bytes = bytes.subarray(0, n);
+    } else {
+      const parts: Uint8Array[] = [];
+      for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > max) { await reader.cancel(); return { status: 200, tooBig: true }; } parts.push(value); }
+      bytes = new Uint8Array(n); let o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; } parts.length = 0;
+    }
     return { status: 200, bytes, name: dispName(r.headers.get('content-disposition')), type: r.headers.get('content-type') || '' };
   },
   stream: async (prj: string, doc: string, name: string) => {
