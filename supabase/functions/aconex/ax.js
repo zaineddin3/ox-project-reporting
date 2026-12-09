@@ -134,15 +134,19 @@ export function isElec(d, rule) {
 /* ---------- which Aconex project is the job's ---------- */
 const STOP = new Set('the and for with from stage stg project projects building bldg site lot level residential residences apartments apartment tower towers precinct development developments dev works job construction constructions pty ltd limited nsw vic qld act street road ave avenue highway hwy lane drive parade place way corner cnr crescent boulevard terrace close new main package early stage1 stage2 phase electrical services oxford group'.split(' '));
 const words = (s) => lc(s).replace(/\box[-\s]?\d+\b/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
-const stageOf = (s) => { const m = lc(s).match(/\b(?:stage|stg|phase|s)\s*-?\s*0*(\d{1,2})([a-z])?\b/); return m ? m[1] + (m[2] || '') : ''; };
+// a job's stage and phase, read separately ("Sanctuary Phase 5 Stage 2", "SANC PH5 Stage2", "Melrose Park S6")
+const stageOf = (s) => { const m = lc(s).match(/\b(?:stage|stg|s)\s*-?\s*0*(\d{1,2})([a-z])?\b/); return m ? m[1] + (m[2] || '') : ''; };
+const phaseOf = (s) => { const m = lc(s).match(/\b(?:phase|ph)\s*-?\s*0*(\d{1,2})([a-z])?\b/); return m ? m[1] + (m[2] || '') : ''; };
 const postOf = (s) => (String(s || '').match(/\b(\d{4})\b(?!.*\b\d{4}\b)/) || [])[1] || '';
 export function matchScore(job, p) {
   const pw = new Set([...words(p.name), ...words(p.short)]); let sc = 0;
   for (const w of new Set(words(job.name))) if (pw.has(w)) sc += 3;
   for (const w of new Set(words(job.addr))) if (pw.has(w)) sc += 1;
   const jp = postOf(job.addr); if (jp && p.postcode && jp === String(p.postcode).trim()) sc += 2;
-  const js = stageOf(job.name), ps = stageOf(p.name + ' ' + p.short);
-  if (sc && js && ps) sc += js === ps ? 3 : -4;
+  // the same stage/phase counts for, a different one against; a job naming a stage or phase the project doesn't have is no match either
+  let both = 0, jAny = false, pAny = false;
+  for (const f of [stageOf, phaseOf]) { const j = f(job.name), q = f(p.name) || f(p.short); jAny = jAny || !!j; pAny = pAny || !!q; if (sc && j && q) { both++; sc += j === q ? 3 : -4; } }
+  if (sc && !both && jAny && pAny) sc -= 4;
   return sc;
 }
 export function bestMatch(job, list) {
