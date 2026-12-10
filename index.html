@@ -83,6 +83,7 @@ body.ia-on main{padding-bottom:16px}
 body.ia-on #iaWrap{display:flex;flex-direction:column;height:calc(100dvh - 40px);min-height:520px}
 #iaWrap iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
 #iaWrap .ia-out{max-width:640px}
+#iaWrap .ia-upd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel,#fff)}
 @media (max-width:860px){body.ia-on #iaWrap{height:calc(100dvh - 120px)}.ia-link{margin:0}}
 .pgroup{display:flex;flex-direction:column;gap:2px}
 .pgroup.open{background:color-mix(in srgb,var(--rail-ink) 6%,transparent);border-radius:8px;padding:2px 0 6px}
@@ -7021,16 +7022,32 @@ const IA_URL=iaUrlFor(location.href);
 const iaFrameOk=()=>HOSTED||!(window.claude&&window.claude.use);
 const IA_IC='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>';
 const iaLink=()=>`<button class="proj ia-link${UI.ia?' cur':''}" data-ia="open" aria-current="${UI.ia?'page':'false'}" title="Invoice Approvals: read, file, check and approve supplier invoices">${IA_IC}<span class="pn">Invoice approvals</span></button>`;
+/* Invoice Approvals keeps itself up to date: invoices/ is copied from its own repository every few minutes (tools/ia_sync.py, run by
+   GitHub Actions), with the version in invoices/ox-version.json. The tab loads that version; when a newer one appears it reloads by
+   itself while the tab is closed, and while it's open offers Reload now (and reloads when it's closed), so nothing typed is lost. */
+const IAV={ver:'',want:'',t:0};
+async function iaVer(){try{const r=await fetch(IA_URL+'ox-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return '';const j=await r.json();return String((j&&(j.v||j.sha))||'').slice(0,24)}catch(e){return ''}}
+function iaLoad(v){const f=document.getElementById('iaFrame');if(!f)return;IAV.ver=v||'';IAV.want='';f.src=IA_URL+'?v='+encodeURIComponent(v||Date.now().toString(36));iaBar()}
+function iaBar(){const w=document.getElementById('iaWrap');if(!w)return;let b=w.querySelector('.ia-upd');
+  if(!(IAV.want&&IAV.want!==IAV.ver)){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.className='ia-upd';b.setAttribute('role','status');w.insertBefore(b,w.firstChild)}
+  b.innerHTML='<span>Invoice approvals has been updated.</span> <button class="btn primary" type="button" data-ia="reload">Reload it now</button> <span class="hint">Or it reloads by itself when you leave this tab.</span>'}
+async function iaCheck(){if(!document.getElementById('iaFrame'))return;const v=await iaVer();if(!v||v===IAV.ver||v===IAV.want)return;
+  IAV.want=v;if(!UI.ia)iaLoad(v);else iaBar()}
 function iaShow(on){UI.ia=!!on;document.body.classList.toggle('ia-on',UI.ia);const w=document.getElementById('iaWrap');
+  if(!UI.ia&&IAV.want&&IAV.want!==IAV.ver)iaLoad(IAV.want);
+  if(UI.ia&&w&&w.dataset.ready)iaCheck();
   if(UI.ia&&w&&!w.dataset.ready){w.dataset.ready='1';w.innerHTML=iaFrameOk()
-    ?`<iframe id="iaFrame" src="${esc(IA_URL)}" title="Invoice approvals" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
-    :`<div class="panel ia-out"><h2 style="margin:0 0 6px">Invoice approvals</h2><p class="hint" style="margin:0 0 14px">Invoice Approvals has its own sign-in and keeps its invoices in its own database. It can’t open inside this Claude page, so it opens in a new browser tab. On the website and the desktop app it opens right here.</p><a class="btn primary" href="${esc(IA_URL)}" target="_blank" rel="noopener">Open Invoice approvals ↗</a></div>`}
+    ?`<iframe id="iaFrame" title="Invoice approvals" allow="clipboard-read; clipboard-write; fullscreen"></iframe>`
+    :`<div class="panel ia-out"><h2 style="margin:0 0 6px">Invoice approvals</h2><p class="hint" style="margin:0 0 14px">Invoice Approvals has its own sign-in and keeps its invoices in its own database. It can’t open inside this Claude page, so it opens in a new browser tab. On the website and the desktop app it opens right here.</p><a class="btn primary" href="${esc(IA_URL)}" target="_blank" rel="noopener">Open Invoice approvals ↗</a></div>`;
+    if(document.getElementById('iaFrame')){iaVer().then(iaLoad);IAV.t=setInterval(iaCheck,3*60e3)}}
   try{history.replaceState(null,'',UI.ia?'#invoices':'#'+UI.view)}catch(e){}
   try{renderChrome()}catch(e){}if(UI.ia)window.scrollTo(0,0)}
 /* while it's open, the project's keyboard shortcuts (undo, redo, print the site diary) don't act on the hidden project */
 window.addEventListener('keydown',e=>{if(UI.ia&&(e.ctrlKey||e.metaKey)&&/^[zyp]$/i.test(e.key))e.stopImmediatePropagation()},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ia],[data-act]');if(!b)return;
   if(b.dataset.ia==='open'){e.preventDefault();iaShow(true);return}
+  if(b.dataset.ia==='reload'){e.preventDefault();iaLoad(IAV.want||IAV.ver);return}
   /* a project, or one of its tabs, closes it (it stays loaded for next time) */
   if(UI.ia&&b.closest('.rail')&&(b.dataset.act==='nav'||b.dataset.act==='proj'))iaShow(false)},true);
 function renderChrome(){

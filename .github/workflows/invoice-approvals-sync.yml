@@ -1,0 +1,54 @@
+name: Update Invoice Approvals
+
+# Keeps the Invoice approvals tab on the latest Invoice Approvals (github.com/stephennicolas/invoice-approval): every 10 minutes it copies
+# that repository into invoices/ with Project Reporting's additions (tools/ia_sync.py: the Project Reporting sign-in and the bridge to
+# Mass Invoice Check) and commits it if anything changed; the website then updates and open tabs load it (see iaCheck in the app).
+# If a new version can't take the additions, nothing changes and the run fails here, so the tab keeps the last version that worked.
+# Run it by hand from the Actions tab to update straight away.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/ia_sync.py'
+      - 'tools/ia-sso.js'
+      - 'tools/ia-bridge.js'
+      - '.github/workflows/invoice-approvals-sync.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: invoice-approvals-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch Invoice Approvals
+        run: git clone --depth 1 https://github.com/stephennicolas/invoice-approval "$RUNNER_TEMP/ia"
+
+      - name: Copy it in, with Project Reporting's additions
+        run: python3 tools/ia_sync.py "$RUNNER_TEMP/ia" invoices
+
+      - name: Commit if it changed
+        run: |
+          git add -A invoices
+          if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi
+          subject=$(git -C "$RUNNER_TEMP/ia" log -1 --format=%s | head -c 150)
+          sha=$(git -C "$RUNNER_TEMP/ia" rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Invoice approvals: update to $sha" -m "$subject" -m "Copied from stephennicolas/invoice-approval by the Update Invoice Approvals workflow."
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1

@@ -122,16 +122,26 @@
     }
     const emails = (t.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || []).filter(e => !/oxford/i.test(e));
     const acc = emails.filter(e => /^(accounts?|ar|admin|invoic)/i.test(e));
-    return { ...rec, supplier: suppliers ? findSupplier(t, suppliers) : null, jobs, job_match: how,
+    const out = { ...rec, supplier: suppliers ? findSupplier(t, suppliers) : null, jobs, job_match: how,
       job: jobs.length ? jobs[0] : 'Needs Review', invoice_no: findInvNo(t, fname), date: findDate(t),
-      is_credit: /CREDIT NOTE|Credit Note Number/.test(t), email: ((acc[0] || emails[0] || '') + '').replace(/\.$/, ''),
+      email: ((acc[0] || emails[0] || '') + '').replace(/\.$/, ''),
       subtotal: findAmount(t, ['Total Excl GST', 'Subtotal Ex GST', String.raw`Sub-?\s?Total:?`, 'Subtotal:?', String.raw`Sale Amt\.?:?`, String.raw`Sale Amount:?`, String.raw`^\s+.{0,100}\bTOTAL(?! AMOUNT| GST| AUD)`]),
       total: findAmount(t, ['Total incl GST', 'TOTAL AUD', String.raw`Total Amt\.?:`, String.raw`\bTOTAL:`, String.raw`\bTotal\b(?! Excl| GST| AUD)`, 'Balance Due:?', 'Amount Due:?']),
       lines: parseLines(t) };
+    out.is_credit = isCredit(t, out);
+    return out;
   }
 
   /* Rebuild column layout from PDF text pieces (pdf.js items: str, x, y, w), one page at a time.
      Returns {text, rows} where rows[k] lists the pieces on text line k, so a line can be found on the page again. */
+  // A credit: the heading says so (credit note, credit adjustment, adjustment note, credit memo...) or the totals are negative.
+  function isCredit(t, rec) {
+    if (/CREDIT NOTE|Credit Note Number/.test(t)) return true;
+    const head = t.split('\n').slice(0, 25).join('\n');
+    if (/\b(credit\s*(note|adjustment|adj\.?|memo|invoice|claim|request)|adjustment\s*(note|invoice)|tax\s*credit|credit\s*no\.?\s*:)/i.test(head)) return true;
+    const sub = rec && rec.subtotal, tot = rec && rec.total;
+    return (typeof sub === 'number' && sub < 0) || (typeof tot === 'number' && tot < 0);
+  }
   function layout(pages, tol) {
     tol = tol || 2.5;
     const out = [], rows = [];
