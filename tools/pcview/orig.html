@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress Claims</title>
+<meta name="claude:search" content="A progress claim app for an electrical contractor. It holds the claim breakup line by line, shows each building level by level on an elevation drawing shaded by what has been claimed, and links every claimed percentage to the site workings behind it. Pages down the side follow the claim and the spreadsheet tabs; a printable report explains the claim.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="brand/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm office tool in the Oxford family, plain and exact; good to talk through with a site manager
+   IDEA: the builder's elevation drawing with each level shaded as it is claimed, backed by the workings
+   PICTURE: Buildings A, B and C over the lower floors; gold marks what moves this claim
+   COLOUR and TYPE: Oxford white strip, green rail, gold rule; Cinzel title, Space Grotesk + Inter
+   LAYOUT: strip on top, green side menu like the other apps, page on the right; menu goes across the top on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b140f);--ink:light-dark(#111a14,#e6efe8);--mute:light-dark(#56635a,#9db0a3);--line:light-dark(#dbe6d7,#22342a);--zone:light-dark(#eff6ea,#112019);--cob:light-dark(#16794b,#3fae72);--empty:light-dark(#e2eadf,#1d2c23);--gold:#d4b800;--goldI:light-dark(#6b5a00,#f1dc6a);--ok:light-dark(#dff5e3,#123020);--okI:light-dark(#11612a,#7fdc98);--new:light-dark(#fff3cc,#33290c);--newI:light-dark(#7a5800,#f3cf62);--bad:light-dark(#ffe1e1,#3a1518);--badI:light-dark(#a3121b,#ff9aa0);--rail:#0f3d27}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.15;font-weight:600}
+h2{font-size:clamp(22px,2.6vw,28px)}h3{font-size:18px;color:var(--cob);margin:0 0 8px}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:14px;position:relative;white-space:nowrap;text-decoration:none;color:inherit}
+.btn:hover{background:var(--zone)}.btn.pri{background:var(--cob);color:#fff;border-color:var(--cob)}.btn.sm{min-height:32px;padding:0 10px;font-size:13px}.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}.pill.ok{background:var(--ok);color:var(--okI)}.pill.new{background:var(--new);color:var(--newI)}.pill.bad{background:var(--bad);color:var(--badI)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.strip{background:#fff;color:#111a14;padding:10px max(2.5vw,14px);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;border-bottom:6px solid #16794b;box-shadow:inset 0 -3px 0 #dfc914}
+.brand{display:flex;align-items:center;gap:14px}.brand .em{height:58px;width:auto}.brand .wm{height:40px;width:auto}.brand .ttl{border-left:2px solid #6fac3e;padding-left:14px}
+@media(max-width:760px){.brand .wm{display:none}.brand .em{height:46px}}
+.strip h1{font:700 clamp(20px,2.6vw,28px)/1.1 Cinzel,Georgia,serif;color:#16794b;letter-spacing:.02em}
+.strip p{margin:3px 0 0;color:#56635a;font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.strip .btn{background:#fff;color:#16794b;border:2px solid #16794b;min-height:36px;padding:0 12px;font-size:13px}.strip .btn:hover{background:#eff6ea}
+#saved{font-size:12px;color:#56635a;width:100%;text-align:right}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);align-items:start}
+.rail{background:var(--rail);color:#d7e7dc;position:sticky;top:0;height:100vh;overflow-y:auto;padding:16px 10px 24px}
+.rail h4{margin:16px 10px 6px;font:600 11px/1 Inter,sans-serif;color:#9fc3ab;letter-spacing:.04em}
+.rail a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;color:inherit;text-decoration:none;font-size:14px}
+.rail a:hover{background:rgba(255,255,255,.08)}.rail a[aria-current=page]{background:#fff;color:#16794b;font-weight:600;box-shadow:inset 3px 0 0 #dfc914}
+.rail .cnt{background:#dfc914;color:#3a3200;border-radius:99px;font-size:11px;font-weight:700;padding:0 7px}
+@media(max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}.rail{height:auto;position:sticky;top:0;z-index:20;display:flex;gap:2px;overflow-x:auto;padding:6px 8px}.rail h4{display:none}.rail a{flex:none;white-space:nowrap}}
+</style>
+<header class="strip">
+  <div class="brand"><img class="em" src="brand/emblem.png" alt=""><img class="wm" src="brand/wordmark.png" alt="Oxford Electrical Group"><div class="ttl"><h1>Progress Claims</h1><p id="sub">No claim loaded</p></div></div>
+  <div class="tools">
+    <button class="btn" type="button" data-act="print">Print report</button>
+    <button class="btn" type="button" data-act="backup">Save backup</button>
+    <label class="btn" tabindex="0">Open backup<input type="file" id="fJson" accept=".json,application/json"></label>
+    <div id="saved">Saved in this browser.</div>
+  </div>
+</header>
+<div class="shell">
+<nav class="rail" id="rail" aria-label="Pages"></nav>
+
+<style>
+main{padding:22px max(2.5vw,14px) 60px;max-width:1500px}
+.head{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:18px}
+.head p{margin:4px 0 0;color:var(--mute);font-size:14px;max-width:760px}
+.head .big{font:600 clamp(24px,3vw,34px)/1 "Space Grotesk",sans-serif;color:var(--cob);text-align:right}.head .big small{display:block;font:500 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.figs>div,.figs>a{background:var(--zone);padding:12px 14px;color:inherit;text-decoration:none}.figs>a:hover{background:var(--ok)}
+.figs b{display:block;font:600 clamp(17px,1.6vw,22px)/1.15 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}.figs span{color:var(--mute);font-size:12px}
+.figs .lead{background:var(--cob);color:#fff}.figs .lead span{color:#d8efe0}.figs .lead b{font-size:clamp(20px,2.2vw,28px)}.figs.three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:520px){.figs.three{grid-template-columns:minmax(0,1fr)}}
+.figs .gold{background:var(--new)}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-bottom:20px}
+.two{display:grid;gap:20px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-bottom:20px;align-items:start}@media(max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}.box.top{border-top:6px solid var(--cob)}.box.warn{border-top:6px solid var(--gold)}
+.bar{height:9px;border-radius:5px;background:var(--empty);overflow:hidden;min-width:50px}.bar i{display:block;height:100%;background:var(--cob)}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:5px 0;font-size:14px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--bg)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}tr.tot td{font-weight:600;border-top:3px solid var(--ink)}tr.moved td{background:var(--new)}
+.scroll{overflow-x:auto}
+input.f,select.f,textarea.f{min-height:36px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:var(--bg);font-size:15px;width:100%}
+input.f.inp,textarea.f.inp{background:var(--new)}input.f:hover,textarea.f:hover{border-color:var(--cob)}
+input.f[data-t=num],input.f[data-t=pct],input.f[data-t=money]{text-align:right;font-variant-numeric:tabular-nums}
+input.f.w5{width:5.5em}input.f.w6{width:6.5em}input.f.w8{width:8.5em}input.f.w10{width:10em}textarea.f{padding:8px;min-height:64px}
+.ck{width:22px;height:22px;accent-color:var(--cob);cursor:pointer;vertical-align:middle}
+.x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px;min-width:32px;min-height:32px;border-radius:6px}.x:hover{background:var(--zone);color:#d1242f}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.chips button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:13px}
+.chips button[aria-pressed=true]{background:var(--cob);color:#fff;border-color:var(--cob)}
+.wk{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;margin-top:3px}
+.wk b{font-variant-numeric:tabular-nums}.wk.diff b{color:var(--badI)}
+.empty{text-align:center;padding:60px 16px}.empty p{max-width:560px;margin:10px auto 18px;color:var(--mute)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px;margin-bottom:12px}.kv label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.lvcols{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.lvcols.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,620px),1fr))}
+.cgrid th,.cgrid td{text-align:center}.cgrid th:first-child,.cgrid td:first-child{text-align:left}.cgrid input.f{display:block;margin:0 auto;text-align:center!important}.feeds{font-size:12px;color:var(--mute);margin:4px 0 10px}.feeds a{color:var(--cob)}#view a:not(.btn):not(.row):not(.sec):not(.pill){color:var(--cob)}
+</style>
+<main id="view"></main>
+</div>
+
+<style>
+.fig{position:relative;height:clamp(460px,66vh,720px)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig rect.lv{cursor:pointer}.fig rect.lv:hover{stroke:var(--ink);stroke-width:1.5}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;margin-top:8px;color:var(--mute)}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--bg);cursor:pointer;font-size:12px;text-align:left;min-width:120px}
+.tile b{display:block;font-size:13px}.tile .bar{margin-top:4px;height:6px}.tile.moved{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}.tile[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.panel{}.sechead{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;width:100%;padding:12px 16px;cursor:pointer}.sechead:hover{background:var(--zone)}.sechead:focus-visible{outline:3px solid var(--cob)}.sechead .tw{color:var(--cob);width:1em}.sechead .nm{flex:1 1 320px;font-weight:600}.sechead .sm{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}.sechead .sm b{color:var(--ink)}.two.sv>.box{position:sticky;top:12px}.two.sv{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}@media(max-width:1100px){.two.sv{grid-template-columns:minmax(0,1fr)}.two.sv>.box{position:static}}.meta{font-size:12px;color:var(--mute);margin-top:2px}
+.lvhead{display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap}
+.unitgrid td,.unitgrid th{text-align:center;padding:3px}.unitgrid td:first-child,.unitgrid th:first-child{text-align:left}
+@media print{
+  @page{size:A4 landscape;margin:10mm}.strip{padding:4px 8px;border-bottom-width:4px}.brand .em{height:40px}.brand .wm{height:28px}.rep .head{margin-bottom:8px}.rep .head p{font-size:11px}.rep>.box,.rep>.two{margin-bottom:10px!important}.rep>.box{break-inside:auto}.rep>.box.figbox{break-inside:avoid}.rep .row{padding:3px 0}.rep .two{grid-template-columns:1fr 1fr!important}.lt td,.lt th{font-size:10px;padding:3px 4px}.lt tr{break-inside:avoid}.head .big{font-size:24px}.fig{height:430px!important}
+  .strip .tools,.rail,.noprint{display:none!important}.shell{display:block}main{padding:0;max-width:none}
+  .box{break-inside:avoid;border-color:#ccc}body{font-size:12px}.fig{height:520px}
+  input.f{border:0;background:none!important;padding:0}
+}
+</style>
+
+<script>
+// Progress claim engine: claim breakup (as in Payapps / Project Reporting),
+// workings from the Progress Claim spreadsheet tabs, and how each workings
+// figure supports a claim line.
+const TOWERS = [{ id: 'A', levels: 23 }, { id: 'B', levels: 7 }, { id: 'C', levels: 22 }];
+const BASE = ['UG', 'LG', 'B1', 'B2', 'B3'];
+const ZONES = ['A', 'B', 'C'];
+const LL_LEVELS = [['B3', 'Basement 3'], ['B2', 'Basement 2'], ['B1', 'Basement 1'], ['LG', 'Lower Ground'], ['UG', 'Upper Ground']];
+const STAGES = [['rough', 'Rough in'], ['fit', 'Fit off'], ['db', 'DB installed'], ['test', 'Tested'], ['submains', 'Unit submains'], ['nbn', 'NBN conduit'], ['intercom', 'Intercom']];
+const TRADES = [
+  ['deck', 'Deckwork', /^deckwork/i],
+  ['temps', 'Temporary services', /temporary services/i],
+  ['apt', 'Apartments', /apartment (rough|fit)|apartment dbs/i],
+  ['lobby', 'Lobbies & common areas', /lobby|communal/i],
+  ['rough', 'Rough in', /^rough in/i],
+  ['fit', 'Fit off', /^fit off/i],
+  ['submains', 'Submains & mains', /submains|consumer mains|busduct/i],
+  ['light', 'Lighting', /lighting|led strips|ceiling fans/i],
+  ['boards', 'Boards & metering', /switchboard|meter panel|distribution boards|mdbs|metering|ems/i],
+  ['contain', 'Containment & trays', /containment|cable tray/i],
+  ['security', 'Security & access', /security/i],
+  ['fire', 'Fire rating', /fire rating/i],
+  ['other', 'Design, prelims & other', /.*/]
+];
+const tradeOf = desc => TRADES.find(t => t[2].test(desc))[0];
+const r2 = x => Math.round((+x || 0) * 100) / 100;
+const num = x => { const n = parseFloat(x); return isFinite(n) ? n : 0; };
+
+function parseSec(name) {
+  const m = String(name).match(/^\s*([\d.]+)\s+(.*?)\s*(?:\(([^)]*)\))?\s*$/) || [];
+  const code = m[1] || '', title = m[2] || name, area = m[3] || '';
+  const b = area.match(/Building\s+([A-Z])/i);
+  let lv = 'OTHER';
+  if (/temporary services/i.test(title)) lv = 'TEMP';
+  else if (/\bems\b|metering/i.test(title)) lv = 'EMS';
+  else if (/general items/i.test(title)) lv = 'GEN';
+  else if (/additional/i.test(title)) lv = 'ADD';
+  else if (/cable tray/i.test(title)) lv = 'TRAY';
+  else if (/^basement\s*(\d)/i.test(title)) lv = 'B' + title.match(/^basement\s*(\d)/i)[1];
+  else if (/^lower ground/i.test(title)) lv = 'LG';
+  else if (/^upper ground/i.test(title)) lv = 'UG';
+  else if (/^level\s*(\d+)/i.test(title)) lv = 'L' + title.match(/^level\s*(\d+)/i)[1];
+  return { code, title, area, bld: b ? b[1].toUpperCase() : (/lower floors/i.test(area) ? 'LF' : ''), lv };
+}
+const unitLevel = u => { const m = String(u).toUpperCase().match(/^([A-Z])(UG|LG|\d{2})(\d{2})$/); return m ? { bld: m[1], lv: /\d/.test(m[2]) ? 'L' + (+m[2]) : m[2] } : null; };
+const lvName = lv => ({ UG: 'Upper Ground', LG: 'Lower Ground', B1: 'Basement 1', B2: 'Basement 2', B3: 'Basement 3', TEMP: 'Temporary services', EMS: 'EMS / metering', GEN: 'General items', ADD: 'Additional items', TRAY: 'Cable trays' }[lv] || (lv[0] === 'L' ? 'Level ' + lv.slice(1) : lv));
+
+// ---------- starting state ----------
+function blankWorkings() {
+  const w = {
+    design: { pct: 0 },
+    pm: { current: 0, schedule: [] },
+    site: { total: 0, before: 0, beforeNote: 'Up to July', items: [] },
+    temps: { basement: {}, towers: {} },
+    deck: { basement: {} },
+    lightLower: {}, lightTowers: {},
+    apartments: {}, corridors: {},
+    submains: { unitRate: 1300, busRate: 400, bus: {} },
+    switchboards: [], infra: [], trays: []
+  };
+  for (const t of TOWERS) {
+    w.temps.towers[t.id] = { rate: 0, fixed: 0, contract: 0, levels: {} };
+    w.lightTowers[t.id] = {};
+    w.apartments[t.id] = [];
+    w.corridors[t.id] = {};
+    w.submains.bus[t.id] = {};
+  }
+  for (const lv of BASE) { for (const z of ZONES) w.temps.basement[lv + '-' + z] = { value: 0, done: false }; w.deck.basement[lv] = { pct: 0 }; }
+  return w;
+}
+function blankState() {
+  return { v: 3, meta: { project: '', claimNo: '', claimDate: '', assessor: '', retention: 10, wt: 0.75 }, claim: { secs: [], av: [], hist: [] }, w: blankWorkings(), saved: '' };
+}
+
+// ---------- claim breakup from the reporting app's export (claim.json) ----------
+function claimFromBreakup(B) {
+  const secs = B.secs.map(s => {
+    const p = parseSec(s.name);
+    return { name: s.name, lines: s.lines.map((l, i) => ({ id: (p.code || 'S') + '.' + (i + 1), desc: l.desc, sum: r2(l.sum), pct: +l.pct || 0, prev: r2(l.prev), note: '' })) };
+  });
+  const av = (B.av || []).map(x => ({ id: x[0], desc: x[1], sum: r2(x[2]), pct: +x[3] || 0, prev: r2(x[4]), note: '' }));
+  const hist = (B.hist || []).map(h => ({ no: /^PC/i.test(h.no) ? h.no : 'PC' + h.no, date: h.date || '', submitted: r2(h.submitted), approved: r2(h.approved), ret: num(h.ret), status: h.status || '' }));
+  return { secs, av, hist };
+}
+
+// ---------- claim breakup from an Excel / CSV sheet (Payapps or similar) ----------
+function claimFromRows(rows) {
+  const norm = t => String(t == null ? '' : t).toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const H = { item: /^(item|item\s*no\.?|no\.?|#|line|code|ref)$/, desc: /desc|scope|^works?$|^details?$|^item description/, sum: /contract\s*(sum|value)|^amount|^value$|^total(\s*value)?$|^price$|^sum$|scheduled value|^budget/, pct: /%\s*(complete|claimed)|^complete|percent|^%$|progress/, prev: /prev|previous/ };
+  let hi = -1, map = null;
+  for (let r = 0; r < Math.min(rows.length, 15) && hi < 0; r++) {
+    const M = {}; rows[r].forEach((c, ci) => { const h = norm(c); if (!h) return; for (const f of ['pct', 'prev', 'sum', 'desc', 'item']) if (H[f].test(h) && !Object.values(M).includes(f)) { M[ci] = f; return; } });
+    if (Object.values(M).includes('desc') && Object.values(M).includes('sum')) { hi = r; map = M; }
+  }
+  if (!map) throw new Error('Could not find the Description and Contract sum columns.');
+  const money = v => { const t = String(v == null ? '' : v).replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1'); return t === '' || isNaN(+t) ? null : +t; };
+  const body = rows.slice(hi + 1);
+  const pcols = Object.entries(map).filter(([, f]) => f === 'pct').map(([c]) => +c);
+  const frac = pcols.length && body.every(r => pcols.every(c => { const v = r[c]; return v == null || v === '' || /%/.test(String(v)) || (+v >= 0 && +v <= 1); }));
+  const secs = []; let cur = null;
+  for (const r of body) {
+    const o = {}; for (const [c, f] of Object.entries(map)) o[f] = r[+c];
+    const desc = String(o.desc == null ? '' : o.desc).trim(), sum = money(o.sum);
+    if (/^\s*(sub\s*)?total\b|grand total|contract (works )?total/i.test(desc + ' ' + (o.item || ''))) continue;
+    if (sum == null) { if (desc || o.item) { cur = { name: [o.item, desc].filter(Boolean).join(' '), lines: [] }; secs.push(cur); } continue; }
+    if (!cur) { cur = { name: 'Contract works', lines: [] }; secs.push(cur); }
+    let pct = String(o.pct == null ? '' : o.pct).replace(/[%\s]/g, ''); pct = pct === '' || isNaN(+pct) ? 0 : +pct; if (frac && !/%/.test(String(o.pct))) pct *= 100;
+    cur.lines.push({ id: String(o.item || '').trim() || (cur.name.split(' ')[0] + '.' + (cur.lines.length + 1)), desc, sum: r2(sum), pct: Math.round(pct * 100) / 100, prev: r2(money(o.prev) || 0), note: '' });
+  }
+  return secs.filter(s => s.lines.length);
+}
+
+// ---------- workings from the Progress Claim spreadsheet (ExcelJS workbook) ----------
+function workingsFromWorkbook(wb) {
+  const w = blankWorkings();
+  const sh = n => wb.getWorksheet(n);
+  function v(ws, a) {
+    if (!ws) return null; let x = ws.getCell(a).value;
+    if (x && typeof x === 'object') {
+      if (x instanceof Date) return x.toISOString().slice(0, 10);
+      if ('result' in x) x = x.result; else if ('formula' in x || 'sharedFormula' in x) x = null;
+      else if (x.richText) x = x.richText.map(r => r.text).join(''); else if ('text' in x) x = x.text;
+      if (x && typeof x === 'object' && x.error) x = null;
+    }
+    return x;
+  }
+  const n = (ws, a) => num(v(ws, a));
+  const s = (ws, a) => { const x = v(ws, a); return x == null ? '' : String(x).trim(); };
+  const fill = (ws, a) => { if (!ws) return false; const f = ws.getCell(a).fill; return !!(f && f.type === 'pattern' && f.pattern && f.pattern !== 'none'); };
+  const col = (c, k) => String.fromCharCode(c.charCodeAt(0) + k);
+  const fm = (ws, a) => { const x = ws && ws.getCell(a).value; return String((x && (x.formula || x.sharedFormula)) || ''); };
+
+  const D = sh('Design - PM'), Sum = sh('Summary');
+  if (D) {
+    w.design.pct = n(D, 'B2');
+    const thisCum = n(Sum, 'G4');
+    for (let r = 11; r <= 40; r++) { const d = v(D, 'A' + r); if (!d) continue; w.pm.schedule.push({ month: String(d).slice(0, 7), pct: Math.round(n(D, 'D' + r) * 10000) / 10000 }); if (Math.abs(n(D, 'E' + r) - thisCum) < 1) w.pm.current = w.pm.schedule.length - 1; }
+  }
+  const E = sh('Site Establishment');
+  if (E) { w.site.total = n(E, 'C2'); w.site.before = n(E, 'C3'); w.site.beforeNote = s(E, 'A3') || 'Up to July'; for (let r = 6; r <= 14; r++) { const nm = s(E, 'A' + r); if (nm) w.site.items.push({ name: nm, value: n(E, 'B' + r), pct: n(E, 'C' + r), note: s(E, 'E' + r) }); } }
+  const T = sh('Temps');
+  if (T) {
+    BASE.forEach((lv, i) => ZONES.forEach((z, j) => { const a = 'ABC'[j] + (3 + i * 2), note = s(T, a), m = note.match(/\$\s*([\d,]+(?:\.\d+)?)/); w.temps.basement[lv + '-' + z] = { value: m ? +m[1].replace(/,/g, '') : 1896.145, done: fill(T, a) }; }));
+    [['A', 'F', 120000], ['B', 'H', 40000], ['C', 'J', 115000]].forEach(([id, c, contract]) => {
+      const t = TOWERS.find(x => x.id === id), levels = {};
+      for (let r = 4; r <= 26; r++) { const lv = s(T, 'E' + r); if (lv && fill(T, c + r)) levels[lv] = true; }
+      const mm = fm(T, c + 34).match(/\(\s*([\d.]+)\s*\/\s*[A-Z]+\d+\s*\)\s*\)\s*\+\s*([\d.]+)/), pc = fm(T, c + 31).match(/\/\s*([\d.]+)/);
+      w.temps.towers[id] = { rate: mm ? +mm[1] / t.levels : 0, fixed: mm ? +mm[2] : 0, contract: pc ? +pc[1] : contract, levels };
+    });
+  }
+  const K = sh('Deckwork');
+  if (K) BASE.forEach((lv, i) => { w.deck.basement[lv] = { pct: n(K, 'E' + (4 + i * 2)) }; });
+  const L = sh('Lighting - Lower Floors');
+  if (L) for (let r = 1; r <= L.rowCount; r++) {
+    const lvl = LL_LEVELS.find(x => x[1] === s(L, 'A' + r)); if (!lvl) continue;
+    const types = []; for (let c = 3; c <= 8; c++) { const h = s(L, String.fromCharCode(64 + c) + (r + 1)); if (!h || h === 'Total') break; types.push(h); }
+    const cols = types.map((_, k) => String.fromCharCode(67 + k));
+    const notes = []; for (let k = 1; k <= 5; k++) { const x = s(L, 'L' + (r + k)); if (x) notes.push(x); }
+    const nt = notes.join(' ');
+    const pr = /power rough in complete/i.test(nt) ? 1 : (nt.match(/power rough in\s*(\d+)\s*%/i) ? +nt.match(/power rough in\s*(\d+)\s*%/i)[1] / 100 : 0);
+    const pf = nt.match(/gpo'?s\s*(\d+)\s*%/i) ? +nt.match(/gpo'?s\s*(\d+)\s*%/i)[1] / 100 : 0;
+    w.lightLower[lvl[0]] = { types, totals: cols.map(c => n(L, c + (r + 2))), counts: [3, 4, 5].map(k => cols.map(c => n(L, c + (r + k)))), power: { rough: pr, fit: pf }, notes: notes.join('\n') };
+  }
+  const LT = sh('Lighting - Towers');
+  if (LT) [['A', 'A'], ['B', 'G'], ['C', 'M']].forEach(([id, c]) => { for (let r = 5; r <= 28; r++) { const lv = s(LT, c + r); if (lv) w.lightTowers[id][lv] = { units: n(LT, col(c, 1) + r), supplied: n(LT, col(c, 2) + r) }; } });
+  const U = sh('Submains - Units');
+  if (U) [['A', 'J'], ['B', 'L'], ['C', 'N']].forEach(([id, c]) => { const k = n(U, c + 29); for (let i = 1; i <= k; i++) w.submains.bus[id]['L' + i] = true; });
+  const AP = sh('Apartments');
+  if (AP) [['A', 1], ['B', 7], ['C', 13]].forEach(([id, c0]) => {
+    const cl = k => String.fromCharCode(64 + c0 + k);
+    for (let r = 2; r <= AP.rowCount; r++) { const u = s(AP, cl(0) + r); if (u) w.apartments[id].push({ unit: u, rough: false, fit: false, db: false, test: false, submains: v(AP, cl(1) + r) === true, nbn: v(AP, cl(2) + r) === true, intercom: v(AP, cl(3) + r) === true }); }
+  });
+  // Summary counts (Units Rough In etc.) are kept as entered there, as a check against the unit ticks
+  if (Sum) { w.summaryCounts = {}; [['A', 22], ['B', 12], ['C', 2]].forEach(([id, row]) => { w.summaryCounts[id] = [0, 1, 2, 3, 4, 5, 6, 7].map(i => n(Sum, 'B' + (row + 1 + i))); }); }
+  const SB = sh('Switchboards');
+  const grp = (title, nc, r0, r1) => { const g = { title, rows: [] }; if (SB) for (let r = r0; r <= r1; r++) { const nm = s(SB, nc + r); if (nm) g.rows.push({ name: nm, location: s(SB, col(nc, 1) + r), delivered: s(SB, col(nc, 2) + r), installed: s(SB, col(nc, 3) + r) }); } w.switchboards.push(g); };
+  grp('Main switchboards', 'B', 3, 8); grp('House distribution boards', 'B', 11, 28); grp('Meter panels', 'H', 3, 28);
+  const IN = sh('Submains - Infrastruture') || sh('Submains - Infrastructure');
+  if (IN) for (let r = 2; r <= IN.rowCount; r++) { const no = v(IN, 'A' + r); if (no == null || no === '') continue; w.infra.push({ submains: s(IN, 'B' + r), description: s(IN, 'C' + r), cable: s(IN, 'D' + r), delivered: s(IN, 'E' + r), installed: s(IN, 'F' + r), terminated: s(IN, 'G' + r) }); }
+  while (w.infra.length > 10 && !w.infra[w.infra.length - 1].description && !w.infra[w.infra.length - 1].submains) w.infra.pop();
+  return w;
+}
+
+// ---------- calculations ----------
+function calc(S) {
+  const R = { lines: [], bySec: [], levels: {}, flags: [] };
+  const W = S.w, wt = S.meta.wt == null ? 0.75 : +S.meta.wt;
+  const pct = (a, b) => (b ? a / b : 0);
+  // workings figures (fractions 0-1)
+  const site = W.site.items.reduce((a, i) => a + num(i.value) * num(i.pct), 0) + num(W.site.before);
+  R.w = { site: { value: site, pct: pct(site, num(W.site.total)) } };
+  const cur = W.pm.schedule[W.pm.current]; R.w.pm = cur ? cur.pct : null;
+  const zones = Object.values(W.temps.basement);
+  const zv = zones.reduce((a, z) => a + (z.done ? num(z.value) : 0), 0), zt = zones.reduce((a, z) => a + num(z.value), 0);
+  R.w.tempsBase = { value: zv, contract: zt, pct: pct(zv, zt), done: zones.filter(z => z.done).length, of: zones.length };
+  R.w.tempsT = {};
+  for (const t of TOWERS) { const x = W.temps.towers[t.id]; const done = Object.keys(x.levels).filter(k => x.levels[k]).length; const value = done ? done * num(x.rate) + num(x.fixed) : 0; R.w.tempsT[t.id] = { done, of: t.levels, value, contract: num(x.contract), pct: pct(value, num(x.contract)) }; }
+  R.w.ll = {};
+  for (const [lv] of LL_LEVELS) {
+    const L = W.lightLower[lv]; if (!L) continue;
+    const tot = L.totals.reduce((a, b) => a + num(b), 0);
+    const st = L.counts.map(c => { const k = c.reduce((a, b) => a + num(b), 0); return { count: k, of: tot, pct: pct(k, tot) }; });
+    R.w.ll[lv] = { stages: st, rough: st[0].pct, supply: st[1].pct, fit: st[2].pct };
+  }
+  // apartments by level
+  R.units = {};
+  for (const t of TOWERS) for (const u of W.apartments[t.id] || []) {
+    const ul = unitLevel(u.unit); if (!ul) continue;
+    const k = t.id + '|' + ul.lv; const g = R.units[k] || (R.units[k] = { n: 0 }); g.n++;
+    for (const [s] of STAGES) g[s] = (g[s] || 0) + (u[s] ? 1 : 0);
+  }
+
+  // a building whose claim has no Lower Ground section: its LG units count towards Upper Ground
+  const secKeys = new Set(S.claim.secs.map(s => { const p = parseSec(s.name); return p.bld + '|' + p.lv; }));
+  for (const t of TOWERS) { const lg = R.units[t.id + '|LG']; if (lg && !secKeys.has(t.id + '|LG') && secKeys.has(t.id + '|UG')) { const ug = R.units[t.id + '|UG'] || (R.units[t.id + '|UG'] = { n: 0 }); for (const k in lg) ug[k] = (ug[k] || 0) + lg[k]; delete R.units[t.id + '|LG']; R.lgToUg = (R.lgToUg || []).concat(t.id); } }
+
+  // which workings figure supports a claim line
+  function work(sec, line) {
+    const d = line.desc, b = sec.bld, lv = sec.lv;
+    if (lv === 'GEN' && /^design$/i.test(d)) return { pct: num(W.design.pct), src: 'design', how: 'Design % on the Design - PM tab', say: 'Design ' + pcTxt(num(W.design.pct)) + ' complete' };
+    if (lv === 'GEN' && /preliminaries|site establishment/i.test(d) && num(W.site.total)) return { pct: R.w.site.pct, src: 'site', how: 'Site Establishment items claimable ÷ total', say: 'Site establishment items ' + pcTxt(R.w.site.pct) + ' complete' };
+    if (lv === 'ADD' && /project management/i.test(d) && R.w.pm != null) return { pct: R.w.pm, src: 'design', how: 'PM schedule month ' + (cur && cur.month || ''), say: 'Pre-arranged monthly PM schedule' + (cur && cur.month ? ' to ' + cur.month : '') };
+    if (lv === 'TEMP' && b === 'LF' && R.w.tempsBase.contract) return { pct: R.w.tempsBase.pct, src: 'temps', how: R.w.tempsBase.done + ' of ' + R.w.tempsBase.of + ' basement zones complete' };
+    if (lv === 'TEMP' && R.w.tempsT[b] && R.w.tempsT[b].contract) return { pct: R.w.tempsT[b].pct, src: 'temps', how: R.w.tempsT[b].done + ' of ' + R.w.tempsT[b].of + ' levels complete' };
+    if (/^deckwork/i.test(d) && b === 'LF' && W.deck.basement[lv]) return { pct: num(W.deck.basement[lv].pct), src: 'deck', how: 'Deckwork % for ' + lv, say: num(W.deck.basement[lv].pct) >= 1 ? 'Deck complete' : 'Deckwork ' + pcTxt(W.deck.basement[lv].pct) + ' complete' };
+    if (b === 'LF' && R.w.ll[lv]) {
+      const x = R.w.ll[lv], L = W.lightLower[lv];
+      if (/^rough in/i.test(d)) return { pct: x.rough, src: 'light-lower', how: `${x.stages[0].count} of ${x.stages[0].of} fittings roughed in`, say: `${x.stages[0].count} of ${x.stages[0].of} fittings roughed in` };
+      if (/^fit off/i.test(d)) return { pct: x.fit, src: 'light-lower', how: `${x.stages[2].count} of ${x.stages[2].of} fittings fitted off`, say: `${x.stages[2].count} of ${x.stages[2].of} fittings fitted off` };
+      if (/^lighting supply/i.test(d)) return { pct: x.supply, src: 'light-lower', how: `${x.stages[1].count} of ${x.stages[1].of} fittings supplied` };
+    }
+    if (/^lighting supply/i.test(d) && W.lightTowers[b] && W.lightTowers[b][lv] && num(W.lightTowers[b][lv].units)) { const x = W.lightTowers[b][lv]; return { pct: pct(num(x.supplied), num(x.units)), src: 'light-towers', how: `${x.supplied} of ${x.units} units supplied` }; }
+    const g = R.units[b + '|' + lv];
+    const want = (d.match(/x\s*(\d+)/i) || [])[1];
+    if (g && /apartment rough in/i.test(d)) return { pct: pct(g.rough, g.n), src: 'apartments', how: `${g.rough} of ${g.n} units roughed in`, warn: want && +want !== g.n ? `Line says ${want} units; ${g.n} are listed on the Apartments tab` : '' };
+    if (g && /apartment fitoff|apartment fit off/i.test(d)) return { pct: pct(g.fit, g.n), src: 'apartments', how: `${g.fit} of ${g.n} units fitted off`, warn: want && +want !== g.n ? `Line says ${want} units; ${g.n} are listed on the Apartments tab` : '' };
+    if (g && /apartment dbs/i.test(d)) return { pct: pct(g.db, g.n), src: 'apartments', how: `${g.db} of ${g.n} apartment DBs installed` };
+    const c = (W.corridors[b] || {})[lv];
+    if (c && /^rough in - lobby/i.test(d)) return { pct: c.rough ? 1 : 0, src: 'apartments', how: 'Lobby / corridor rough in ' + (c.rough ? 'ticked' : 'not ticked') };
+    if (c && /^fit off - lobby/i.test(d)) return { pct: c.fit ? 1 : 0, src: 'apartments', how: 'Lobby / corridor fit off ' + (c.fit ? 'ticked' : 'not ticked') };
+    return null;
+  }
+
+  let cs = 0, cd = 0, pv = 0;
+  S.claim.secs.forEach((sec, si) => {
+    const p = parseSec(sec.name); const T = { sum: 0, claimed: 0, prev: 0, this: 0 };
+    sec.lines.forEach((l, li) => {
+      const claimed = r2(num(l.sum) * num(l.pct) / 100), prev = r2(l.prev), th = r2(claimed - prev);
+      const wk = work(p, l); let flag = '';
+      if (wk) wk.pctR = Math.round(wk.pct * 10000) / 100;
+      // done on site: from the workings where a tab supports the line, otherwise as typed against the line
+      const done = wk ? wk.pctR : (l.act !== '' && l.act != null && isFinite(+l.act) ? Math.round(+l.act * 100) / 100 : null);
+      if (num(l.pct) > 100) flag = 'over100'; else if (th < -0.005) flag = 'neg'; else if (done != null && num(l.pct) > done + 0.005) flag = 'over';
+      const doneEff = done == null ? num(l.pct) : done, doneVal = r2(num(l.sum) * doneEff / 100);
+      const x = { si, li, sec: p, secName: sec.name, line: l, trade: tradeOf(l.desc), sum: num(l.sum), claimed, prev, this: th, pct: num(l.pct), prevPct: num(l.sum) ? prev / num(l.sum) * 100 : 0, work: wk, flag, done, doneEff, doneVal, held: Math.max(0, r2(doneVal - claimed)) };
+      R.lines.push(x); if (flag) R.flags.push(x);
+      T.sum += x.sum; T.claimed += claimed; T.prev += prev; T.this += th;
+      const key = (p.bld || '') + '|' + p.lv; const L = R.levels[key] || (R.levels[key] = { bld: p.bld, lv: p.lv, sum: 0, claimed: 0, prev: 0, this: 0, trades: {} });
+      L.sum += x.sum; L.claimed += claimed; L.prev += prev; L.this += th;
+      const tt = L.trades[x.trade] || (L.trades[x.trade] = { sum: 0, claimed: 0, this: 0 }); tt.sum += x.sum; tt.claimed += claimed; tt.this += th;
+    });
+    R.bySec.push({ si, name: sec.name, p, ...T });
+    cs += T.sum; cd += T.claimed; pv += T.prev;
+  });
+  const av = S.claim.av.map(l => { const claimed = r2(num(l.sum) * num(l.pct) / 100), prev = r2(l.prev); return { line: l, claimed, prev, this: r2(claimed - prev) }; });
+  const avSum = S.claim.av.reduce((a, l) => a + num(l.sum), 0), avClaimed = av.reduce((a, x) => a + x.claimed, 0), avPrev = av.reduce((a, x) => a + x.prev, 0);
+  R.av = av;
+  R.contract = r2(cs); R.variations = r2(avSum); R.revised = r2(cs + avSum);
+  R.claimed = r2(cd + avClaimed); R.prev = r2(pv + avPrev); R.this = r2(R.claimed - R.prev);
+  R.retPct = num(S.meta.retention);
+  R.ret = r2(R.this * R.retPct / 100); R.net = r2(R.this - R.ret);
+  R.histApproved = r2(S.claim.hist.reduce((a, h) => a + num(h.approved), 0));
+  R.histRet = r2(S.claim.hist.reduce((a, h) => a + num(h.approved) * num(h.ret) / 100, 0));
+  R.moved = R.lines.filter(x => Math.abs(x.this) >= 0.005);
+  R.held = r2(R.lines.reduce((s, x) => s + x.held, 0)); R.doneVal = r2(R.lines.reduce((s, x) => s + Math.max(x.doneVal, x.claimed), 0));
+  return R;
+}
+function pcTxt(f) { return (Math.round((+f || 0) * 10000) / 100) + '%'; }
+
+if (typeof module !== 'undefined') module.exports = { TOWERS, BASE, ZONES, LL_LEVELS, STAGES, TRADES, tradeOf, parseSec, unitLevel, lvName, blankState, blankWorkings, claimFromBreakup, claimFromRows, workingsFromWorkbook, calc, r2, num };
+
+</script>
+<script>
+{
+const SAMPLE = /*__SAMPLE__*/null;
+const KEY = 'pc3-state';
+const $ = id => document.getElementById(id);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = x => (+x || 0).toLocaleString('en-AU', {style:'currency', currency:'AUD', maximumFractionDigits:0});
+const money2 = x => { const v = Math.round((+x || 0) * 100) / 100; return (Object.is(v, -0) ? 0 : v).toLocaleString('en-AU', {style:'currency', currency:'AUD', minimumFractionDigits:2, maximumFractionDigits:2}); };
+const pc = x => (Math.round((+x || 0) * 10000) / 100) + '%';      // fraction → %
+const pcn = x => (Math.round((+x || 0) * 100) / 100) + '%';       // already %
+const bar = p => `<div class="bar"><i style="width:${Math.max(0, Math.min(1, +p || 0)) * 100}%"></i></div>`;
+const st = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+let S = st.get(KEY) || (SAMPLE ? JSON.parse(JSON.stringify(SAMPLE)) : null), R = null;
+let openSec = new Set(st.get('pc3-open') || []), svB = 'all', svOnly = '', internal = !!st.get('pc3-internal');
+let tab = 'overview', sel = st.get('pc3-sel') || 'C|L4', trade = 'all', mode = window.__mode = 'claimed', aptT = 'A', aptQ = '', schQ = '', schB = 'all', schOnly = '';
+
+const PAGES = [['Claim',[['overview','Overview'],['site','Site View'],['schedule','Claim schedule'],['history','Claim history'],['report','Claim report']]],
+  ['Spreadsheet tabs',[['design','Design - PM'],['site-est','Site Establishment'],['temps','Temps'],['deck','Deckwork'],['apartments','Apartments'],['submains','Submains - Units'],['light-lower','Lighting - Lower Floors'],['light-towers','Lighting - Towers'],['switchboards','Switchboards'],['infra','Submains - Infrastructure'],['trays','Containment - Trays']]],
+  ['Files',[['files','Claim details & files']]]];
+const ALL = PAGES.flatMap(g => g[1]);
+
+function getP(p){ return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
+function setP(p, val){ const ks = p.split('.'); let o = S; for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = val; }
+function save(){ S.saved = new Date().toISOString(); if (st.set(KEY, S)) $('saved').textContent = 'Saved in this browser ' + new Date().toLocaleTimeString('en-AU', {hour:'numeric', minute:'2-digit'}) + '.'; else $('saved').textContent = 'Could not save in this browser. Use Save backup.'; }
+const msg = t => { $('saved').textContent = t; };
+
+function f(p, t = 'num', cls = '', extra = ''){
+  let v = getP(p); if (v == null) v = '';
+  if (t === 'pct' && v !== '') v = Math.round(v * 1e6) / 1e4;
+  if (t === 'money' && v !== '') v = Math.round(v * 100) / 100;
+  const type = (t === 'text' || t === 'date') ? 'text' : t === 'month' ? 'month' : t === 'day' ? 'date' : 'number';
+  return `<input class="f inp ${cls}" type="${type}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''} data-p="${esc(p)}" data-t="${t}" value="${esc(v)}" ${t === 'date' ? 'placeholder="date or Yes"' : ''} ${extra}>`;
+}
+const ck = (p, label = '') => `<input type="checkbox" class="ck" data-p="${esc(p)}" data-t="bool" ${getP(p) ? 'checked' : ''} aria-label="${esc(label)}">`;
+const head = (title, sub, val, valSub) => `<div class="head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${val != null ? `<div class="big">${val}<small>${valSub || ''}</small></div>` : ''}</div>`;
+const lineRef = x => `${esc(x.line.id)}`;
+const lvLabel = (b, lv) => b === 'LF' ? 'Lower floors · ' + lvName(lv) : b ? `Building ${b} · ${lvName(lv)}` : lvName(lv);
+function feeds(test){ const L = R.lines.filter(x => x.work && x.work.src === test); if (!L.length) return ''; const tot = L.reduce((a, x) => a + x.sum, 0); const d = L.filter(x => x.flag === 'over').length; return `<p class="feeds">Sets the done-on-site % for ${L.length} claim line${L.length > 1 ? 's' : ''} worth ${money(tot)}. ${d ? `<b style="color:var(--badI)">${d} claimed above the work done.</b> <a href="#schedule" data-act="onlyflags">Show them</a>` : 'No line is claimed above the work done.'}</p>`; }
+
+// ---------------- the building drawing ----------------
+let FIG = null;
+const ro = new ResizeObserver(() => draw());
+function lvFrac(key){
+  const L = R.levels[key]; if (!L) return null;
+  if (trade === 'all') return { f: L.sum ? L.claimed / L.sum : 0, prevF: L.sum ? L.prev / L.sum : 0, this: L.this, sum: L.sum };
+  const t = L.trades[trade]; if (!t || !t.sum) return null;
+  return { f: t.claimed / t.sum, prevF: (t.claimed - t.this) / t.sum, this: t.this, sum: t.sum };
+}
+function figHtml(){ return `<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Elevation of Buildings A, B and C over the lower floors, each level shaded by the share claimed"></svg></div>
+  <div class="legend"><span><i style="background:var(--cob)"></i>Claimed to date (share of the level's value)</span>${(tab === 'report' || mode === 'this') ? '<span><i style="background:var(--gold)"></i>Added this claim</span>' : '<span><i style="background:transparent;box-shadow:inset 0 0 0 2px var(--gold)"></i>Moves this claim</span>'}<span><i style="background:var(--empty)"></i>Not yet claimed</span><span>Bottom block: lower floors (podium) UG, LG, B1–B3</span><span><i style="background:repeating-linear-gradient(45deg,var(--empty) 0 3px,transparent 3px 6px)"></i>No ${trade === 'all' ? '' : TRADES.find(t => t[0] === trade)[1].toLowerCase() + ' '}lines on this level</span></div>`; }
+function draw(){
+  const svg = $('svg'); if (!svg || !R) return;
+  const mode = tab === 'report' ? 'this' : window.__mode;
+  const W = svg.clientWidth, H = svg.clientHeight; if (W < 240 || H < 200) return;
+  const narrow = W < 560, lab = narrow ? 30 : 40, gap = narrow ? 10 : 30, labR = (!narrow && mode === 'this') ? 70 : 0;
+  const rows = 23 + 2 + 0.6 + 5, top = 26, lh = (H - top - 8) / rows, tw = (W - lab - labR - gap * 4) / 3;
+  const rowY = k => top + (23 - k) * lh;           // k = level number; UG = 0, LG = -1
+  const ground = rowY(-1) + lh + 0.3 * lh;
+  const pod = j => ground + 0.3 * lh + j * lh;
+  let o = '<defs><pattern id="na" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--empty)" stroke-width="3"/></pattern></defs>';
+  const cell = (x, y, w, h, key, label) => {
+    const F = lvFrac(key), id = key; const isSel = sel === key;
+    if (!F) return `<rect class="lv" data-id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#na)" stroke="var(--line)" rx="1.5"><title>${esc(label)}: no lines</title></rect>`;
+    const fr = Math.max(0, Math.min(1, F.f)), pf = Math.max(0, Math.min(1, F.prevF)), moved = Math.abs(F.this) >= 0.5;
+    let s = `<rect class="lv" data-id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--empty)" rx="1.5"><title>${esc(label)}: ${pc(F.f)} claimed to date of ${money(F.sum)}${moved ? ', ' + (F.this > 0 ? '+' : '') + money(F.this) + ' this claim' : ''}</title></rect>`;
+    if (mode === 'this') { if (pf) s += `<rect x="${x}" y="${y}" width="${w * pf}" height="${h}" fill="var(--cob)" pointer-events="none"/>`; if (fr > pf) s += `<rect x="${x + w * pf}" y="${y}" width="${w * (fr - pf)}" height="${h}" fill="var(--gold)" pointer-events="none"/>`; }
+    else { if (fr) s += `<rect x="${x}" y="${y}" width="${w * fr}" height="${h}" fill="var(--cob)" rx="1.5" pointer-events="none"/>`; if (moved) s += `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="${h - 2}" fill="none" stroke="var(--gold)" stroke-width="2.5" pointer-events="none"/>`; }
+    if (isSel && tab === 'site') s += `<rect x="${x - 2}" y="${y - 2}" width="${w + 4}" height="${h + 4}" fill="none" stroke="var(--ink)" stroke-width="2.5" pointer-events="none"/>`;
+    if (labR && moved && mode === 'this') s += `<text x="${x + w + 4}" y="${y + h / 2 + 4}" font-size="10" fill="var(--goldI)">+${money(F.this)}</text>`;
+    return s;
+  };
+  TOWERS.forEach((t, i) => {
+    const x = lab + gap + i * (tw + gap + (labR ? labR / 3 : 0));
+    let topK = t.levels;
+    for (let k = 1; k <= t.levels; k++) o += cell(x, rowY(k) + 1, tw, lh - 2, t.id + '|L' + k, `Building ${t.id} Level ${k}`);
+    if (R.levels[t.id + '|UG']) o += cell(x, rowY(0) + 1, tw, lh - 2, t.id + '|UG', `Building ${t.id} Upper Ground`);
+    if (R.levels[t.id + '|LG']) o += cell(x, rowY(-1) + 1, tw, lh - 2, t.id + '|LG', `Building ${t.id} Lower Ground`);
+    o += `<text x="${x + tw / 2}" y="${rowY(topK) - 8}" text-anchor="middle" style="font-family:'Space Grotesk',Inter,sans-serif" font-weight="600" font-size="${narrow ? 13 : 16}" fill="var(--ink)">Building ${t.id}</text>`;
+  });
+  o += `<line x1="${lab}" x2="${W - labR}" y1="${ground}" y2="${ground}" stroke="var(--ink)" stroke-width="2"/>`;
+  BASE.forEach((lv, j) => o += cell(lab + gap / 2, pod(j) + 1, W - lab - labR - gap, lh - 2, 'LF|' + lv, 'Lower floors ' + lvName(lv)));
+  const step = W < 420 ? 4 : lh < 13 ? 2 : 1;
+  for (let k = 1; k <= 23; k++) if (k === 1 || k % step === 0) o += `<text x="${lab - 6}" y="${rowY(k) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">L${k}</text>`;
+  o += `<text x="${lab - 6}" y="${rowY(0) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">UG</text><text x="${lab - 6}" y="${rowY(-1) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">LG</text>`;
+  BASE.forEach((lv, j) => o += `<text x="${lab - 6}" y="${pod(j) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">${lv}</text>`);
+  svg.innerHTML = o;
+}
+const OTHER = () => [['LF|TEMP','Temps – lower floors'],['A|TEMP','Temps – Building A'],['B|TEMP','Temps – Building B'],['C|TEMP','Temps – Building C'],['A|EMS','EMS / metering A'],['B|EMS','EMS / metering B'],['C|EMS','EMS / metering C'],['LF|TRAY','Cable trays – lower floors'],['|GEN','Design & preliminaries'],['|ADD','Additional items']].filter(([k]) => R.levels[k]);
+function tiles(){ return `<div class="tiles">${OTHER().map(([k, n]) => { const L = R.levels[k], F = L.sum ? L.claimed / L.sum : 0; return `<button type="button" class="tile${Math.abs(L.this) >= .5 ? ' moved' : ''}" data-act="sel" data-k="${k}" aria-pressed="${sel === k}"><b>${esc(n)}</b>${pc(F)} · ${money(L.claimed)}${bar(F)}</button>`; }).join('')}</div>`; }
+function tradeChips(){ const used = new Set(R.lines.map(x => x.trade)); return `<label class="noprint" style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)">Show<select class="f" id="tradeSel" style="max-width:260px">${[['all','All work'], ...TRADES.filter(t => used.has(t[0])).map(t => [t[0], t[1]])].map(([k, n]) => `<option value="${k}" ${trade === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`; }
+const modeChips = () => `<div class="chips noprint" role="group" aria-label="Colour by" style="margin:0"><button type="button" data-act="mode" data-k="claimed" aria-pressed="${mode === 'claimed'}">Claimed to date</button><button type="button" data-act="mode" data-k="this" aria-pressed="${mode === 'this'}">This claim</button></div>`;
+
+// ---------------- pages ----------------
+const V = {};
+function claimFigs(){
+  return `<div class="figs" style="margin-bottom:10px"><div><span>Contract works</span><b>${money2(R.contract)}</b></div><div><span>Approved variations</span><b>${money2(R.variations)}</b></div><div><span>Revised contract</span><b>${money2(R.revised)}</b></div>
+  <div><span>Claimed to date</span><b>${money2(R.claimed)}</b><span>${pc(R.revised ? R.claimed / R.revised : 0)} of revised contract</span></div><div><span>Less previously approved</span><b>${money2(R.prev)}</b><span>PC1–${esc(lastPc())} approved ${money2(R.histApproved)}</span></div></div>
+  <div class="figs three"><div class="lead"><span>This claim (ex GST)</span><b>${money2(R.this)}</b><span>${R.moved.length} line${R.moved.length === 1 ? '' : 's'} moved</span></div><div><span>Retention ${pcn(R.retPct)}</span><b>${money2(-R.ret)}</b></div><div class="gold"><span>This claim less retention</span><b>${money2(R.net)}</b></div></div>`;
+}
+const lastPc = () => (S.claim.hist[S.claim.hist.length - 1] || {}).no || 'PC0';
+V.overview = () => {
+  FIG = 1;
+  const movedSecs = R.bySec.filter(s => Math.abs(s.this) >= 0.005);
+  const chk = R.prev - R.histApproved;
+  return head(`Claim ${S.meta.claimNo || ''} – ${S.meta.project || ''}`, `${S.meta.claimDate ? 'Claim date ' + dmy(S.meta.claimDate) + ' · ' : ''}${S.meta.assessor ? 'Assessor ' + esc(S.meta.assessor) + ' · ' : ''}All amounts ex GST.`, money2(R.this), 'This claim') + claimFigs() +
+  `<div class="two"><div class="box"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px">${modeChips()}${tradeChips()}</div>${figHtml()}<p class="note noprint">Click any level to open it in Site View.</p></div><div>
+  <div class="box top" style="margin-bottom:18px"><h3>This claim by Payapps section</h3>${movedSecs.length ? movedSecs.map(s => `<a class="row" href="#site" data-act="sel" data-k="${s.p.bld}|${s.p.lv}" style="color:inherit;text-decoration:none"><span>${esc(s.name)}</span><b class="num">${money2(s.this)}</b></a>`).join('') + `<div class="row"><b>Total</b><b class="num">${money2(R.this)}</b></div>` : '<p class="mute" style="margin:0">Nothing claimed yet this month. Open Site View and work through the sections.</p>'}</div>
+  <div class="box ${R.flags.length ? 'warn' : 'top'}" style="margin-bottom:18px"><h3>Checks</h3>
+  <div class="row"><span>Previously approved lines add up to PC1–${esc(lastPc())} approved</span>${Math.abs(chk) < 0.01 ? '<span class="pill ok">Matches</span>' : `<span class="pill bad">Out by ${money2(chk)}</span>`}</div>
+  <div class="row"><span>Nothing claimed above the work done on site</span>${R.flags.filter(x => x.flag === 'over').length ? `<a class="pill bad" href="#schedule" data-act="onlyflags">${R.flags.filter(x => x.flag === 'over').length} to check</a>` : '<span class="pill ok">OK</span>'}</div>
+  <div class="row"><span>No line goes backwards or over 100%</span>${R.flags.filter(x => x.flag !== 'over').length ? `<a class="pill bad" href="#schedule" data-act="onlyflags">${R.flags.filter(x => x.flag !== 'over').length} to check</a>` : '<span class="pill ok">OK</span>'}</div>
+  <div class="row"><span>Held back – done on site but not claimed</span><b class="num">${money2(R.held)}</b></div>
+  <div class="row"><span>Unit counts match the claim lines</span>${R.lines.some(x => x.work && x.work.warn) ? `<a class="pill new" href="#apartments">${R.lines.filter(x => x.work && x.work.warn && /rough/i.test(x.line.desc)).length} levels differ</a>` : '<span class="pill ok">Match</span>'}</div></div>
+  <div class="box top"><h3>Claims so far</h3>${histBars()}</div></div></div>`;
+};
+function histBars(){
+  const H = [...S.claim.hist.map(h => [h.no, +h.approved || 0, 'approved']), ['PC' + (S.meta.claimNo || '?'), R.this, 'this']];
+  const mx = Math.max(1, ...H.map(h => h[1]));
+  return H.map(([n, v, k]) => `<div style="display:grid;grid-template-columns:3.2em 1fr 7.5em;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>${esc(n)}</span><div class="bar" style="height:12px"><i style="width:${v / mx * 100}%;${k === 'this' ? 'background:var(--gold)' : ''}"></i></div><span class="num">${money(v)}</span></div>`).join('') + `<p class="note">Green: approved. Gold: this claim (draft).</p>`;
+}
+const dmy = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return dd ? `${+dd}/${+m}/${y}` : d; };
+
+const SV_GROUPS = [['all','Everything'],['GEN','General & PM'],['LF','Lower floors'],['A','Building A'],['B','Building B'],['C','Building C']];
+const secGroup = p => p.lv === 'GEN' || p.lv === 'ADD' ? 'GEN' : p.bld || 'GEN';
+V.site = () => {
+  FIG = null;
+  const secs = R.bySec.map(s => { const L = R.lines.filter(x => x.si === s.si); return { ...s, L, held: L.reduce((a, x) => a + x.held, 0), done: L.reduce((a, x) => a + Math.max(x.doneVal, x.claimed), 0), flags: L.filter(x => x.flag).length, moved: L.filter(x => Math.abs(x.this) >= .005).length }; });
+  const show = s => (svB === 'all' || secGroup(s.p) === svB) && (!svOnly || (svOnly === 'moved' ? s.moved : svOnly === 'flags' ? s.flags : true));
+  const vis = secs.filter(show);
+  return head('Site View', 'Everything to fill in for this claim, section by section in Payapps order. Open a section, enter what is done on site (this updates the tabs too), then set the % to claim. Claim % follows Done on site % and goes into Payapps. To hold some back on a line, type a lower Claim %; clear it to follow Done again.', money2(R.this), `This claim · held back ${money2(R.held)}`) +
+  `<div class="box noprint" style="margin-bottom:14px;position:sticky;top:0;z-index:4"><div class="chips" style="margin:0">${SV_GROUPS.map(([k, n]) => `<button type="button" data-act="svB" data-k="${k}" aria-pressed="${svB === k}">${n}</button>`).join('')}
+  <span style="width:12px"></span>${[['','All sections'],['moved','Moved this claim'],['flags','To check']].map(([k, n]) => `<button type="button" data-act="svOnly" data-k="${k}" aria-pressed="${svOnly === k}">${n}</button>`).join('')}
+  <button type="button" class="btn sm" data-act="openall">Open all</button><button type="button" class="btn sm" data-act="closeall">Close all</button></div></div>
+  ${vis.map(s => { const open = openSec.has(s.si); return `<div class="box ${open ? 'top' : ''}" id="sec-${s.si}" style="margin-bottom:10px;padding:0">
+  <button type="button" class="sechead" data-act="toggle" data-si="${s.si}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span><span class="nm">${esc(s.name)}${s.flags ? ` <span class="pill bad">${s.flags} to check</span>` : ''}${s.moved ? ` <span class="pill new">${s.moved} moved</span>` : ''}</span>
+  <span class="sm"><span>Done ${pc(s.sum ? s.done / s.sum : 0)}</span><span>Claimed ${pc(s.sum ? s.claimed / s.sum : 0)}</span><span>This claim <b>${money(s.this)}</b></span>${s.held >= .5 ? `<span style="color:var(--newI)">Held ${money(s.held)}</span>` : ''}</span></button>
+  ${open ? `<div style="padding:0 16px 16px">${siteInputs(s.p)}<h3 style="margin-top:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">Claim lines <button class="btn sm" data-act="secdone" data-si="${s.si}" title="Sets every line in this section back to claiming the % done on site, including lines where you typed a lower claim %.">Claim everything done in this section</button></h3><div class="scroll"><table><thead><tr><th>Claim line</th><th class="num">Done on site %</th><th class="num">Claim % (Payapps)</th><th class="num">This claim</th></tr></thead><tbody>${s.L.map(lineRow).join('')}</tbody></table></div></div>` : ''}</div>`; }).join('') || '<p class="mute">No sections match.</p>'}`;
+};
+function siteInputs(p){
+  const W = S.w, b = p.bld, lv = p.lv; let h = '';
+  const sub = t => `<h3 style="margin-top:12px;font-size:15px">${t}</h3>`;
+  if (lv === 'GEN') {
+    h += sub('Design') + `<div class="kv" style="margin:0"><label>Design % complete${f('w.design.pct', 'pct')}</label></div>`;
+    h += sub('Site establishment items') + `<div class="scroll"><table><thead><tr><th>Item</th><th class="num">Value</th><th class="num">% complete</th><th>Status</th></tr></thead><tbody>${W.site.items.map((it, i) => `<tr><td>${esc(it.name)}</td><td class="num">${money2(it.value)}</td><td style="width:7em">${f(`w.site.items.${i}.pct`, 'pct', 'w5')}</td><td>${f(`w.site.items.${i}.note`, 'text')}</td></tr>`).join('')}</tbody></table></div><p class="note">Plus ${money2(W.site.before)} claimed ${esc(String(W.site.beforeNote).toLowerCase())}. <a href="#site-est">Add or change items</a></p>`;
+  }
+  if (lv === 'ADD') { const P = W.pm; h += sub('Project management – month for this claim') + `<select class="f" id="pmSel" style="max-width:320px">${P.schedule.map((r, i) => `<option value="${i}" ${i === P.current ? 'selected' : ''}>${esc(monthName(r.month))} – ${pc(r.pct)}</option>`).join('')}</select><p class="note"><a href="#design">Edit the PM schedule</a></p>`; }
+  if (b === 'LF') {
+    if (lv === 'TEMP') h += sub('Temps – basement zones complete') + tempsZones();
+    if (BASE.includes(lv)) {
+      h += sub('Temps – zones complete on ' + lv) + `<div style="display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px">${ZONES.map(z => `<label>${ck(`w.temps.basement.${lv}-${z}.done`, lv + ' zone ' + z)} Zone ${z}</label>`).join('')}</div>`;
+      if (W.deck.basement[lv]) h += sub('Deckwork') + `<div class="kv" style="margin:0"><label>% complete${f('w.deck.basement.' + lv + '.pct', 'pct', 'w6')}</label></div>`;
+      const L = W.lightLower[lv];
+      if (L) { const x = R.w.ll[lv]; h += sub('Lighting – fittings') + `<div class="scroll"><table class="cgrid"><thead><tr><th></th>${L.types.map(ty => `<th>${esc(ty)}</th>`).join('')}<th>Total</th><th>%</th></tr></thead><tbody><tr><td>Totals on level</td>${L.totals.map((_, k) => `<td>${f(`w.lightLower.${lv}.totals.${k}`, 'num', 'w5')}</td>`).join('')}<td>${x.stages[0].of}</td><td></td></tr>${['Roughed in', 'Supplied', 'Fitted off'].map((n, i) => `<tr><td>${n}</td>${L.counts[i].map((_, k) => `<td>${f(`w.lightLower.${lv}.counts.${i}.${k}`, 'num', 'w5')}</td>`).join('')}<td>${x.stages[i].count}</td><td>${pc(x.stages[i].pct)}</td></tr>`).join('')}</tbody></table></div>`; }
+    }
+  } else if (b) {
+    if (lv === 'TEMP') { h += sub('Temps – levels complete') + `<div style="display:flex;flex-wrap:wrap;gap:6px 14px">${Array.from({length: TOWERS.find(t => t.id === b).levels}, (_, k) => 'L' + (k + 1)).map(l => `<label style="font-size:13px">${ck(`w.temps.towers.${b}.levels.${l}`, 'Temps ' + l)} ${l}</label>`).join('')}</div>`; }
+    if (/^L\d+/.test(lv)) {
+      const lt = (W.lightTowers[b] || {})[lv];
+      h += sub('On this level') + `<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;align-items:center"><label>${ck(`w.temps.towers.${b}.levels.${lv}`, 'Temps complete')} Temps complete</label><label>${ck(`w.submains.bus.${b}.${lv}`, 'Busduct run')} Busduct run</label><label>${ck(`w.corridors.${b}.${lv}.rough`, 'Lobby rough in')} Lobby rough in</label><label>${ck(`w.corridors.${b}.${lv}.fit`, 'Lobby fit off')} Lobby fit off</label><label>${ck(`w.corridors.${b}.${lv}.test`, 'Lobby tested')} Lobby tested</label>${lt ? `<span style="display:flex;gap:6px;align-items:center">Lighting supplied ${f(`w.lightTowers.${b}.${lv}.supplied`, 'num', 'w5')} of ${f(`w.lightTowers.${b}.${lv}.units`, 'num', 'w5')} units</span>` : ''}</div>`;
+    }
+    const units = (W.apartments[b] || []).map((u, i) => [u, i]).filter(([u]) => { const ul = unitLevel(u.unit); return ul && (ul.lv === lv || (lv === 'UG' && ul.lv === 'LG' && (R.lgToUg || []).includes(b))); });
+    if (units.length) h += sub(`Apartments (${units.length})`) + `<div class="scroll"><table class="unitgrid"><thead><tr><th>Unit</th>${STAGES.map(s => `<th>${s[1]}</th>`).join('')}</tr></thead><tbody>${units.map(([u, i]) => `<tr><td>${esc(u.unit)}</td>${STAGES.map(s => `<td>${ck(`w.apartments.${b}.${i}.${s[0]}`, u.unit + ' ' + s[1])}</td>`).join('')}</tr>`).join('')}<tr><td><b>All</b></td>${STAGES.map(s => `<td><button class="btn sm" data-act="tickall" data-b="${b}" data-lv="${lv}" data-s="${s[0]}">✓ all</button></td>`).join('')}</tr></tbody></table></div>`;
+  }
+  const boards = W.switchboards.flatMap((g, gi) => g.rows.map((r, i) => [g, r, gi, i])).filter(([, r]) => boardOn(r.name, b, lv));
+  if (boards.length) h += sub('Boards on this level') + `<table><thead><tr><th>Board</th><th>Delivered</th><th>Installed on wall</th></tr></thead><tbody>${boards.map(([g, r, gi, i]) => `<tr><td>${esc(r.name)} <span class="mute" style="font-size:12px">${esc(g.title)}</span></td><td>${f(`w.switchboards.${gi}.rows.${i}.delivered`, 'date', 'w8')}</td><td>${f(`w.switchboards.${gi}.rows.${i}.installed`, 'date', 'w8')}</td></tr>`).join('')}</tbody></table>`;
+  return h || '<p class="note">Nothing to tick for this section – enter the % done against each line below.</p>';
+}
+function levelOrder(){ const keys = []; for (const t of TOWERS) { if (R.levels[t.id + '|LG']) keys.push(t.id + '|LG'); if (R.levels[t.id + '|UG']) keys.push(t.id + '|UG'); for (let k = 1; k <= t.levels; k++) if (R.levels[t.id + '|L' + k]) keys.push(t.id + '|L' + k); } for (const lv of BASE) if (R.levels['LF|' + lv]) keys.push('LF|' + lv); return [...keys, ...OTHER().map(o => o[0])]; }
+function levelPanel(){
+  const L = R.levels[sel];
+  if (!L) return `<div class="box top"><h3>Pick a level</h3><p class="mute">Click a level on the drawing.</p></div>`;
+  const [b, lv] = sel.split('|'), order = levelOrder(), i = order.indexOf(sel);
+  const lines = R.lines.filter(x => (x.sec.bld || '') === b && x.sec.lv === lv);
+  return `<div class="box top"><div class="lvhead"><div><h3 style="margin:0">${esc(lvLabel(b, lv))}</h3><div class="mute" style="font-size:13px">${esc([...new Set(lines.map(x => x.secName))].join(' · '))}</div></div>
+  <div class="noprint" style="display:flex;gap:6px"><button class="btn sm" data-act="sel" data-k="${order[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="Previous level">◀</button><button class="btn sm" data-act="sel" data-k="${order[i + 1] || ''}" ${i < order.length - 1 ? '' : 'disabled'} aria-label="Next level">▶</button></div></div>
+  <div class="figs three" style="margin:12px 0"><div><span>Level value</span><b>${money(L.sum)}</b></div><div><span>Claimed to date</span><b>${pc(L.sum ? L.claimed / L.sum : 0)}</b><span>${money2(L.claimed)}</span></div><div class="${Math.abs(L.this) >= .005 ? 'gold' : ''}"><span>This claim</span><b>${money2(L.this)}</b></div></div>
+  <table><thead><tr><th>Claim line</th><th class="num">Claimed % to date</th><th class="num">This claim</th></tr></thead><tbody>${lines.map(x => lineRow(x, true)).join('')}</tbody></table>
+  ${evidence(b, lv)}</div>`;
+}
+function wkChip(x){
+  let h = '';
+  if (x.work) h += `<div class="wk ${x.flag === 'over' ? 'diff' : ''}" title="${esc(x.work.how)}">Done on site <b>${pcn(x.work.pctR)}</b><a href="#${x.work.src === 'site' ? 'site-est' : x.work.src}" class="mute" style="font-size:11px">${esc(x.work.how)}</a></div>`;
+  if (x.flag === 'over') h += x.prevPct > x.doneEff + 0.005 ? `<div class="wk diff">Previously approved (${pcn(Math.round(x.prevPct * 100) / 100)}) is already above the work done – check the site figures</div>` : `<div class="wk diff">Claim is above the work done <button class="btn sm" data-act="usework" data-si="${x.si}" data-li="${x.li}">Claim ${pcn(x.doneEff)}</button></div>`;
+  else if (x.held >= 0.5) h += `<div class="wk" style="color:var(--newI)">Held back ${money2(x.held)}</div>`;
+  if (x.work && x.work.warn) h += `<div class="wk diff">⚠ ${esc(x.work.warn)}</div>`;
+  return h;
+}
+const flagTxt = x => x.flag === 'over100' ? '<div class="wk diff">Over 100%</div>' : x.flag === 'neg' ? '<div class="wk diff">Below previously approved</div>' : '';
+function doneCell(x){
+  const p = `claim.secs.${x.si}.lines.${x.li}`;
+  if (x.work) return `<td class="num" style="width:6.5em" title="${esc(x.work.how)}"><b>${pcn(x.work.pctR)}</b><div class="meta">from tabs</div></td>`;
+  return `<td style="width:6.5em">${f(p + '.act', 'num', 'w5', `placeholder="${esc(String(x.pct))}" min="0" max="100" title="% done on site (leave blank if the same as claimed)"`)}</td>`;
+}
+function lineRow(x){
+  const p = `claim.secs.${x.si}.lines.${x.li}`;
+  const moved = Math.abs(x.this) >= 0.005;
+  return `<tr class="${moved ? 'moved' : ''}"><td><b style="font-size:12px" class="mute">${lineRef(x)}</b> ${esc(x.line.desc)}<div class="meta">Value ${money2(x.sum)} · previously ${pcn(Math.round(x.prevPct * 100) / 100)} (${money2(x.prev)})</div>${wkChip(x)}${flagTxt(x)}<input class="f noprint" style="min-height:30px;font-size:13px;margin-top:4px" data-p="${p}.note" data-t="text" value="${esc(x.line.note || '')}" placeholder="Note (what is done, where)"></td>
+  ${doneCell(x)}<td style="width:7em">${f(p + '.pct', 'num', 'w5', 'min="0" max="100"')}<div class="meta num">${money2(x.claimed)}</div>${x.line.pctSet ? '<div class="meta" style="color:var(--newI)">typed</div>' : ''}</td><td class="num">${moved ? '<b>' + money2(x.this) + '</b>' : '<span class="mute">–</span>'}</td></tr>`;
+}
+function evidence(b, lv){
+  const W = S.w; let h = '';
+  if (b === 'LF' || !b) {
+    if (lv === 'TEMP') h += `<h3 style="margin-top:16px">Temps – basement zones</h3>${tempsZones()}`;
+    if (W.lightLower[lv]) { const x = R.w.ll[lv]; h += `<h3 style="margin-top:16px">Lighting workings</h3><div class="row"><span>Roughed in fittings</span><span>${x.stages[0].count} / ${x.stages[0].of}</span></div><div class="row"><span>Supplied</span><span>${x.stages[1].count} / ${x.stages[1].of}</span></div><div class="row"><span>Fitted off</span><span>${x.stages[2].count} / ${x.stages[2].of}</span></div><p class="note"><a href="#light-lower">Edit the counts on Lighting - Lower Floors</a></p>`; }
+    if (W.deck.basement[lv]) h += `<h3 style="margin-top:16px">Deckwork</h3><div class="row"><span>% complete (workings)</span><span style="width:7em">${f('w.deck.basement.' + lv + '.pct', 'pct', 'w6')}</span></div>`;
+  } else {
+    if (lv === 'TEMP') { const T = W.temps.towers[b]; h += `<h3 style="margin-top:16px">Temps – levels complete</h3><div style="display:flex;flex-wrap:wrap;gap:6px 14px">${Array.from({length: TOWERS.find(t => t.id === b).levels}, (_, k) => 'L' + (k + 1)).map(l => `<label style="font-size:13px">${ck(`w.temps.towers.${b}.levels.${l}`, 'Temps ' + l)} ${l}</label>`).join('')}</div>`; }
+    if (/^L\d+/.test(lv)) {
+      h += `<h3 style="margin-top:16px">Temps & corridors on this level</h3><div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px"><label>${ck(`w.temps.towers.${b}.levels.${lv}`, 'Temps complete')} Temps complete</label><label>${ck(`w.corridors.${b}.${lv}.rough`, 'Corridor rough in')} Lobby rough in</label><label>${ck(`w.corridors.${b}.${lv}.fit`, 'Corridor fit off')} Lobby fit off</label><label>${ck(`w.corridors.${b}.${lv}.test`, 'Corridor tested')} Lobby tested</label></div>`;
+      const lt = (W.lightTowers[b] || {})[lv]; if (lt) h += `<div class="row" style="margin-top:8px"><span>Lighting supplied (units)</span><span style="display:flex;gap:6px;align-items:center">${f(`w.lightTowers.${b}.${lv}.supplied`, 'num', 'w5')} of ${f(`w.lightTowers.${b}.${lv}.units`, 'num', 'w5')}</span></div>`;
+    }
+    const units = (W.apartments[b] || []).map((u, i) => [u, i]).filter(([u]) => { const ul = unitLevel(u.unit); return ul && (ul.lv === lv || (lv === 'UG' && ul.lv === 'LG' && (R.lgToUg || []).includes(b))); });
+    if (units.length) h += `<h3 style="margin-top:16px">Apartments on this level (${units.length})</h3><div class="scroll"><table class="unitgrid"><thead><tr><th>Unit</th>${STAGES.map(s => `<th>${s[1]}</th>`).join('')}</tr></thead><tbody>${units.map(([u, i]) => `<tr><td>${esc(u.unit)}</td>${STAGES.map(s => `<td>${ck(`w.apartments.${b}.${i}.${s[0]}`, u.unit + ' ' + s[1])}</td>`).join('')}</tr>`).join('')}<tr><td><b>All</b></td>${STAGES.map(s => `<td><button class="btn sm" data-act="tickall" data-b="${b}" data-lv="${lv}" data-s="${s[0]}" title="Tick all ${s[1]}">✓ all</button></td>`).join('')}</tr></tbody></table></div>`;
+  }
+  const boards = S.w.switchboards.flatMap(g => g.rows.map((r, i) => [g, r, i])).filter(([, r]) => boardOn(r.name, b, lv));
+  if (boards.length) h += `<h3 style="margin-top:16px">Boards listed for this level</h3>${boards.map(([g, r]) => `<div class="row"><span>${esc(r.name)} <span class="mute">${esc(g.title)}</span></span><span>${r.installed ? '<span class="pill ok">Installed ' + esc(r.installed) + '</span>' : r.delivered ? '<span class="pill new">Delivered ' + esc(r.delivered) + '</span>' : '<span class="mute">Not delivered</span>'}</span></div>`).join('')}<p class="note"><a href="#switchboards">Update on Switchboards</a></p>`;
+  return h;
+}
+function boardOn(name, b, lv){ const n = String(name).toUpperCase().replace(/\s+/g, ''); if (b === 'LF') return new RegExp(`-${lv}(-|$|[A-Z]$)`).test(n) && !/-[ABC]-/.test(n); return new RegExp(`-${b}-${lv === 'UG' || lv === 'LG' ? lv : lv}(W|E|$)`).test(n) || (lv[0] === 'L' && new RegExp(`-${b}-${lv.slice(1)}(W|E)?$`).test(n)); }
+
+V.schedule = () => {
+  FIG = null;
+  const q = schQ.trim().toLowerCase();
+  const show = x => (schB === 'all' || (x.sec.bld || 'GEN') === schB) && (!schOnly || (schOnly === 'moved' ? Math.abs(x.this) >= 0.005 : schOnly === 'flags' ? !!x.flag : schOnly === 'linked' ? !!x.work : true)) && (!q || (x.line.id + ' ' + x.line.desc + ' ' + x.secName + ' ' + (x.line.note || '')).toLowerCase().includes(q));
+  const vis = R.lines.filter(show);
+  let h = '', cur = -1;
+  for (const x of vis) { if (x.si !== cur) { cur = x.si; const s = R.bySec[x.si]; h += `<tr class="grp"><td colspan="2"><a href="#site" data-act="opensec" data-si="${s.si}" style="color:inherit">${esc(s.name)}</a></td><td class="num">${money2(s.sum)}</td><td class="num">${money2(s.prev)}</td><td></td><td class="num">${pc(s.sum ? s.claimed / s.sum : 0)}</td><td class="num">${money2(s.this)}</td></tr>`; }
+    const p = `claim.secs.${x.si}.lines.${x.li}`, moved = Math.abs(x.this) >= 0.005;
+    h += `<tr class="${moved ? 'moved' : ''}"><td class="mute" style="font-size:12px;white-space:nowrap">${lineRef(x)}</td><td>${esc(x.line.desc)}${wkChip(x)}${flagTxt(x)}<input class="f" style="min-height:30px;font-size:13px;margin-top:4px" data-p="${p}.note" data-t="text" value="${esc(x.line.note || '')}" placeholder="Note"></td><td class="num">${money2(x.sum)}</td><td class="num">${money2(x.prev)}<br><small class="mute">${pcn(Math.round(x.prevPct * 100) / 100)}</small></td>${doneCell(x)}<td style="width:7.5em">${f(p + '.pct', 'num', 'w6', 'min="0" max="100"')}<small class="mute">${money2(x.claimed)}</small></td><td class="num">${moved ? '<b>' + money2(x.this) + '</b>' : '<span class="mute">–</span>'}</td></tr>`; }
+  const av = R.av.map((x, i) => `<tr><td class="mute" style="font-size:12px">${esc(x.line.id)}</td><td>${esc(x.line.desc)}</td><td class="num">${money2(x.line.sum)}</td><td class="num">${money2(x.prev)}</td><td></td><td>${f(`claim.av.${i}.pct`, 'num', 'w6')}</td><td class="num">${money2(x.this)}</td></tr>`).join('');
+  const nFlags = R.flags.length;
+  return head('Claim schedule', 'Every line of the claim breakup, as in Payapps. Type the cumulative % complete; this claim is the value of that % less what was previously approved. Done on site % comes from the tabs where they cover the line; otherwise type it. Claim % is what goes into Payapps.', money2(R.this), `This claim · ${R.moved.length} lines moved`) +
+  `<div class="box noprint" style="margin-bottom:14px;position:sticky;top:0;z-index:4"><div class="chips" style="margin:0"><input class="f" type="search" id="schQ" placeholder="Search lines, e.g. fit off, B3, 5.07" value="${esc(schQ)}" style="max-width:280px">
+  <select class="f" id="schB" style="max-width:190px"><option value="all">All areas</option>${[['GEN','General & additional'],['LF','Lower floors'],['A','Building A'],['B','Building B'],['C','Building C']].map(([k, n]) => `<option value="${k}" ${schB === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  ${[['','All lines'],['moved','Moved this claim'],['flags',`To check (${nFlags})`],['linked','Done % from tabs']].map(([k, n]) => `<button type="button" data-act="schOnly" data-k="${k}" aria-pressed="${schOnly === k}">${n}</button>`).join('')}
+</div></div>
+  <div class="box"><div class="scroll"><table><thead><tr><th>Item</th><th>Description</th><th class="num">Contract sum</th><th class="num">Prev. approved</th><th class="num">Done on site %</th><th class="num">Claim % (Payapps)</th><th class="num">This claim</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="mute">No lines match.</td></tr>'}
+  <tr class="tot"><td></td><td>Contract works${vis.length < R.lines.length ? ` <span class="mute">(all ${R.lines.length} lines)</span>` : ''}</td><td class="num">${money2(R.contract)}</td><td class="num">${money2(R.prev - R.av.reduce((a, x) => a + x.prev, 0))}</td><td></td><td></td><td class="num">${money2(R.this - R.av.reduce((a, x) => a + x.this, 0))}</td></tr>
+  ${av ? `<tr class="grp"><td colspan="7">Approved variations</td></tr>${av}` : ''}
+  <tr class="tot"><td></td><td>Total this claim (ex GST)</td><td class="num">${money2(R.revised)}</td><td class="num">${money2(R.prev)}</td><td></td><td class="num">${money2(R.claimed)}</td><td class="num">${money2(R.this)}</td></tr></tbody></table></div></div>`;
+};
+
+V.history = () => {
+  FIG = null;
+  const H = S.claim.hist; let cum = 0;
+  const diff = Math.round((R.this - (+S.meta.approveAmt || 0)) * 100) / 100;
+  const undo = st.get('pc3-undo');
+  return head('Claim history', 'Each claim as submitted and approved. Record the approval here once the assessor approves this claim: the claimed amounts then become the previously approved amounts, and the next claim starts.', money2(R.histApproved), 'Approved to date') +
+  `<div class="two"><div class="box"><div class="scroll"><table><thead><tr><th>Claim</th><th>Date</th><th class="num">Submitted</th><th class="num">Approved</th><th class="num">Retention</th><th class="num">Cumulative approved</th></tr></thead><tbody>${H.map(h => { cum += +h.approved || 0; return `<tr><td>${esc(h.no)}</td><td>${esc(dmy(h.date))}</td><td class="num">${money2(h.submitted)}</td><td class="num">${money2(h.approved)}</td><td class="num">${money2((+h.approved || 0) * (+h.ret || 0) / 100)} <small class="mute">${pcn(h.ret)}</small></td><td class="num">${money2(cum)}</td></tr>`; }).join('')}
+  <tr class="moved"><td>PC${esc(S.meta.claimNo)} <span class="pill new">Draft</span></td><td>${esc(dmy(S.meta.claimDate))}</td><td class="num">${money2(R.this)}</td><td class="num">–</td><td class="num">${money2(R.ret)}</td><td class="num">${money2(cum + R.this)}</td></tr>
+  <tr class="tot"><td>Total</td><td></td><td></td><td class="num">${money2(R.histApproved)}</td><td class="num">${money2(R.histRet)}</td><td></td></tr></tbody></table></div><div style="margin-top:14px">${histBars()}</div></div>
+  <div class="box warn"><h3>Record approval of claim ${esc(S.meta.claimNo)}</h3><p class="mute" style="font-size:14px;margin-top:0">Before recording, make the claimed % on each line match what the assessor approved in Payapps, so this claim equals the approved amount.</p>
+  <div class="kv"><label>Approved amount (ex GST)${f('meta.approveAmt', 'money')}</label><label>Approved date${f('meta.approveDate', 'day')}</label></div>
+  <div class="row"><span>This claim in the app</span><b class="num">${money2(R.this)}</b></div><div class="row"><span>Difference</span><b class="num" style="color:${Math.abs(diff) < 0.01 ? 'var(--okI)' : 'var(--badI)'}">${money2(diff)}</b></div>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="approve" ${Math.abs(diff) < 0.01 && S.meta.approveAmt !== '' && S.meta.approveAmt != null && R.this ? '' : 'disabled'}>Record approval and start claim ${esc(String((+S.meta.claimNo || 0) + 1))}</button>${undo ? `<button class="btn" data-act="undo">Undo last approval (${esc(undo.label)})</button>` : ''}</div>
+  <p class="note">${Math.abs(diff) >= 0.01 && S.meta.approveAmt ? 'The approved amount must equal this claim before it can be recorded.' : 'Save backup first so you keep a copy of the claim as submitted.'}</p></div></div>`;
+};
+
+V.report = () => {
+  FIG = 1;
+  const B = !internal;   // builder copy unless the internal copy is chosen
+  const bySec = {}; R.moved.forEach(x => { (bySec[x.si] = bySec[x.si] || []).push(x); });
+  const order = Object.keys(bySec).map(Number).sort((a, b) => a - b);
+  const secT = si => esc(S.claim.secs[si].name);
+  const lastNo = lastPc().replace(/^PC/, ''), prevLbl = S.claim.hist.length ? `PC1–PC${lastNo}` : 'previous claims';
+  const pay = S.meta.payapps === '' || S.meta.payapps == null ? null : +S.meta.payapps;
+  const dPay = pay == null ? null : Math.round((pay - R.this) * 100) / 100;
+  const over = x => x.flag === 'over';
+  // what was done on site, in words, for each line
+  const basis = x => {
+    const note = x.line.note ? esc(x.line.note) : '';
+    if (B && over(x)) return note;                       // builder copy: no site figure that is below the claim
+    if (x.work) return `${esc(B ? (x.work.say || x.work.how) : x.work.how)}${B ? '' : ` = <b>${pcn(x.work.pctR)}</b>`}${note ? `<div>${note}</div>` : ''}`;
+    if (x.trade === 'deck' && x.pct >= 100) return `Deck complete${note ? `<div>${note}</div>` : ''}`;
+    if (!B && x.done != null) return `Done on site ${pcn(x.done)}${note ? `<div>${note}</div>` : ''}`;
+    return note;
+  };
+  const pill = x => over(x) ? `<span class="pill bad">Done on site ${pcn(x.doneEff)}</span>` : (x.work || (x.trade === 'deck' && x.pct >= 100) || x.line.note || x.done != null) ? '<span class="pill ok">Supported</span>' : '<span class="pill new">Note needed</span>';
+  const noBasis = R.moved.filter(x => !basis(x));
+  const nOver = R.moved.filter(over).length;
+  const rows = order.map(k => { const L = bySec[k];
+    return `<tr class="grp"><td colspan="7">${secT(k)}</td><td class="num">${money2(L.reduce((a, x) => a + x.this, 0))}</td>${B ? '' : '<td></td>'}<td></td></tr>` +
+      L.map(x => `<tr><td class="mute" style="font-size:12px;white-space:nowrap">${lineRef(x)}</td><td>${esc(x.line.desc)}</td><td class="num">${money2(x.sum)}</td><td class="num">${pcn(Math.round(x.prevPct * 100) / 100)}<br><small class="mute">${money2(x.prev)}</small></td><td class="num"><b>${pcn(x.pct)}</b></td><td class="num">${money2(x.claimed)}</td><td class="num">${pcn(Math.round((x.pct - x.prevPct) * 100) / 100)}</td><td class="num"><b>${money2(x.this)}</b></td>${B ? '' : `<td class="num">${pcn(x.doneEff)}${x.held >= .5 ? `<br><small style="color:var(--newI)">held ${money2(x.held)}</small>` : ''}</td>`}<td style="font-size:12px;min-width:200px">${B ? '' : pill(x)}<div>${basis(x) || (B ? '' : '<span class="mute">No basis – add a note</span>')}</div></td></tr>`).join(''); }).join('');
+  const summary = `<table><tbody>
+    <tr><td>Contract works</td><td class="num">${money2(R.contract)}</td></tr>
+    <tr><td>Approved variations</td><td class="num">${money2(R.variations)}</td></tr>
+    <tr><td>Revised contract</td><td class="num">${money2(R.revised)}</td></tr>
+    <tr><td>Claimed to date (${pc(R.revised ? R.claimed / R.revised : 0)} of revised contract)</td><td class="num">${money2(R.claimed)}</td></tr>
+    <tr><td>Less previously approved (${esc(prevLbl)})</td><td class="num">${money2(R.prev)}</td></tr>
+    <tr class="tot"><td>This claim (ex GST)</td><td class="num">${money2(R.this)}</td></tr>
+    <tr><td>Retention ${pcn(R.retPct)}</td><td class="num">${money2(-R.ret)}</td></tr>
+    <tr><td>This claim less retention (ex GST)</td><td class="num">${money2(R.net)}</td></tr></tbody></table>`;
+  const internalBox = `<table><thead><tr><th></th><th class="num">App</th><th class="num">Payapps</th></tr></thead><tbody>
+    <tr><td>Claimed to date</td><td class="num">${money2(R.claimed)}</td><td class="num">${pay == null ? '–' : money2(R.prev + pay)}</td></tr>
+    <tr class="tot"><td>This claim (ex GST)</td><td class="num">${money2(R.this)}</td><td class="num">${pay == null ? '<span class="mute">not entered</span>' : money2(pay)}</td></tr>
+    <tr><td>Work done on site to date</td><td class="num">${money2(R.doneVal)}</td><td></td></tr>
+    <tr><td>Held back (done, not claimed)</td><td class="num">${money2(R.held)}</td><td></td></tr></tbody></table>
+    <div class="row" style="margin-top:8px"><span>Previously approved lines agree with ${esc(prevLbl)} approved</span>${Math.abs(R.prev - R.histApproved) < 0.01 ? '<span class="pill ok">Agree</span>' : `<span class="pill bad">Out by ${money2(R.prev - R.histApproved)}</span>`}</div>
+    <div class="row"><span>App and Payapps this claim</span>${dPay == null ? '<span class="pill new">Payapps total not entered</span>' : Math.abs(dPay) < 0.005 ? '<span class="pill ok">Agree</span>' : Math.abs(dPay) <= 0.05 ? `<span class="pill ok">Agree (rounding ${money2(dPay)})</span>` : `<span class="pill bad">Differ by ${money2(dPay)}</span>`}</div>
+    <div class="row"><span>Lines claimed above the work done on site</span>${nOver ? `<span class="pill bad">${nOver}</span>` : '<span class="pill ok">None</span>'}</div>`;
+  return `<div class="rep">` +
+  `<div class="noprint box" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end">
+    <div class="chips" role="group" aria-label="Report version" style="margin:0"><button type="button" data-act="repmode" data-k="builder" aria-pressed="${B}">Builder copy</button><button type="button" data-act="repmode" data-k="internal" aria-pressed="${!B}">Internal copy</button></div>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)">Total this claim as entered in Payapps (ex GST)${f('meta.payapps', 'money', 'w10')}</label>
+    <button class="btn pri" data-act="print">Print or save as PDF</button>
+    <p class="note" style="margin:0;flex-basis:100%">${B ? 'Builder copy: to attach to the Payapps claim. It shows the claim, where it is on site and the basis for each line. It leaves out your checks, work done on site and anything held back.' : 'Internal copy: for your records. Adds the checks against Payapps, work done on site and the amount held back.'}</p>
+    ${pay != null && Math.abs(dPay) > 0.05 ? `<p class="note" style="margin:0;flex-basis:100%;color:var(--badI)"><b>The Payapps total (${money2(pay)}) differs from this claim (${money2(R.this)}) by ${money2(dPay)}.</b> Check the % entered in Payapps before sending.</p>` : ''}
+    ${B && (nOver || noBasis.length) ? `<p class="note" style="margin:0;flex-basis:100%;color:var(--newI)">${nOver ? `${nOver} line${nOver > 1 ? 's are' : ' is'} claimed above the site figures recorded in the app, so ${nOver > 1 ? 'their' : 'its'} site figure is left off this copy. ` : ''}${noBasis.length ? `${noBasis.length} line${noBasis.length > 1 ? 's have' : ' has'} no basis to show: add a short note against ${noBasis.length > 1 ? 'them' : 'it'} in Site View (for example "L4 cable tray complete").` : ''}</p>` : ''}</div>` +
+  head(`Progress Claim ${esc(S.meta.claimNo)} – supporting information`, `${esc(S.meta.project)} · ${S.meta.claimDate ? 'Claim date ' + dmy(S.meta.claimDate) + ' · ' : ''}${S.meta.assessor ? 'Assessor ' + esc(S.meta.assessor) : ''}<br>Oxford Electrical Group. All amounts ex GST. Percentages are cumulative % complete, as entered against each item in Payapps.`, money2(R.this), 'This claim (ex GST)') +
+  `<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="box top"><h3>Claim summary</h3>${summary}</div>
+  <div class="box top"><h3>This claim by section</h3>${order.map(k => `<div class="row"><span>${secT(k)}</span><span class="num">${money2(bySec[k].reduce((a, x) => a + x.this, 0))}</span></div>`).join('')}<div class="row"><b>Total</b><b class="num">${money2(R.this)}</b></div></div></div>
+  ${B ? '' : `<div class="box warn" style="margin-bottom:18px"><h3>Internal checks</h3>${internalBox}</div>`}
+  <div class="box figbox" style="margin-bottom:18px"><h3>Where this claim is on site</h3>${figHtml()}</div>
+  <div class="box" style="margin-bottom:18px"><h3>Claim lines this month</h3>${R.moved.length ? `<table class="lt"><thead><tr><th>Item</th><th>Description</th><th class="num">Contract sum</th><th class="num">Previous</th><th class="num">This claim %</th><th class="num">Claimed to date</th><th class="num">Movement</th><th class="num">This claim</th>${B ? '' : '<th class="num">Done on site</th>'}<th>Basis on site</th></tr></thead><tbody>${rows}<tr class="tot"><td></td><td>Total this claim</td><td></td><td></td><td></td><td class="num">${money2(R.claimed)}</td><td></td><td class="num">${money2(R.this)}</td>${B ? '' : '<td></td>'}<td></td></tr></tbody></table>` : '<p class="mute">No lines have moved yet for this claim.</p>'}</div>
+  <div class="box"><h3>${B ? 'Submitted by' : 'Sign-off'}</h3><div class="grid" style="margin:0"><div><div class="row"><span>Oxford Electrical Group</span><span>Project manager</span></div><div style="border-bottom:1px solid var(--ink);height:44px"></div><div class="row"><span>Name · signature · date</span></div></div>${B ? '' : `<div><div class="row"><span>Site check by</span><span>Site manager</span></div><div style="border-bottom:1px solid var(--ink);height:44px"></div><div class="row"><span>Name · signature · date</span></div></div>`}</div></div></div>`;
+};
+
+// ---- spreadsheet tabs ----
+V.design = () => { FIG = null; const P = S.w.pm; const dl = R.lines.find(x => x.sec.lv === 'GEN' && /^design$/i.test(x.line.desc)); const pl = R.lines.find(x => x.sec.lv === 'ADD' && /project management/i.test(x.line.desc)); const tot = pl ? pl.sum : 0;
+  return head('Design - PM', 'Design claim and the pre-arranged project management increments.', null) + feeds('design') +
+  `<div class="grid"><div class="box top"><h3>Design</h3>${dl ? `<p class="mute" style="margin-top:0;font-size:13px">Claim line ${esc(dl.line.id)}: ${money2(dl.sum)}</p>` : ''}<div class="kv"><label>% complete${f('w.design.pct', 'pct')}</label></div><div class="row"><span>Claimable</span><b class="num">${money2((dl ? dl.sum : 0) * (S.w.design.pct || 0))}</b></div></div>
+  <div class="box top"><h3>Project management</h3>${pl ? `<p class="mute" style="margin-top:0;font-size:13px">Claim line ${esc(pl.line.id)} ${esc(pl.line.desc)}: ${money2(tot)}</p>` : ''}<div class="row"><span>Approved to date</span><span class="num">${money2(pl ? pl.prev : 0)}</span></div><div class="row"><span><b>This claim month (${esc(P.schedule[P.current] ? monthName(P.schedule[P.current].month) : '–')})</b></span><b class="num">${pc(R.w.pm)} · ${money2(tot * (R.w.pm || 0))}</b></div></div></div>
+  <div class="box"><h3>Claim schedule – pre-arranged increments</h3><div class="scroll"><table><thead><tr><th>This claim</th><th>Month</th><th class="num">Increment</th><th class="num">Cumulative %</th><th class="num">Cumulative $</th><th></th></tr></thead><tbody>${P.schedule.map((r, i) => { const inc = r.pct - (i ? P.schedule[i - 1].pct : 0); return `<tr class="${i === P.current ? 'moved' : ''}"><td><input type="radio" name="cur" class="ck" data-act="pmcur" data-i="${i}" ${i === P.current ? 'checked' : ''} aria-label="Use ${esc(r.month)} for this claim"></td><td>${f(`w.pm.schedule.${i}.month`, 'month', 'w10')}</td><td class="num">${pc(inc)}</td><td style="width:8em">${f(`w.pm.schedule.${i}.pct`, 'pct', 'w8')}</td><td class="num">${money2(r.pct * tot)}</td><td><button class="x" data-act="del" data-list="w.pm.schedule" data-i="${i}" aria-label="Remove month">×</button></td></tr>`; }).join('')}</tbody></table></div><div style="margin-top:10px"><button class="btn sm" data-act="pmadd">Add next month (+5%)</button></div></div>`; };
+const monthName = m => { if (!m) return ''; const [y, mo] = m.split('-'); return new Date(+y, +mo - 1, 1).toLocaleDateString('en-AU', {month:'long', year:'numeric'}); };
+
+V['site-est'] = () => { FIG = null; const s = S.w.site;
+  return head('Site Establishment', '', money2(R.w.site.value), `${pc(R.w.site.pct)} of ${money(s.total)}`) + feeds('site') +
+  `<div class="box"><div class="kv"><label>Total${f('w.site.total', 'money')}</label><label>Claimed before this sheet${f('w.site.before', 'money')}</label><label>Note${f('w.site.beforeNote', 'text')}</label></div>
+  <div class="scroll"><table><thead><tr><th>Item</th><th class="num">Value</th><th class="num">% complete</th><th class="num">Claim</th><th>Status</th><th></th></tr></thead><tbody>${s.items.map((it, i) => `<tr><td>${f(`w.site.items.${i}.name`, 'text')}</td><td style="width:9em">${f(`w.site.items.${i}.value`, 'money')}</td><td style="width:7em">${f(`w.site.items.${i}.pct`, 'pct')}</td><td class="num">${money2(it.value * it.pct)}</td><td>${f(`w.site.items.${i}.note`, 'text')}</td><td><button class="x" data-act="del" data-list="w.site.items" data-i="${i}" aria-label="Remove item">×</button></td></tr>`).join('')}</tbody></table></div>
+  <div style="margin-top:10px"><button class="btn sm" data-act="add" data-list="w.site.items">Add item</button></div><div class="row" style="margin-top:12px"><b>Claimable (items + ${esc(String(s.beforeNote).toLowerCase())})</b><b class="num">${money2(R.w.site.value)} · ${pc(R.w.site.pct)}</b></div></div>`; };
+
+function tempsZones(){ return `<div class="scroll"><table><thead><tr><th>Level</th>${ZONES.map(z => `<th>Zone ${z} ($ · done)</th>`).join('')}</tr></thead><tbody>${BASE.map(lv => `<tr><td>${lv}</td>${ZONES.map(z => `<td style="white-space:nowrap">${f(`w.temps.basement.${lv}-${z}.value`, 'money', 'w8')} ${ck(`w.temps.basement.${lv}-${z}.done`, lv + ' zone ' + z)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+V.temps = () => { FIG = null; const tb = R.w.tempsBase;
+  return head('Temps', 'Temporary services. Tick each basement zone and tower level as it is complete.', null) + feeds('temps') +
+  `<div class="grid"><div class="box top"><h3>Basement (lower floors)</h3><div class="row"><span>${tb.done} of ${tb.of} zones</span><b class="num">${money2(tb.value)} · ${pc(tb.pct)}</b></div>${tempsZones()}</div>
+  <div class="box top"><h3>Towers</h3><div class="scroll"><table><thead><tr><th>Building</th><th class="num">Levels</th><th class="num">$ / level</th><th class="num">Fixed</th><th class="num">Contract</th><th class="num">Claim</th></tr></thead><tbody>${TOWERS.map(t => { const x = R.w.tempsT[t.id]; return `<tr><td>${t.id}</td><td class="num">${x.done}/${x.of}</td><td>${f(`w.temps.towers.${t.id}.rate`, 'money', 'w8')}</td><td>${f(`w.temps.towers.${t.id}.fixed`, 'money', 'w8')}</td><td>${f(`w.temps.towers.${t.id}.contract`, 'money', 'w8')}</td><td class="num">${money(x.value)}<br><small class="mute">${pc(x.pct)}</small></td></tr>`; }).join('')}</tbody></table></div><p class="note">Claim = levels complete × $ per level + fixed amount, as in the spreadsheet. Tick levels below or in Site view.</p></div></div>
+  <div class="lvcols">${TOWERS.map(t => `<div class="box"><h3>Building ${t.id} – levels complete</h3><div style="display:flex;flex-wrap:wrap;gap:6px 14px">${Array.from({length: t.levels}, (_, k) => 'L' + (k + 1)).map(l => `<label style="font-size:13px">${ck(`w.temps.towers.${t.id}.levels.${l}`, 'Building ' + t.id + ' ' + l)} ${l}</label>`).join('')}</div></div>`).join('')}</div>`; };
+
+V.deck = () => { FIG = null; const D = R.lines.filter(x => x.trade === 'deck');
+  const tot = D.reduce((a, x) => a + x.claimed, 0), sum = D.reduce((a, x) => a + x.sum, 0);
+  return head('Deckwork', 'Each deck is a claim line. Tick a tower level when its deckwork is done (sets the line to 100%); basements take a % complete.', money2(tot), `${pc(tot / (sum || 1))} of ${money(sum)}`) + feeds('deck') +
+  `<div class="grid"><div class="box top"><h3>Basements (lower floors)</h3><table><thead><tr><th>Level</th><th class="num">Value</th><th class="num">Done %</th><th class="num">Claimed %</th></tr></thead><tbody>${BASE.map(lv => { const x = D.find(y => y.sec.bld === 'LF' && y.sec.lv === lv); return `<tr><td>${lv}</td><td class="num">${x ? money(x.sum) : '–'}</td><td style="width:7em">${f('w.deck.basement.' + lv + '.pct', 'pct', 'w6')}</td><td class="num">${x ? pcn(x.pct) : '–'}${x && x.flag === 'over' ? ' <span class="pill bad">above done</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div></div>
+  <div class="lvcols">${TOWERS.map(t => { const L = D.filter(x => x.sec.bld === t.id); const c = L.reduce((a, x) => a + x.claimed, 0), s = L.reduce((a, x) => a + x.sum, 0); return `<div class="box"><h3>Building ${t.id}</h3><div class="row"><span>${L.filter(x => x.pct >= 100).length} of ${L.length} levels</span><b class="num">${money(c)} of ${money(s)}</b></div><table><thead><tr><th>Level</th><th class="num">Value</th><th>Done</th></tr></thead><tbody>${L.slice().reverse().map(x => `<tr class="${Math.abs(x.this) >= .005 ? 'moved' : ''}"><td>${esc(lvName(x.sec.lv))}</td><td class="num">${money(x.sum)}</td><td><input type="checkbox" class="ck" data-act="deckdone" data-si="${x.si}" data-li="${x.li}" ${x.pct >= 100 ? 'checked' : ''} aria-label="Deckwork ${esc(x.sec.lv)} done"> ${x.pct > 0 && x.pct < 100 ? pcn(x.pct) : ''}</td></tr>`).join('')}</tbody></table></div>`; }).join('')}</div>`; };
+
+V.apartments = () => { FIG = null;
+  const list = S.w.apartments[aptT] || [], q = aptQ.trim().toUpperCase();
+  const lvls = {}; list.forEach((u, i) => { const ul = unitLevel(u.unit); const k = ul ? ul.lv : '?'; (lvls[k] = lvls[k] || []).push([u, i]); });
+  const ord = Object.keys(lvls).sort((a, b) => lvNum(b) - lvNum(a));
+  const warns = R.lines.filter(x => x.work && x.work.warn && /rough/i.test(x.line.desc) && x.sec.bld === aptT);
+  const cnt = s => list.filter(u => u[s]).length;
+  return head('Apartments', 'Tick each unit as each stage is done. Rough in, fit off and DB ticks set the apartment claim lines for that level; corridor ticks set the lobby lines.', null) + feeds('apartments') +
+  `<div class="chips">${TOWERS.map(t => `<button type="button" data-act="aptT" data-k="${t.id}" aria-pressed="${t.id === aptT}">Building ${t.id} · ${(S.w.apartments[t.id] || []).length} units</button>`).join('')}<input class="f" style="max-width:200px" type="search" id="aptQ" placeholder="Find unit e.g. A0601" value="${esc(aptQ)}"></div>
+  <div class="figs" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${STAGES.map(s => `<div><span>${s[1]}</span><b>${cnt(s[0])} / ${list.length}</b></div>`).join('')}</div>
+  ${warns.length ? `<div class="box warn" style="margin-bottom:16px"><h3>Unit lists to check</h3>${warns.map(x => `<div class="row"><span>${esc(x.secName)}</span><span>${esc(x.work.warn)}</span></div>`).join('')}<p class="note">Add or remove units below so each level matches the claim line.</p></div>` : ''}
+  ${S.w.summaryCounts ? `<p class="note" style="margin-top:-8px">The spreadsheet Summary showed ${['Units Rough In','Units Fitted Off','Units Tested'].map((n, i) => n + ' ' + (S.w.summaryCounts[aptT] || [])[i]).join(', ')} for Building ${aptT}.</p>` : ''}
+  <div class="lvcols wide">${ord.map(lv => { const L = lvls[lv].filter(([u]) => !q || u.unit.toUpperCase().includes(q)); if (!L.length) return ''; const c = (S.w.corridors[aptT] || {})[lv]; return `<div class="box"><h3>${esc(lvName(lv))} <span class="mute" style="font-size:13px">· ${lvls[lv].length} units</span> <a href="#site" data-act="sel" data-k="${aptT}|${lv === 'LG' && (R.lgToUg || []).includes(aptT) ? 'UG' : lv}" style="font-size:12px;color:var(--cob)">Open level</a></h3>${lv[0] === 'L' ? `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-bottom:6px">Corridor: <label>${ck(`w.corridors.${aptT}.${lv}.rough`, 'corridor rough in')} rough in</label><label>${ck(`w.corridors.${aptT}.${lv}.fit`, 'corridor fit off')} fit off</label><label>${ck(`w.corridors.${aptT}.${lv}.test`, 'corridor tested')} tested</label></div>` : ''}<div class="scroll"><table class="unitgrid"><thead><tr><th>Unit</th>${STAGES.map(s => `<th>${s[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map(([u, i]) => `<tr><td>${esc(u.unit)}</td>${STAGES.map(s => `<td>${ck(`w.apartments.${aptT}.${i}.${s[0]}`, u.unit + ' ' + s[1])}</td>`).join('')}<td><button class="x" data-act="del" data-list="w.apartments.${aptT}" data-i="${i}" aria-label="Remove unit ${esc(u.unit)}">×</button></td></tr>`).join('')}</tbody></table></div></div>`; }).join('')}</div>
+  <div class="box" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="f" id="newUnit" style="max-width:180px" placeholder="New unit e.g. A0105"><button class="btn sm" data-act="aptadd">Add unit to Building ${aptT}</button><span class="note" style="margin:0">Unit numbers give the level: A0105 is Building A, Level 1.</span></div>`;
+};
+const lvNum = lv => lv === 'UG' ? 0 : lv === 'LG' ? -1 : lv[0] === 'L' ? +lv.slice(1) : -9;
+
+V.submains = () => { FIG = null; const W = S.w;
+  const sl = R.lines.filter(x => x.trade === 'submains');
+  return head('Submains - Units', 'Unit submains run and busduct levels, as tracked in the spreadsheet. The claim breakup prices submains per level (incl. apartments and busduct), so set those lines in Site view or the Claim schedule using these counts as evidence.', null) +
+  `<div class="grid"><div class="box top"><h3>Unit submains run (from the Apartments ticks)</h3>${TOWERS.map(t => { const L = W.apartments[t.id] || []; const n = L.filter(u => u.submains).length; return `<div class="row"><span>Building ${t.id}</span><span class="num">${n} / ${L.length} · ${pc(L.length ? n / L.length : 0)}</span></div>`; }).join('')}</div>
+  <div class="box top"><h3>Busduct (vertical) – levels run</h3>${TOWERS.map(t => `<div style="margin-bottom:8px"><b style="font-size:13px">Building ${t.id}</b> <span class="mute" style="font-size:12px">${Object.values(W.submains.bus[t.id] || {}).filter(Boolean).length}/${t.levels}</span><div style="display:flex;flex-wrap:wrap;gap:4px 12px">${Array.from({length: t.levels}, (_, k) => 'L' + (k + 1)).map(l => `<label style="font-size:12px">${ck(`w.submains.bus.${t.id}.${l}`, 'busduct ' + l)} ${l}</label>`).join('')}</div></div>`).join('')}</div></div>
+  <div class="box"><h3>Submains lines in the claim</h3><div class="scroll"><table><thead><tr><th>Item</th><th>Area</th><th>Description</th><th class="num">Value</th><th class="num">Claimed %</th><th class="num">This claim</th></tr></thead><tbody>${sl.map(x => `<tr class="${Math.abs(x.this) >= .005 ? 'moved' : ''}"><td class="mute" style="font-size:12px">${lineRef(x)}</td><td>${esc(lvLabel(x.sec.bld, x.sec.lv))}</td><td>${esc(x.line.desc)}</td><td class="num">${money2(x.sum)}</td><td style="width:7em">${f(`claim.secs.${x.si}.lines.${x.li}.pct`, 'num', 'w6')}</td><td class="num">${money2(x.this)}</td></tr>`).join('')}</tbody></table></div></div>`;
+};
+
+V['light-lower'] = () => { FIG = null;
+  return head('Lighting - Lower Floors', 'Fittings roughed in, supplied and fitted off on each level. These counts give the done-on-site % for each level\'s Rough in, Lighting Supply and Fit Off claim lines.', null) + feeds('light-lower') +
+  `<div class="lvcols wide">${LL_LEVELS.map(([lv, name]) => { const L = S.w.lightLower[lv]; if (!L) return ''; const x = R.w.ll[lv]; const ln = R.lines.filter(y => y.sec.bld === 'LF' && y.sec.lv === lv && y.work && y.work.src === 'light-lower');
+    return `<div class="box top"><h3>${esc(name)}</h3><div class="scroll"><table class="cgrid"><thead><tr><th></th>${L.types.map((t, k) => `<th>${f(`w.lightLower.${lv}.types.${k}`, 'text', 'w6')}</th>`).join('')}<th>Total</th><th>%</th></tr></thead><tbody>
+    <tr><td><b>Totals</b></td>${L.totals.map((_, k) => `<td>${f(`w.lightLower.${lv}.totals.${k}`, 'num', 'w5')}</td>`).join('')}<td>${x.stages[0].of}</td><td></td></tr>
+    ${['Roughed in', 'Supplied', 'Fitted off'].map((n, i) => `<tr><td>${n}</td>${L.counts[i].map((_, k) => `<td>${f(`w.lightLower.${lv}.counts.${i}.${k}`, 'num', 'w5')}</td>`).join('')}<td>${x.stages[i].count}</td><td>${pc(x.stages[i].pct)}</td></tr>`).join('')}</tbody></table></div>
+    <table style="margin-top:8px"><tbody>${ln.map(y => `<tr class="${y.flag === 'over' ? 'moved' : ''}"><td>${esc(y.line.id)} ${esc(y.line.desc)}</td><td class="num">Done ${pcn(y.work.pctR)}</td><td class="num">Claimed ${pcn(y.pct)}${y.flag === 'over' ? ' <span class="pill bad">above done</span>' : y.held >= .5 ? ' <span class="pill new">held ' + money(y.held) + '</span>' : ' ✓'}</td></tr>`).join('')}</tbody></table>
+    <label class="note" style="display:block">Notes<textarea class="f inp" data-p="w.lightLower.${lv}.notes" data-t="text">${esc(L.notes)}</textarea></label></div>`; }).join('')}</div>`; };
+
+V['light-towers'] = () => { FIG = null;
+  return head('Lighting - Towers', 'Units supplied per level. Each level\'s Lighting Supply claim line is claimed in proportion to the units supplied.', null) + feeds('light-towers') +
+  `<div class="lvcols">${TOWERS.map(t => { const L = S.w.lightTowers[t.id] || {}; return `<div class="box"><h3>Building ${t.id}</h3><table><thead><tr><th>Level</th><th class="num">Total units</th><th class="num">Supplied</th><th class="num">%</th><th class="num">Claimed %</th></tr></thead><tbody>${Object.keys(L).map(l => { const x = L[l]; const p = +x.units ? x.supplied / x.units : 0; const cl = R.lines.find(y => y.sec.bld === t.id && y.sec.lv === l && /^lighting supply/i.test(y.line.desc)); return `<tr class="${cl && cl.flag === 'over' ? 'moved' : ''}"><td>${esc(l)}</td><td>${f(`w.lightTowers.${t.id}.${l}.units`, 'num', 'w5')}</td><td>${f(`w.lightTowers.${t.id}.${l}.supplied`, 'num', 'w5')}</td><td class="num">${pc(p)}</td><td class="num">${cl ? pcn(cl.pct) + (cl.flag === 'over' ? ' <span class="pill bad">above done</span>' : '') : '<span class="mute" title="No Lighting Supply line in the claim for this level">no line</span>'}</td></tr>`; }).join('')}</tbody></table></div>`; }).join('')}</div>`; };
+
+V.switchboards = () => { FIG = null; const G = S.w.switchboards;
+  return head('Switchboards', 'Enter the date (or Yes) when each board is delivered and installed on the wall. Boards show as evidence on their level in Site view.', null) +
+  `<div class="figs">${G.map(g => `<div><span>${esc(g.title)}</span><b>${g.rows.filter(r => r.installed).length} / ${g.rows.length} installed</b><span>${g.rows.filter(r => r.delivered).length} delivered</span></div>`).join('')}</div>
+  <div class="lvcols wide">${G.map((g, gi) => `<div class="box top"><h3>${esc(g.title)}</h3><div class="scroll"><table><thead><tr><th>#</th><th>Name</th><th>Location</th><th>Delivered</th><th>Installed on wall</th><th></th></tr></thead><tbody>${g.rows.map((r, i) => `<tr><td class="mute">${i + 1}</td><td>${f(`w.switchboards.${gi}.rows.${i}.name`, 'text', 'w8')}</td><td>${f(`w.switchboards.${gi}.rows.${i}.location`, 'text', 'w10')}</td><td>${f(`w.switchboards.${gi}.rows.${i}.delivered`, 'date', 'w8')}</td><td>${f(`w.switchboards.${gi}.rows.${i}.installed`, 'date', 'w8')}</td><td><button class="x" data-act="del" data-list="w.switchboards.${gi}.rows" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table></div><div style="margin-top:10px"><button class="btn sm" data-act="add" data-list="w.switchboards.${gi}.rows">Add board</button></div></div>`).join('')}</div>`; };
+
+V.infra = () => { FIG = null; const L = S.w.infra; const c = k => L.filter(r => r[k]).length;
+  return head('Submains - Infrastructure', 'Cable schedule. Enter the date (or Yes) when each cable is delivered, installed and terminated.', null) +
+  `<div class="figs"><div><span>Cables listed</span><b>${L.filter(r => r.description || r.submains).length}</b></div><div><span>Delivered</span><b>${c('delivered')}</b></div><div><span>Installed</span><b>${c('installed')}</b></div><div><span>Terminated</span><b>${c('terminated')}</b></div></div>
+  <div class="box"><div class="scroll"><table><thead><tr><th>Cable no.</th><th>Submains</th><th>Description</th><th>Cable</th><th>Delivered</th><th>Installed</th><th>Terminated</th><th></th></tr></thead><tbody>${L.map((r, i) => `<tr><td class="mute">${i + 1}</td>${['submains', 'description', 'cable'].map(k => `<td>${f(`w.infra.${i}.${k}`, 'text', k === 'description' ? '' : 'w8')}</td>`).join('')}${['delivered', 'installed', 'terminated'].map(k => `<td>${f(`w.infra.${i}.${k}`, 'date', 'w8')}</td>`).join('')}<td><button class="x" data-act="del" data-list="w.infra" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table></div><div style="margin-top:10px"><button class="btn sm" data-act="add" data-list="w.infra">Add cable</button></div></div>`; };
+
+V.trays = () => { FIG = null; const T = R.lines.filter(x => x.trade === 'contain');
+  const c = T.reduce((a, x) => a + x.claimed, 0), s = T.reduce((a, x) => a + x.sum, 0);
+  return head('Containment - Trays', 'This tab was still a work in progress in the spreadsheet. These are the containment and cable tray lines in the claim; set their % here.', money2(c), `${pc(s ? c / s : 0)} of ${money(s)}`) +
+  `<div class="box"><div class="scroll"><table><thead><tr><th>Item</th><th>Area</th><th>Description</th><th class="num">Value</th><th class="num">Claimed %</th><th class="num">This claim</th></tr></thead><tbody>${T.map(x => `<tr class="${Math.abs(x.this) >= .005 ? 'moved' : ''}"><td class="mute" style="font-size:12px">${lineRef(x)}</td><td>${esc(lvLabel(x.sec.bld, x.sec.lv))}</td><td>${esc(x.line.desc)}<input class="f" style="min-height:30px;font-size:13px;margin-top:4px" data-p="claim.secs.${x.si}.lines.${x.li}.note" data-t="text" value="${esc(x.line.note || '')}" placeholder="Evidence note"></td><td class="num">${money2(x.sum)}</td><td style="width:7em">${f(`claim.secs.${x.si}.lines.${x.li}.pct`, 'num', 'w6')}</td><td class="num">${money2(x.this)}</td></tr>`).join('')}</tbody></table></div></div>`; };
+
+V.files = () => { FIG = null;
+  return head('Claim details & files', 'Claim details, and getting data in and out.', null) +
+  `<div class="grid"><div class="box top"><h3>This claim</h3><div class="kv"><label>Project${f('meta.project', 'text')}</label><label>Claim no.${f('meta.claimNo', 'text')}</label><label>Claim date${f('meta.claimDate', 'day')}</label><label>Assessor${f('meta.assessor', 'text')}</label><label>Retention %${f('meta.retention', 'num')}</label></div></div>
+  <div class="box top"><h3>Back up and move</h3><p class="mute" style="margin-top:0;font-size:14px">Everything is kept in this browser on this computer. Save a backup after each session, and to use another computer, open the backup there.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn pri" data-act="backup">Save backup</button><label class="btn" tabindex="0">Open backup<input type="file" class="fJson" accept=".json,application/json"></label><button class="btn" data-act="export">Export to Excel</button></div></div>
+  <div class="box top"><h3>Update the workings from the spreadsheet</h3><p class="mute" style="margin-top:0;font-size:14px">Reads the Progress Claim spreadsheet tabs (Temps, Deckwork, Lighting, Apartments, Switchboards…) into the spreadsheet-tab pages. The claim lines and your ticks for rough in, fit off, DBs and tests are kept.</p><label class="btn" tabindex="0">Import Progress Claim spreadsheet<input type="file" class="fWork" accept=".xlsx"></label></div>
+  <div class="box top"><h3>Replace the claim breakup</h3><p class="mute" style="margin-top:0;font-size:14px">From an Excel or CSV export of the Payapps breakup: columns for item, description, contract sum, % complete and previously approved. Rows with a name but no amount start a new section. This replaces every claim line.</p><label class="btn" tabindex="0">Import claim breakup<input type="file" class="fClaim" accept=".xlsx,.csv"></label></div></div>`;
+};
+
+// ---------------- render ----------------
+function render(){
+  $('rail').innerHTML = PAGES.map(([g, L]) => `<h4>${g}</h4>` + L.map(([k, n]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${n}${k === 'schedule' && R && R.flags.length ? `<span class="cnt" title="Lines to check">${R.flags.length}</span>` : ''}</a>`).join('')).join('');
+  if (!S || !S.claim || !S.claim.secs.length) { FIG = null; $('sub').textContent = 'No claim loaded'; $('view').innerHTML = `<div class="empty"><h2>Open your claim</h2><p>Open the claim file for your project (a backup saved from this app), or import a claim breakup exported from Payapps.</p><label class="btn pri" tabindex="0">Open claim file<input type="file" class="fJson" accept=".json,application/json"></label> <label class="btn" tabindex="0">Import claim breakup<input type="file" class="fClaim" accept=".xlsx,.csv"></label></div>`; return; }
+  R = calc(S);
+  if (autoClaim()) { R = calc(S); save(); }
+  $('rail').querySelector('a[href="#schedule"]').innerHTML = 'Claim schedule' + (R.flags.length ? `<span class="cnt" title="Lines to check">${R.flags.length}</span>` : '');
+  $('sub').textContent = `${S.meta.project || 'Project'} · Claim ${S.meta.claimNo || ''}${S.meta.claimDate ? ' · ' + dmy(S.meta.claimDate) : ''} · This claim ${money2(R.this)}`;
+  const a = document.activeElement, ap = a && a.dataset && a.dataset.p, selS = a && a.selectionStart;
+  $('view').innerHTML = (V[tab] || V.overview)();
+  if (ap) { const n = document.querySelector(`#view [data-p="${CSS.escape(ap)}"]`); if (n) { n.focus({preventScroll:true}); try { if (selS != null) n.setSelectionRange(selS, selS); } catch (e) {} } }
+  const fig = $('fig'); ro.disconnect(); if (fig) { ro.observe(fig); draw(); }
+}
+// Claim % follows Done on site % unless the claim % has been typed on that line this claim
+function autoClaim(){
+  let changed = false;
+  for (const x of R.lines) {
+    if (x.line.pctSet || x.done == null) continue;
+    const target = Math.max(Math.round(x.prevPct * 100) / 100, x.done);
+    if (Math.abs(target - x.pct) >= 0.005) { x.line.pct = target; changed = true; }
+  }
+  return changed;
+}
+function go(){ const h = location.hash.slice(1); tab = ALL.some(t => t[0] === h) ? h : 'overview'; render(); window.scrollTo(0, 0); }
+addEventListener('hashchange', go);
+
+function readField(el){ const t = el.dataset.t; if (t === 'bool') return el.checked; if (t === 'text' || t === 'date' || t === 'month' || t === 'day') return el.value; const n = parseFloat(el.value); const v = isFinite(n) ? n : 0; return t === 'pct' ? v / 100 : v; }
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.type === 'file') { const fl = el.files[0]; el.value = ''; if (!fl) return; if (el.id === 'fJson' || el.classList.contains('fJson')) return openBackup(fl); if (el.classList.contains('fWork')) return importWork(fl); if (el.classList.contains('fClaim')) return importClaim(fl); return; }
+  if (el.id === 'schB') { schB = el.value; render(); return; }
+  if (el.id === 'tradeSel') { trade = el.value; render(); return; }
+  if (el.id === 'pmSel') { S.w.pm.current = +el.value; save(); render(); return; }
+  if (el.id === 'internal') { internal = el.checked; st.set('pc3-internal', internal); render(); return; }
+  if (el.dataset.act === 'deckdone') { const l = S.claim.secs[+el.dataset.si].lines[+el.dataset.li]; l.act = el.checked ? 100 : ''; l.pctSet = false; l.pct = el.checked ? 100 : (l.sum ? Math.round(l.prev / l.sum * 10000) / 100 : 0); save(); render(); return; }
+  if (!el.dataset.p || !S) return;
+  let v = readField(el);
+  if (/^claim\.secs\.\d+\.lines\.\d+\.pct$/.test(el.dataset.p)) { const base = el.dataset.p.replace(/\.pct$/, ''); if (el.value.trim() === '') { setP(base + '.pctSet', false); save(); setTimeout(render, 0); return; } setP(base + '.pctSet', true); }
+  if (/^claim\.(secs\.\d+\.lines|av)\.\d+\.pct$/.test(el.dataset.p)) { v = Math.round(v * 100) / 100; if (v < 0) v = 0; }
+  if (/\.act$/.test(el.dataset.p)) v = el.value.trim() === '' ? '' : Math.max(0, Math.round(v * 100) / 100);
+  setP(el.dataset.p, v); save(); setTimeout(render, 0);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'aptQ' || t.id === 'schQ') { if (t.id === 'aptQ') aptQ = t.value; else schQ = t.value; const p = t.selectionStart, id = t.id; clearTimeout(window.__q); window.__q = setTimeout(() => { render(); const q = $(id); if (q) { q.focus(); q.setSelectionRange(p, p); } }, 200); }
+});
+document.addEventListener('click', e => {
+  const r = e.target.closest('rect.lv');
+  if (r) { const [bb, ll] = r.dataset.id.split('|'); openSecFor(R.bySec.filter(s => (s.p.bld || '') === bb && s.p.lv === ll).map(s => s.si)); return; }
+  const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT' && b.type === 'checkbox') return;
+  const act = b.dataset.act;
+  if (act === 'sel') { if (!b.dataset.k) return; e.preventDefault(); const [bb, ll] = b.dataset.k.split('|'); openSecFor(R.bySec.filter(s => (s.p.bld || '') === bb && s.p.lv === ll).map(s => s.si)); }
+  else if (act === 'trade') { trade = b.dataset.k; render(); }
+  else if (act === 'mode') { mode = window.__mode = b.dataset.k; render(); }
+  else if (act === 'aptT') { aptT = b.dataset.k; render(); }
+  else if (act === 'schOnly') { schOnly = b.dataset.k; render(); }
+  else if (act === 'onlyflags') { schOnly = 'flags'; schQ = ''; schB = 'all'; if (tab === 'schedule') { e.preventDefault(); render(); } }
+  else if (act === 'usework') { const x = R.lines.find(y => y.si === +b.dataset.si && y.li === +b.dataset.li); if (x) { x.line.pctSet = false; x.line.pct = Math.max(x.doneEff, Math.round(x.prevPct * 100) / 100); save(); render(); } }
+  else if (act === 'secdone') { R.lines.filter(x => x.si === +b.dataset.si && x.done != null && x.done > x.pct + 0.005).forEach(x => { x.line.pctSet = false; x.line.pct = x.done; }); save(); render(); }
+  else if (act === 'toggle') { const si = +b.dataset.si; openSec.has(si) ? openSec.delete(si) : openSec.add(si); st.set('pc3-open', [...openSec]); render(); }
+  else if (act === 'openall') { R.bySec.filter(s => svB === 'all' || secGroup(s.p) === svB).forEach(s => openSec.add(s.si)); st.set('pc3-open', [...openSec]); render(); }
+  else if (act === 'closeall') { openSec.clear(); st.set('pc3-open', []); render(); }
+  else if (act === 'svB') { svB = b.dataset.k; render(); }
+  else if (act === 'repmode') { internal = b.dataset.k === 'internal'; st.set('pc3-internal', internal); render(); }
+  else if (act === 'svOnly') { svOnly = b.dataset.k; render(); }
+  else if (act === 'opensec') { e.preventDefault(); openSecFor([+b.dataset.si]); }
+  else if (act === 'tickall') { const L = S.w.apartments[b.dataset.b] || []; const lv = b.dataset.lv; const on = L.filter(u => { const ul = unitLevel(u.unit); return ul && (ul.lv === lv || (lv === 'UG' && ul.lv === 'LG' && (R.lgToUg || []).includes(b.dataset.b))); }); const all = on.every(u => u[b.dataset.s]); on.forEach(u => u[b.dataset.s] = !all); save(); render(); }
+  else if (act === 'add') { const L = getP(b.dataset.list); L.push(b.dataset.list === 'w.site.items' ? {name:'', value:0, pct:0, note:''} : b.dataset.list === 'w.infra' ? {submains:'', description:'', cable:'', delivered:'', installed:'', terminated:''} : {name:'', location:'', delivered:'', installed:''}); save(); render(); }
+  else if (act === 'del') { if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Remove?'; b.style.fontSize = '12px'; b.style.color = 'var(--badI)'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = '×'; b.style.fontSize = ''; b.style.color = ''; } }, 3000); return; } getP(b.dataset.list).splice(+b.dataset.i, 1); if (b.dataset.list === 'w.pm.schedule' && S.w.pm.current >= S.w.pm.schedule.length) S.w.pm.current = Math.max(0, S.w.pm.schedule.length - 1); save(); render(); }
+  else if (act === 'pmcur') { S.w.pm.current = +b.dataset.i; save(); render(); }
+  else if (act === 'pmadd') { const L = S.w.pm.schedule, last = L[L.length - 1]; let m = ''; if (last && last.month) { const [y, mo] = last.month.split('-').map(Number); const d = new Date(y, mo, 1); m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); } L.push({month:m, pct:Math.min(1, Math.round(((last ? last.pct : 0) + 0.05) * 10000) / 10000)}); save(); render(); }
+  else if (act === 'aptadd') { const v = $('newUnit').value.trim().toUpperCase(); if (!v) return; if (!unitLevel(v)) { msg('Unit numbers look like A0105, AUG01 or CLG02.'); return; } if ((S.w.apartments[aptT] || []).some(u => u.unit.toUpperCase() === v)) { msg(v + ' is already listed.'); return; } S.w.apartments[aptT].push({unit:v, rough:false, fit:false, db:false, test:false, submains:false, nbn:false, intercom:false}); S.w.apartments[aptT].sort((p, q) => p.unit.localeCompare(q.unit)); save(); render(); }
+  else if (act === 'approve') approve();
+  else if (act === 'undo') { const u = st.get('pc3-undo'); if (u) { S = u.state; localStorage.removeItem('pc3-undo'); save(); msg('Approval undone.'); render(); } }
+  else if (act === 'backup') backup();
+  else if (act === 'export') exportXlsx();
+  else if (act === 'print') { if (tab !== 'report') { location.hash = 'report'; setTimeout(() => { try { window.print(); } catch (er) {} }, 600); } else { try { window.print(); } catch (er) {} } }
+});
+document.addEventListener('keydown', e => { const l = e.target.closest && e.target.closest('label.btn'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); l.querySelector('input').click(); } });
+
+function openSecFor(list){
+  if (!list.length) return; list.forEach(si => openSec.add(si)); st.set('pc3-open', [...openSec]); svB = 'all'; svOnly = '';
+  const goScroll = () => { const n = $('sec-' + list[0]); if (n) n.scrollIntoView({block:'start'}); };
+  if (tab !== 'site') { location.hash = 'site'; setTimeout(goScroll, 80); } else { render(); goScroll(); }
+}
+function approve(){
+  const amt = Math.round((+S.meta.approveAmt || 0) * 100) / 100; if (Math.abs(amt - R.this) >= 0.01 || !R.this) return;
+  st.set('pc3-undo', {label:'PC' + S.meta.claimNo, state:JSON.parse(JSON.stringify(S))});
+  S.claim.hist.push({no:'PC' + S.meta.claimNo, date:S.meta.claimDate || '', submitted:R.this, approved:amt, ret:+S.meta.retention || 0, status:'Approved', approvedAt:S.meta.approveDate || ''});
+  S.claim.secs.forEach(s => s.lines.forEach(l => { l.prev = r2((+l.sum || 0) * (+l.pct || 0) / 100); l.note = ''; l.pctSet = false; }));
+  S.claim.av.forEach(l => { l.prev = r2((+l.sum || 0) * (+l.pct || 0) / 100); });
+  S.meta.claimNo = String((+S.meta.claimNo || 0) + 1); S.meta.claimDate = ''; S.meta.approveAmt = ''; S.meta.approveDate = '';
+  save(); msg('Approval recorded. Claim ' + S.meta.claimNo + ' started.'); render();
+}
+
+// ---------------- files ----------------
+let lib = null;
+function loadLib(){ if (window.ExcelJS) return Promise.resolve(); return lib || (lib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = ok; s.onerror = () => { lib = null; no(new Error('Could not load the Excel reader. Check the internet connection.')); }; document.head.appendChild(s); })); }
+function download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+const fname = ext => `${(S.meta.project || 'Progress claim').replace(/[^\w .-]+/g, '')} - Claim ${S.meta.claimNo || ''}.${ext}`;
+function backup(){ if (!S) return; download(new Blob([JSON.stringify(S, null, 1)], {type:'application/json'}), fname('json')); msg('Backup saved to your downloads.'); }
+async function openBackup(file){
+  try { const x = JSON.parse(await file.text()); if (!x || !x.claim || !Array.isArray(x.claim.secs) || !x.w) throw 0;
+    if (S && S.claim && S.claim.secs.length && !confirmOnce('open')) return;
+    S = x; save(); msg('Opened ' + file.name + '.'); render(); } catch (e) { msg('That is not a progress claim file from this app.'); }
+}
+let pending = '';
+function confirmOnce(k){ if (pending === k) { pending = ''; return true; } pending = k; msg('This replaces what is in the app now. Choose the file again to confirm, or Save backup first.'); return false; }
+async function importWork(file){
+  msg('Reading ' + file.name + '…');
+  try { await loadLib(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); if (!wb.getWorksheet('Temps') && !wb.getWorksheet('Summary')) throw new Error('That file does not look like the Progress Claim spreadsheet.');
+    const w = workingsFromWorkbook(wb), old = S.w;
+    for (const t of TOWERS) { const prevU = {}; (old.apartments[t.id] || []).forEach(u => prevU[u.unit] = u); (w.apartments[t.id] || []).forEach(u => { const p = prevU[u.unit]; if (p) ['rough', 'fit', 'db', 'test'].forEach(k => u[k] = !!p[k]); }); }
+    w.corridors = old.corridors || w.corridors; S.w = w; save(); msg('Workings updated from ' + file.name + '.'); render();
+  } catch (e) { msg(e.message || 'Could not read that file.'); }
+}
+async function importClaim(file){
+  if (S && S.claim && S.claim.secs.length && !confirmOnce('claim')) return;
+  msg('Reading ' + file.name + '…');
+  try { let rows;
+    if (/\.csv$/i.test(file.name)) rows = (await file.text()).split(/\r?\n/).map(l => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o; });
+    else { await loadLib(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const ws = wb.worksheets[0]; rows = []; ws.eachRow({includeEmpty:true}, r => { const o = []; r.eachCell({includeEmpty:true}, (c, i) => { let v = c.value; if (v && typeof v === 'object') v = 'result' in v ? v.result : v.text || (v.richText ? v.richText.map(t => t.text).join('') : ''); o[i - 1] = v; }); rows.push(o); }); }
+    const secs = claimFromRows(rows); if (!S) S = blankState(); S.claim.secs = secs; save(); msg(`Imported ${secs.reduce((a, s) => a + s.lines.length, 0)} lines in ${secs.length} sections.`); render();
+  } catch (e) { msg(e.message || 'Could not read that file.'); }
+}
+async function exportXlsx(){
+  msg('Building Excel file…');
+  try { await loadLib(); const wb = new ExcelJS.Workbook();
+    const sheet = (name, cols, rows, widths) => { const ws = wb.addWorksheet(name); ws.addRow(cols).font = {bold:true}; rows.forEach(r => ws.addRow(r)); ws.columns.forEach((c, i) => c.width = (widths && widths[i]) || 14); return ws; };
+    sheet('Claim summary', ['', 'Amount'], [['Project', S.meta.project], ['Claim', S.meta.claimNo], ['Claim date', S.meta.claimDate], ['Contract works', R.contract], ['Approved variations', R.variations], ['Revised contract', R.revised], ['Claimed to date', R.claimed], ['Less previously approved', R.prev], ['This claim (ex GST)', R.this], ['Retention ' + R.retPct + '%', -R.ret], ['This claim less retention', R.net]], [30, 18]);
+    sheet('Claim schedule', ['Section', 'Item', 'Description', 'Contract sum', 'Previously approved', 'Claimed % to date', 'Claimed to date', 'This claim', 'Workings %', 'Workings', 'Note'], R.lines.map(x => [x.secName, x.line.id, x.line.desc, x.sum, x.prev, x.pct, x.claimed, x.this, x.work ? x.work.pctR : '', x.work ? x.work.how : '', x.line.note || '']), [34, 9, 46, 14, 14, 10, 14, 13, 10, 44, 40]);
+    sheet('Variations', ['Ref', 'Description', 'Sum', 'Claimed %', 'Previously approved', 'This claim'], R.av.map(x => [x.line.id, x.line.desc, x.line.sum, x.line.pct, x.prev, x.this]), [10, 46, 14, 10, 14, 14]);
+    sheet('Claim history', ['Claim', 'Date', 'Submitted', 'Approved', 'Retention %'], S.claim.hist.map(h => [h.no, h.date, h.submitted, h.approved, h.ret]));
+    sheet('Apartments', ['Building', 'Unit', ...STAGES.map(s => s[1])], TOWERS.flatMap(t => (S.w.apartments[t.id] || []).map(u => [t.id, u.unit, ...STAGES.map(s => u[s[0]] ? 'Yes' : '')])));
+    sheet('Switchboards', ['Group', 'Name', 'Location', 'Delivered', 'Installed on wall'], S.w.switchboards.flatMap(g => g.rows.map(r => [g.title, r.name, r.location, r.delivered, r.installed])));
+    sheet('Submains - Infrastructure', ['Cable No.', 'Submains', 'Description', 'Cable', 'Delivered', 'Installed', 'Terminated'], S.w.infra.map((r, i) => [i + 1, r.submains, r.description, r.cable, r.delivered, r.installed, r.terminated]));
+    const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), fname('xlsx')); msg('Excel file saved to your downloads.');
+  } catch (e) { msg(e.message || 'Could not build the Excel file.'); }
+}
+go();
+}
+</script>
+</body>
+</html>
