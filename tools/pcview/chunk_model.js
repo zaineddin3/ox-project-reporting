@@ -18,9 +18,10 @@ function lvTitle(t){
 const cleanT = t => String(t || '').replace(/\(\s*\$[^)]*\)/g, '').replace(/[()]/g, ' – ').replace(/\s+/g, ' ').replace(/(\s*–\s*)+$/, '').replace(/\s+–\s+–\s+/g, ' – ').trim();
 function claimFromPR(C, V){
   V = V || {}; const NOTE = V.notes || {}, ACT = V.act || {}, SET = V.pctSet || {};
-  const ln = (l, desc, item) => ({ id: String(item), desc: String(desc || ''), sum: r2(l.sum), pct: Math.round(num(l.pct) * 100) / 100, prev: r2(l.prev), note: NOTE[l.id] || '', act: ACT[l.id] == null ? '' : ACT[l.id], pctSet: !!SET[l.id], _id: l.id });
+  const ln = (l, desc, item, g) => ({ id: String(item), desc: String(desc || ''), sum: num(l.sum), pct: num(l.pct), prev: num(l.prev), note: NOTE[l.id] || '', act: ACT[l.id] == null ? '' : ACT[l.id], pctSet: !!SET[l.id], _id: l.id, ...(g ? { _g: g } : {}) });
+  // a line with sub-lines is one line per sub-line here; _g says which line they came from (the totals add them up as the Progress claim does)
   const leaves = (l, item) => Array.isArray(l.subs) && l.subs.length
-    ? l.subs.map((q, qi) => ln(q, (l.desc ? l.desc + ' – ' : '') + (q.desc || ''), (item ? item + '.' : '') + (qi + 1)))
+    ? l.subs.map((q, qi) => ln(q, (l.desc ? l.desc + ' – ' : '') + (q.desc || ''), (item ? item + '.' : '') + (qi + 1), String(l.id || item)))
     : [ln(l, l.desc, item)];
   const secs = [];
   (C.secs || []).forEach((s, si) => {
@@ -44,8 +45,9 @@ function claimFromPR(C, V){
     });
   });
   const av = []; (C.av || []).forEach((l, i) => { if (!l.head) av.push(...leaves(l, l.item || 'V' + (i + 1))); });
+  const pv = []; (C.pv || []).forEach((l, i) => { if (!l.head) pv.push(...leaves(l, l.item || 'PV' + (i + 1))); });
   const hist = (C.histV || []).map(h => ({ no: String(h.no || ''), date: h.date || '', submitted: r2(h.submitted), approved: r2(h.approved), ret: num(h.ret), status: h.status || '' }));
-  return { secs: secs.filter(x => x.lines.length), av, hist };
+  return { secs: secs.filter(x => x.lines.length), av, pv, hist };
 }
 // the buildings and levels this job's claim has: buildings side by side with their numbered levels (and UG / Ground / LG), shared numbered
 // levels with no building (a podium) drawn full width at their height, and the lower floors (basements, and a UG/LG a building also has)

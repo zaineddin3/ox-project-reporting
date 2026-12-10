@@ -56,6 +56,43 @@ rep("  if (K) BASE.forEach((lv, i) => { w.deck.basement[lv] = { pct: n(K, 'E' + 
 # calc: a building's temps/apartments may be missing from older workings
 rep("  for (const t of TOWERS) { const x = W.temps.towers[t.id]; const done", "  for (const t of TOWERS) { const x = W.temps.towers[t.id] || { rate: 0, fixed: 0, contract: 0, levels: {} }; const done")
 rep("function pcTxt(f) {", MODEL + "\nfunction pcTxt(f) {")
+# the same arithmetic as the Progress claim: numbers read the same way ($, commas and spaces ignored), each line's claimed amount kept
+# exact and the totals rounded once, and pending variations' claimed amounts counted in this claim (not in the revised contract)
+rep("const r2 = x => Math.round((+x || 0) * 100) / 100;\nconst num = x => { const n = parseFloat(x); return isFinite(n) ? n : 0; };",
+    "const num = x => { if (x == null) return 0; const n = parseFloat(String(x).replace(/[$,\\s]/g, '')); return isFinite(n) ? n : 0; };\nconst r2 = x => Math.round(num(x) * 100) / 100;")
+rep("      const claimed = r2(num(l.sum) * num(l.pct) / 100), prev = r2(l.prev), th = r2(claimed - prev);",
+    "      const claimed = num(l.sum) * num(l.pct) / 100, prev = num(l.prev), th = claimed - prev;")
+rep("""  const av = S.claim.av.map(l => { const claimed = r2(num(l.sum) * num(l.pct) / 100), prev = r2(l.prev); return { line: l, claimed, prev, this: r2(claimed - prev) }; });
+  const avSum = S.claim.av.reduce((a, l) => a + num(l.sum), 0), avClaimed = av.reduce((a, x) => a + x.claimed, 0), avPrev = av.reduce((a, x) => a + x.prev, 0);
+  R.av = av;
+  R.contract = r2(cs); R.variations = r2(avSum); R.revised = r2(cs + avSum);
+  R.claimed = r2(cd + avClaimed); R.prev = r2(pv + avPrev); R.this = r2(R.claimed - R.prev);""",
+"""  const vline = l => { const claimed = num(l.sum) * num(l.pct) / 100, prev = num(l.prev); return { line: l, claimed, prev, this: claimed - prev }; };
+  const av = S.claim.av.map(vline), pvL = (S.claim.pv || []).map(vline);
+  const avSum = S.claim.av.reduce((a, l) => a + num(l.sum), 0), avClaimed = av.reduce((a, x) => a + x.claimed, 0), avPrev = av.reduce((a, x) => a + x.prev, 0);
+  const pvSum = (S.claim.pv || []).reduce((a, l) => a + num(l.sum), 0), pvClaimed = pvL.reduce((a, x) => a + x.claimed, 0), pvPrev = pvL.reduce((a, x) => a + x.prev, 0);
+  R.av = av; R.pv = pvL; R.pending = r2(pvSum); R.pendClaimed = r2(pvClaimed); R.pendThis = r2(pvClaimed - pvPrev);
+  R.contract = r2(cs); R.variations = r2(avSum); R.revised = r2(cs + avSum);
+  R.claimed = r2(cd + avClaimed + pvClaimed); R.prev = r2(pv + avPrev + pvPrev); R.this = r2((cd + avClaimed + pvClaimed) - (pv + avPrev + pvPrev));
+  // the totals added up in the Progress claim's own order (line by line, a line's sub-lines first, then contract + approved + pending),
+  // so they come out the same to the last cent, even on a half cent
+  const GC = prAdd(S.claim.secs.flatMap(s => s.lines)), GA = prAdd(S.claim.av), GP = prAdd(S.claim.pv || []);
+  R.raw = { contract: GC.sum, variations: GA.sum + GP.sum, claimed: GC.claimed + GA.claimed + GP.claimed, prev: GC.prev + GA.prev + GP.prev, this: GC.this + GA.this + GP.this };
+  R.claimed = r2(R.raw.claimed); R.prev = r2(R.raw.prev); R.this = r2(R.raw.this);""")
+rep("function pcTxt(f) {", """function prAdd(L){
+  const G = { sum: 0, claimed: 0, prev: 0, this: 0 }; let g = null;
+  const put = t => { G.sum += t.sum; G.claimed += t.claimed; G.prev += t.prev; G.this += t.claimed - t.prev; };
+  for (const l of L) {
+    const sum = num(l.sum), claimed = sum * num(l.pct) / 100, prev = num(l.prev);
+    if (g && g.id !== l._g) { put(g); g = null; }
+    if (l._g) { g = g || { id: l._g, sum: 0, claimed: 0, prev: 0 }; g.sum += sum; g.claimed += claimed; g.prev += prev; }
+    else put({ sum, claimed, prev });
+  }
+  if (g) put(g);
+  return G;
+}
+function pcTxt(f) {""")
+
 # a job that hasn't filled in a design % or deckwork % yet has no "done on site" from them (so a new job isn't full of flags)
 rep("    if (lv === 'GEN' && /^design$/i.test(d)) return", "    if (lv === 'GEN' && /^design$/i.test(d) && (num(W.design.pct) > 0 || (W.on && W.on.design))) return")
 rep("    if (/^deckwork/i.test(d) && b === 'LF' && W.deck.basement[lv]) return", "    if (/^deckwork/i.test(d) && b === 'LF' && W.deck.basement[lv] && (num(W.deck.basement[lv].pct) > 0 || (W.on && W.on.deck))) return")
@@ -206,5 +243,28 @@ rep("    w.corridors = old.corridors || w.corridors; S.w = w; save();", "    w.c
 rep("""<button class="btn sm" data-act="aptadd">Add unit to Building ${aptT}</button>""", """<button class="btn sm" data-act="aptadd" ${aptT ? '' : 'disabled'}>Add unit${aptT ? ' to Building ' + aptT : ''}</button>""")
 rep("\ngo();\n}\n</script>", "\n// a handle on the viewer for checking it (tests)\nwindow.__pcv = { get S(){ return S; }, get R(){ return R; }, nav, render, refresh };\ngo();\n}\n</script>")
 rep("  setP(el.dataset.p, v); save(); setTimeout(render, 0);\n});", "  { const m = String(el.dataset.p).match(/^w\\.(design|deck)\\./); if (m) { S.w.on = S.w.on || {}; S.w.on[m[1]] = true; } }\n  setP(el.dataset.p, v); save(); setTimeout(render, 0);\n});")
+
+# pending variations: listed in the schedule (their claim % goes back like the others), and a check that the totals agree with the Progress claim
+rep("const allLines = () => [...S.claim.secs.flatMap(s => s.lines), ...S.claim.av];", "const allLines = () => [...S.claim.secs.flatMap(s => s.lines), ...S.claim.av, ...(S.claim.pv || [])];")
+rep("  const dis = RO || (LOCKED && /^claim\\.(secs\\.\\d+\\.lines|av)\\.\\d+\\.pct$/.test(p));", "  const dis = RO || (LOCKED && /^claim\\.(secs\\.\\d+\\.lines|av|pv)\\.\\d+\\.pct$/.test(p));")
+rep("  if (/^claim\\.(secs\\.\\d+\\.lines|av)\\.\\d+\\.pct$/.test(el.dataset.p)) { v = Math.round(v * 100) / 100; if (v < 0) v = 0; }", "  if (/^claim\\.(secs\\.\\d+\\.lines|av|pv)\\.\\d+\\.pct$/.test(el.dataset.p)) { v = Math.round(v * 100) / 100; if (v < 0) v = 0; }")
+rep("""  ${av ? `<tr class="grp"><td colspan="7">Approved variations</td></tr>${av}` : ''}""",
+    """  ${av ? `<tr class="grp"><td colspan="7">Approved variations</td></tr>${av}` : ''}
+  ${R.pv.length ? `<tr class="grp"><td colspan="7">Pending variations <span class="mute" style="font-weight:400">(not in the revised contract; what's claimed on them counts in this claim)</span></td></tr>${R.pv.map((x, i) => `<tr><td class="mute" style="font-size:12px">${esc(x.line.id)}</td><td>${esc(x.line.desc)}</td><td class="num">${money2(x.line.sum)}</td><td class="num">${money2(x.prev)}</td><td></td><td>${f(`claim.pv.${i}.pct`, 'num', 'w6')}</td><td class="num">${money2(x.this)}</td></tr>`).join('')}` : ''}""")
+rep("""  <tr class="tot"><td></td><td>Total this claim (ex GST)</td><td class="num">${money2(R.revised)}</td>""",
+    """  <tr class="tot"><td></td><td>Total this claim (ex GST)</td><td class="num">${money2(R.revised + R.pending)}</td>""")
+rep("""  <div class="row"><span>Previously approved lines add up to PC1–${esc(lastPc())} approved</span>""",
+    """  ${prCheck()}
+  <div class="row"><span>Previously approved lines add up to PC1–${esc(lastPc())} approved</span>""")
+rep("function histBars(){", """// the viewer's totals against the Progress claim's own (claimed to date, previously approved, this claim, contract and variations)
+function prCheck(){
+  const T = S.prTot; if (!T) return '';
+  const X = R.raw, rows = [['Contract works', X.contract, T.c], ['Variations', X.variations, T.v], ['Claimed to date', X.claimed, T.claimed], ['Previously approved', X.prev, T.prev], ['This claim', X.this, T.this]];
+  const off = rows.filter(([, a, b]) => Math.abs(a - b) >= 0.005 || money2(a) !== money2(b));
+  return `<div class="row"><span>Same as the Progress claim: contract, variations, claimed to date, previously approved and this claim (${money2(T.this)})</span>${off.length ? `<span class="pill bad" title="${esc(off.map(([n, a, b]) => n + ': here ' + money2(a) + ', Progress claim ' + money2(b)).join(' · '))}">Differs: ${esc(off.map(o => o[0].toLowerCase()).join(', '))}</span>` : '<span class="pill ok">Matches</span>'}</div>`;
+}
+function histBars(){""")
+rep("  PCT0 = pctMap(); DONE0 = doneMap(calc(S));\n  if (!TOWERS.some(t => t.id === aptT))", "  S.prTot = C.tot || null;\n  PCT0 = pctMap(); DONE0 = doneMap(calc(S));\n  if (!TOWERS.some(t => t.id === aptT))")
+rep("  PCT0 = pctMap(); DONE0 = doneMap(calc(S)); SIG = HOST.sig ? HOST.sig() : SIG;", "  PCT0 = pctMap(); DONE0 = doneMap(calc(S)); SIG = HOST.sig ? HOST.sig() : SIG; if (HOST.totals) S.prTot = HOST.totals();")
 open(D / 'pcview.html', 'w', encoding='utf-8').write(s)
 print('pcview.html', len(s))
