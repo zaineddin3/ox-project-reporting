@@ -46,21 +46,21 @@ function draw(){
     return s;
   };
   // shared levels with no building (a podium): full width at their height
-  for (const k of PODIUM) o += cell(fullX, rowY(k) + 1, fullW, lh - 2, 'LF|L' + k, 'Lower floors Level ' + k);
+  for (const k of PODIUM) o += cell(fullX, rowY(k) + 1, fullW, lh - 2, 'LF|L' + k, (LFNAME || 'Lower floors') + ' Level ' + k);
   TOWERS.forEach((t, i) => {
     const x = lab + gap + i * (tw + gap + (labR ? labR / nT : 0));
     let topY;
     if (t.block) { const y = rowY(rows[0]); topY = y; o += cell(x, y + 1, tw, rows.length * lh - 2, t.id + '|*', `Building ${t.id}`); }
     else {
       topY = rowY(t.levels || (t.ug || t.gf ? 0 : -1));
-      for (let k = t.min; k <= t.levels; k++) o += cell(x, rowY(k) + 1, tw, lh - 2, t.id + '|L' + k, `Building ${t.id} Level ${k}`);
+      for (let k = t.min; k <= t.levels; k++) o += cell(x, rowY(k) + 1, tw, lh - 2, t.id + '|L' + k, `${BNAME[t.id] || 'Building ' + t.id} Level ${k}`);
       if (t.ug || t.gf) { const lv = t.ug ? 'UG' : 'GF'; o += cell(x, rowY(0) + 1, tw, lh - 2, t.id + '|' + lv, `Building ${t.id} ${lvName(lv)}`); }
       if (t.lg) o += cell(x, rowY(-1) + 1, tw, lh - 2, t.id + '|LG', `Building ${t.id} Lower Ground`);
     }
-    o += `<text x="${x + tw / 2}" y="${topY - 8}" text-anchor="middle" style="font-family:'Space Grotesk',Inter,sans-serif" font-weight="600" font-size="${narrow || nT > 4 ? 13 : 16}" fill="var(--ink)">${nT > 6 ? esc(t.id) : 'Building ' + esc(t.id)}</text>`;
+    o += `<text x="${x + tw / 2}" y="${topY - 8}" text-anchor="middle" style="font-family:'Space Grotesk',Inter,sans-serif" font-weight="600" font-size="${narrow || nT > 4 ? 13 : 16}" fill="var(--ink)">${nT > 6 ? esc(t.id) : esc(BNAME[t.id] && BNAME[t.id].length * (narrow || nT > 4 ? 13 : 16) * 0.56 <= tw + gap ? BNAME[t.id] : 'Building ' + t.id)}</text>`;
   });
   o += `<line x1="${lab}" x2="${W - labR}" y1="${ground}" y2="${ground}" stroke="var(--ink)" stroke-width="2"/>`;
-  BASE.forEach((lv, j) => o += cell(fullX, pod(j) + 1, fullW, lh - 2, 'LF|' + lv, 'Lower floors ' + lvName(lv)));
+  BASE.forEach((lv, j) => o += cell(fullX, pod(j) + 1, fullW, lh - 2, 'LF|' + lv, (LFNAME || 'Lower floors') + ' ' + lvName(lv)));
   const step = W < 420 ? 4 : lh < 13 ? 2 : 1;
   if (!TOWERS.every(t => t.block)) for (const k of rows) if (k >= 1 && (k === 1 || k % step === 0)) o += `<text x="${lab - 6}" y="${rowY(k) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">L${k}</text>`;
   if (rows.includes(0)) o += `<text x="${lab - 6}" y="${rowY(0) + lh / 2 + 4}" text-anchor="end" font-size="10.5" fill="var(--mute)">${TOWERS.some(t => t.ug) ? 'UG' : 'G'}</text>`;

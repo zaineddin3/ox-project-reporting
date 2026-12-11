@@ -266,5 +266,42 @@ function prCheck(){
 function histBars(){""")
 rep("  PCT0 = pctMap(); DONE0 = doneMap(calc(S));\n  if (!TOWERS.some(t => t.id === aptT))", "  S.prTot = C.tot || null;\n  PCT0 = pctMap(); DONE0 = doneMap(calc(S));\n  if (!TOWERS.some(t => t.id === aptT))")
 rep("  PCT0 = pctMap(); DONE0 = doneMap(calc(S)); SIG = HOST.sig ? HOST.sig() : SIG;", "  PCT0 = pctMap(); DONE0 = doneMap(calc(S)); SIG = HOST.sig ? HOST.sig() : SIG; if (HOST.totals) S.prTot = HOST.totals();")
+# ---- the claim's own breakup: its headings, numbers and order (not "Payapps sections" or "Lower floors") ----
+rep("    R.bySec.push({ si, name: sec.name, p, ...T });", "    R.bySec.push({ si, name: sec.name, label: sec.label || sec.name, grp: sec.grp || '', p, ...T });")
+rep("      const x = { si, li, sec: p, secName: sec.name,", "      const x = { si, li, sec: p, secName: sec.label || sec.name,")
+rep("const AREAS = () => [['GEN','General & other'],",
+    "const GRPS = () => [...new Set(S.claim.secs.map(s => s.grp || ''))].filter(Boolean);\n"
+    "const grpOf = si => { const G = GRPS(), s = S.claim.secs[si] || {}; return G.length ? 'g' + G.indexOf(s.grp || '') : secGroup(R.bySec[si] ? R.bySec[si].p : parseSec(s.name || '')); };\n"
+    "const AREAS = () => GRPS().length ? [...GRPS().map((g, i) => ['g' + i, g]), ...(S.claim.secs.some(s => !s.grp) ? [['g-1', 'Other']] : [])] : [['GEN','General & other'],")
+rep("const show = s => (svB === 'all' || secGroup(s.p) === svB) &&", "const show = s => (svB === 'all' || grpOf(s.si) === svB) &&")
+rep("R.bySec.filter(s => svB === 'all' || secGroup(s.p) === svB).forEach(s => openSec.add(s.si));", "R.bySec.filter(s => svB === 'all' || grpOf(s.si) === svB).forEach(s => openSec.add(s.si));")
+rep("const show = x => (schB === 'all' || (x.sec.bld || 'GEN') === schB) &&", "const show = x => (schB === 'all' || grpOf(x.si) === schB) &&")
+# Site View: the claim's headings, with its top headings over them
+rep("  ${vis.map(s => { const open = openSec.has(s.si); return `<div class=\"box ${open ? 'top' : ''}\" id=\"sec-${s.si}\"",
+    "  ${vis.map((s, vi) => { const open = openSec.has(s.si); return (s.grp && (vi === 0 || vis[vi - 1].grp !== s.grp) ? `<h3 class=\"grph\">${esc(s.grp)}</h3>` : '') + `<div class=\"box ${open ? 'top' : ''}\" id=\"sec-${s.si}\"")
+rep("<span class=\"tw\">${open ? '▾' : '▸'}</span><span class=\"nm\">${esc(s.name)}", "<span class=\"tw\">${open ? '▾' : '▸'}</span><span class=\"nm\">${esc(s.label)}")
+# Claim schedule: same
+rep("  for (const x of vis) { if (x.si !== cur) { cur = x.si; const s = R.bySec[x.si]; h += `<tr class=\"grp\"><td colspan=\"2\"><a href=\"#site\" data-act=\"opensec\" data-si=\"${s.si}\" style=\"color:inherit\">${esc(s.name)}</a>",
+    "  let curG = null;\n  for (const x of vis) { if (x.si !== cur) { cur = x.si; const s = R.bySec[x.si]; if (s.grp && s.grp !== curG) h += `<tr class=\"grp1\"><td colspan=\"7\">${esc(s.grp)}</td></tr>`; curG = s.grp; h += `<tr class=\"grp\"><td colspan=\"2\"><a href=\"#site\" data-act=\"opensec\" data-si=\"${s.si}\" style=\"color:inherit\">${esc(s.label)}</a>")
+# Overview: this claim by section, under its top headings
+rep("<h3>This claim by Payapps section</h3>${movedSecs.length ? movedSecs.map(s => `<a class=\"row\"",
+    "<h3>This claim by section</h3>${movedSecs.length ? movedSecs.map((s, vi) => (s.grp && (vi === 0 || movedSecs[vi - 1].grp !== s.grp) ? `<div class=\"row grp1\">${esc(s.grp)}</div>` : '') + `<a class=\"row\"")
+rep("style=\"color:inherit;text-decoration:none\"><span>${esc(s.name)}</span><b class=\"num\">${money2(s.this)}</b></a>`).join('')", "style=\"color:inherit;text-decoration:none\"><span>${esc(s.label)}</span><b class=\"num\">${money2(s.this)}</b></a>`).join('')")
+rep("  const secT = si => esc(S.claim.secs[si].name);", "  const secT = si => esc([S.claim.secs[si].grp, S.claim.secs[si].label || S.claim.secs[si].name].filter(Boolean).join(' › '));")
+# words: the Progress claim, not Payapps
+rep("section by section in Payapps order.", "section by section in the same order as the Progress claim.")
+rep("Claim % follows Done on site % and goes into Payapps.", "Claim % follows Done on site % and goes into the Progress claim.")
+rep("Every line of the claim breakup, as in Payapps.", "Every line of the Progress claim, under its own headings and numbers.")
+rep("Claim % is what goes into Payapps.", "Claim % is what goes into the Progress claim.")
+rep("<th class=\"num\">Claim % (Payapps)</th>", "<th class=\"num\">Claim %</th>", 2)
+# the drawing and the tiles: the claim's names for the buildings and the lower floors
+rep("${BASE.length ? `<span>Below the line: lower floors ${esc(", "${BASE.length ? `<span>Below the line: ${esc(LFNAME || 'lower floors')} ${esc(")
+rep("${PODIUM.length ? `<span>Full width: shared levels ${esc(", "${PODIUM.length ? `<span>Full width: ${esc(LFNAME || 'shared levels')} ${esc(")
+rep("return [k, b === 'LF' ? nm + ' – lower floors' : b ? nm + ' – Building ' + b : nm, L]; });", "return [k, b === 'LF' ? nm + ' – ' + (LFNAME || 'lower floors') : b ? nm + ' – ' + (BNAME[b] || 'Building ' + b) : nm, L]; });")
+rep("const lvLabel = (b, lv) => b === 'LF' ? 'Lower floors · ' + lvName(lv) : b ? `Building ${b} · ${lvName(lv)}` : lvName(lv);", "const lvLabel = (b, lv) => b === 'LF' ? (LFNAME || 'Lower floors') + ' · ' + lvName(lv) : b ? `${BNAME[b] || 'Building ' + b} · ${lvName(lv)}` : lvName(lv);")
+rep("tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}", "tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}tr.grp1 td{font-weight:700;background:var(--cob);color:#fff;font-size:14px}h3.grph{margin:18px 2px 8px;font-size:16px;color:var(--cob)}.row.grp1{font-weight:700;color:var(--cob);border-bottom:0;padding-top:10px}")
+rep("const picLabel = () => TOWERS.length ? TOWERS.map(t => 'Building ' + t.id).join(', ') + (PODIUM.length || BASE.length ? ' and the lower floors' : '') : 'The lower floors';", "const picLabel = () => TOWERS.length ? TOWERS.map(t => BNAME[t.id] || 'Building ' + t.id).join(', ') + (PODIUM.length || BASE.length ? ' and ' + (LFNAME || 'the lower floors') : '') : (LFNAME || 'The lower floors');")
+# a cent or two between the lines and the claim history is rounding in the history, not a missing amount
+rep("${Math.abs(chk) < 0.01 ? '<span class=\"pill ok\">Matches</span>' : `<span class=\"pill bad\">Out by ${money2(chk)}</span>`}", "${Math.abs(chk) < 0.005 ? '<span class=\"pill ok\">Matches</span>' : Math.abs(chk) < 0.05 ? `<span class=\"pill ok\" title=\"The lines come to ${money2(R.prev)}; the claim history ${money2(R.histApproved)}\">Matches (${money2(Math.abs(chk))} rounding)</span>` : `<span class=\"pill bad\">Out by ${money2(chk)}</span>`}")
 open(D / 'pcview.html', 'w', encoding='utf-8').write(s)
 print('pcview.html', len(s))

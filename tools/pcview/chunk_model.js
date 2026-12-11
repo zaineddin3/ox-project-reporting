@@ -16,6 +16,9 @@ function lvTitle(t){
   return '';
 }
 const cleanT = t => String(t || '').replace(/\(\s*\$[^)]*\)/g, '').replace(/[()]/g, ' – ').replace(/\s+/g, ' ').replace(/(\s*–\s*)+$/, '').replace(/\s+–\s+–\s+/g, ' – ').trim();
+// a heading's own number, as the Progress claim shows it (2.0299999999999994 is 2.03)
+const fmtItem = v => { const t = String(v == null ? '' : v).trim(); return /^\d+\.\d{6,}$/.test(t) ? (+t).toFixed(2) : t; };
+const headTxt = (item, desc) => [fmtItem(item), String(desc || '').trim()].filter(Boolean).join(' ');
 function claimFromPR(C, V){
   V = V || {}; const NOTE = V.notes || {}, ACT = V.act || {}, SET = V.pctSet || {};
   const ln = (l, desc, item, g) => ({ id: String(item), desc: String(desc || ''), sum: num(l.sum), pct: num(l.pct), prev: num(l.prev), note: NOTE[l.id] || '', act: ACT[l.id] == null ? '' : ACT[l.id], pctSet: !!SET[l.id], _id: l.id, ...(g ? { _g: g } : {}) });
@@ -28,18 +31,21 @@ function claimFromPR(C, V){
     const P = parseSec(s.name || ''); const L0 = s.lines || [];
     if (P.code && (P.bld || P.lv !== 'OTHER') && !L0.some(l => l.head)) {
       const L = []; L0.forEach((l, i) => L.push(...leaves(l, l.item || (P.code || si + 1) + '.' + (i + 1))));
-      if (L.length) secs.push({ name: s.name, from: s.name, lines: L }); return;
+      if (L.length) secs.push({ name: s.name, label: s.name, grp: '', from: s.name, lines: L }); return;
     }
-    const sb = bldOf(s.name); let h1 = '', h2 = '', cur = null, k = 0;
+    const sb = bldOf(s.name); let h1 = '', h2 = '', h1i = '', h2i = '', cur = null, k = 0;
+    // name: for the drawing (level and building); label and grp: the Progress claim's own headings, numbers and order, which is what's shown
     const open = () => {
       const lvT = lvTitle(h2) || lvTitle(h1), b = bldOf(h2) || bldOf(h1) || sb;
       const title = lvT || cleanT(h2 || h1 || s.name) || 'Contract works';
       const area = b ? 'Building ' + b : lvT ? 'Lower Floors' : '';
-      cur = { name: (si + 1) + '.' + String(++k).padStart(2, '0') + ' ' + title + (area ? ' (' + area + ')' : ''), from: [cleanT(s.name), cleanT(h1), cleanT(h2)].filter(Boolean).join(' › '), lines: [] };
+      const label = h2 ? headTxt(h2i, h2) : h1 ? headTxt(h1i, h1) : String(s.name || 'Contract works');
+      const grp = h2 && h1 ? headTxt(h1i, h1) : (C.secs || []).length > 1 && (h1 || h2) ? String(s.name || '') : '';
+      cur = { name: (si + 1) + '.' + String(++k).padStart(2, '0') + ' ' + title + (area ? ' (' + area + ')' : ''), label, grp, from: [cleanT(s.name), cleanT(h1), cleanT(h2)].filter(Boolean).join(' › '), lines: [] };
       secs.push(cur);
     };
     L0.forEach((l, i) => {
-      if (l.head) { if (+l.lvl === 2) h2 = l.desc || ''; else { h1 = l.desc || ''; h2 = ''; } cur = null; return; }
+      if (l.head) { if (+l.lvl === 2) { h2 = l.desc || ''; h2i = l.item || ''; } else { h1 = l.desc || ''; h1i = l.item || ''; h2 = ''; h2i = ''; } cur = null; return; }
       if (!cur) open();
       cur.lines.push(...leaves(l, l.item || String(i + 1)));
     });
@@ -52,9 +58,11 @@ function claimFromPR(C, V){
 // the buildings and levels this job's claim has: buildings side by side with their numbered levels (and UG / Ground / LG), shared numbered
 // levels with no building (a podium) drawn full width at their height, and the lower floors (basements, and a UG/LG a building also has)
 // below the ground line. A building with no levels at all is drawn as one block.
-let PODIUM = [];
+let PODIUM = [], BNAME = {}, LFNAME = '';
+const grpName = g => String(g || '').replace(/^\d+(\.\d+)*\s+/, '').trim();
 function setLayout(secs){
-  const B = {}, LF = new Set();
+  const B = {}, LF = new Set(); BNAME = {}; LFNAME = '';
+  for (const s of secs) { const p = parseSec(s.name), g = grpName(s.grp); if (!g) continue; if (p.bld === 'LF') { if (!LFNAME) LFNAME = g; } else if (p.bld && !BNAME[p.bld] && new RegExp('\\b' + p.bld + '\\b').test(g)) BNAME[p.bld] = g; }
   for (const s of secs) { const p = parseSec(s.name); if (p.bld === 'LF') { LF.add(p.lv); continue; } if (!p.bld) continue;
     const t = B[p.bld] || (B[p.bld] = { id: p.bld, levels: 0, min: 0, ug: false, lg: false, gf: false, any: false });
     let m; if ((m = p.lv.match(/^L(\d+)$/))) { const n = +m[1]; t.levels = Math.max(t.levels, n); t.min = t.min ? Math.min(t.min, n) : n; t.any = true; }
