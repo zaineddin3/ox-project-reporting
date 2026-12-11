@@ -1,6 +1,6 @@
 {
- "v": "338eeea-1ba283",
- "sha": "338eeead0c06cb0309c718d51b5f0cc47bc23426",
- "date": "2026-12-10T14:52:41+11:00",
- "subject": "Approved tab: downloaded invoices move to an Archive view (kept in the database, can be downloaded again or moved back)"
+ "v": "91134dd-1ba283",
+ "sha": "91134dddee43b8bffd1e7f6cc8f289b0bd997573",
+ "date": "2026-12-11T12:32:50+11:00",
+ "subject": "PO numbers: read from invoices where shown, typed in by admin or PM, shown in lists, Approved tab and spreadsheet"
 }

@@ -129,11 +129,21 @@
       total: findAmount(t, ['Total incl GST', 'TOTAL AUD', String.raw`Total Amt\.?:`, String.raw`\bTOTAL:`, String.raw`\bTotal\b(?! Excl| GST| AUD)`, 'Balance Due:?', 'Amount Due:?']),
       lines: parseLines(t) };
     out.is_credit = isCredit(t, out);
+    out.po = findPO(t);
     return out;
   }
 
   /* Rebuild column layout from PDF text pieces (pdf.js items: str, x, y, w), one page at a time.
      Returns {text, rows} where rows[k] lists the pieces on text line k, so a line can be found on the page again. */
+  // Purchase order / customer order number, when the invoice shows one ("Your Order: OX57-TPS", "P/O Number OX63").
+  function findPO(t) {
+    const RE = /(?:your\s*(?:order|ref(?:erence)?|p\.?\/?o\.?)|p\.?\s*\/\s*o\.?\s*(?:no|number|#)?|purchase\s*order(?:\s*(?:no|number))?|cust(?:omer)?\s*(?:order|ref(?:erence)?)(?:\s*(?:no|number))?|order\s*(?:no|number|ref(?:erence)?))\.?\s*[:#]?\s+([A-Za-z0-9][A-Za-z0-9\/._-]{1,24})/i;
+    for (const l of t.replace(/[ \t]{2,}/g, '  ').split('\n').slice(0, 60)) {
+      const m = l.match(RE);
+      if (m && /\d/.test(m[1]) && !/^(date|no|number|details|qty|sales|invoice)$/i.test(m[1])) return m[1].toUpperCase();
+    }
+    return '';
+  }
   // A credit: the heading says so (credit note, credit adjustment, adjustment note, credit memo...) or the totals are negative.
   function isCredit(t, rec) {
     if (/CREDIT NOTE|Credit Note Number/.test(t)) return true;
