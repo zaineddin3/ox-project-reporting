@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """Builds the Claim viewer that runs inside Project Reporting (pcview.html) from the Oxford Progress Claims viewer (orig.html):
 the claim comes live from the job's Progress claim (OXPCV bridge on the parent page), % changes go back to it, the workings are saved
@@ -303,5 +304,100 @@ rep("tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}", "tr.gr
 rep("const picLabel = () => TOWERS.length ? TOWERS.map(t => 'Building ' + t.id).join(', ') + (PODIUM.length || BASE.length ? ' and the lower floors' : '') : 'The lower floors';", "const picLabel = () => TOWERS.length ? TOWERS.map(t => BNAME[t.id] || 'Building ' + t.id).join(', ') + (PODIUM.length || BASE.length ? ' and ' + (LFNAME || 'the lower floors') : '') : (LFNAME || 'The lower floors');")
 # a cent or two between the lines and the claim history is rounding in the history, not a missing amount
 rep("${Math.abs(chk) < 0.01 ? '<span class=\"pill ok\">Matches</span>' : `<span class=\"pill bad\">Out by ${money2(chk)}</span>`}", "${Math.abs(chk) < 0.005 ? '<span class=\"pill ok\">Matches</span>' : Math.abs(chk) < 0.05 ? `<span class=\"pill ok\" title=\"The lines come to ${money2(R.prev)}; the claim history ${money2(R.histApproved)}\">Matches (${money2(Math.abs(chk))} rounding)</span>` : `<span class=\"pill bad\">Out by ${money2(chk)}</span>`}")
+# ---- the Overview as the hub: done % linked to the Progress tab / Subcontractors, the claim breakup, the menu ending at Claim report ----
+rep("let S = null, R = null, PCT0 = {}, DONE0 = {}, RO = false, LOCKED = false, SIG = '', PENDING = false;",
+    "let S = null, R = null, PCT0 = {}, DONE0 = {}, RO = false, LOCKED = false, SIG = '', PENDING = false, PROG = {}, bdOpen = new Set(st.get('pc3-bd') || []), linkEdit = '';")
+# the menu: the claim pages only (the spreadsheet tabs and the files page are gone)
+s = re.sub(r"const PAGES = \[\['Claim',\[\['overview','Overview'\],\['site','Site View'\],\['schedule','Claim schedule'\],\['history','Claim history'\],\['report','Claim report'\]\]\],\n  \['Spreadsheet tabs',.*?\n  \['Files',\[\['files','Claim details & files'\]\]\]\];",
+    "const PAGES = [['Claim',[['overview','Overview'],['site','Site View'],['schedule','Claim schedule'],['history','Claim history'],['report','Claim report']]]];", s, count=1, flags=re.S)
+assert "['Spreadsheet tabs'" not in s
+# read the links with the claim
+rep("  S.prTot = C.tot || null;\n  PCT0 = pctMap(); DONE0 = doneMap(calc(S));",
+    "  S.prTot = C.tot || null; S.links = V.links && typeof V.links === 'object' ? V.links : {};\n  PROG = window.__PROG = HOST.progress ? (HOST.progress() || {}) : {};\n  PCT0 = pctMap(); DONE0 = doneMap(calc(S));")
+# done on site: from the linked line (Progress tab or Subcontractors), otherwise as typed against the line
+rep("      const wk = work(p, l); let flag = '';", "      const wk = null; let flag = ''; const PG = (typeof window !== 'undefined' && window.__PROG) || {}; const lk = l._id && PG[l._id] && PG[l._id].k !== 'none' && PG[l._id].done != null ? PG[l._id] : null;")
+rep("      const done = wk ? wk.pctR : (l.act !== '' && l.act != null && isFinite(+l.act) ? Math.round(+l.act * 100) / 100 : null);",
+    "      const done = lk ? Math.round(lk.done * 100) / 100 : (l.act !== '' && l.act != null && isFinite(+l.act) ? Math.round(+l.act * 100) / 100 : null);")
+rep("line: l, trade: tradeOf(l.desc), sum: num(l.sum), claimed, prev, this: th,", "line: l, link: lk, trade: tradeOf(l.desc), sum: num(l.sum), claimed, prev, this: th,")
+# a linked line's claim % doesn't follow its done % by itself
+rep("for (const x of R1.lines) { const id = x.line._id; if (!id || x.line.pctSet || x.done == null || DONE0[id] === x.done) continue;",
+    "for (const x of R1.lines) { const id = x.line._id; if (!id || x.link || x.line.pctSet || x.done == null || DONE0[id] === x.done) continue;")
+rep("HOST.saveView({ meta: { retention: S.meta.retention, wt: S.meta.wt, payapps: S.meta.payapps == null ? '' : S.meta.payapps }, w: S.w, notes, act, pctSet: set, saved: S.saved });",
+    "HOST.saveView({ meta: { retention: S.meta.retention, wt: S.meta.wt, payapps: S.meta.payapps == null ? '' : S.meta.payapps }, w: S.w, notes, act, pctSet: set, links: S.links || {}, saved: S.saved });\n  PROG = window.__PROG = HOST.progress ? (HOST.progress() || {}) : PROG;")
+# Site View / schedule: a linked line shows where its done % comes from
+rep("  if (x.work) h += `<div class=\"wk ${x.flag === 'over' ? 'diff' : ''}\" title=\"${esc(x.work.how)}\">Done on site <b>${pcn(x.work.pctR)}</b><a href=\"#${x.work.src === 'site' ? 'site-est' : x.work.src}\" class=\"mute\" style=\"font-size:11px\">${esc(x.work.how)}</a></div>`;",
+    "  if (x.link) h += `<div class=\"wk ${x.flag === 'over' ? 'diff' : ''}\">Done on site <b>${pcn(x.done)}</b> ${srcChip(x)}</div>`;")
+rep("  if (x.work) return `<td class=\"num\" style=\"width:6.5em\" title=\"${esc(x.work.how)}\"><b>${pcn(x.work.pctR)}</b><div class=\"meta\">from tabs</div></td>`;",
+    "  if (x.link) return `<td class=\"num\" style=\"width:6.5em\" title=\"${esc((x.link.k === 'sub' ? 'Subcontractors › ' : 'Progress › ') + x.link.label)}\"><b>${pcn(x.done)}</b><div class=\"meta\"><a href=\"#\" data-act=\"golink\" data-id=\"${esc(x.line._id)}\">${x.link.k === 'sub' ? 'Subcontractors' : 'Progress tab'} ↗</a></div></td>`;")
+# Overview: the three linked tabs, and the claim breakup under the picture
+rep("money2(R.this), 'This claim') + claimFigs() +", "money2(R.this), 'This claim') + claimFigs() + connCards() +")
+rep("  <div class=\"box top\"><h3>Claims so far</h3>${histBars()}</div></div></div>`;\n};", "  <div class=\"box top\"><h3>Claims so far</h3>${histBars()}</div></div></div>${bdBox()}`;\n};")
+s = re.sub(r"\n  <div class=\"row\"><span>Unit counts match the claim lines</span>[^\n]*", "", s, count=1)
+assert 'Unit counts match the claim lines' not in s.split('V.overview = () => {')[1].split('\n};')[0]
+rep("// the viewer's totals against the Progress claim's own", r'''// where a linked line's done % comes from: click to open it there
+const srcChip = x => { const k = x.link; if (!k) return ''; return `<a href="#" class="src ${k.k === 'sub' ? 'sub' : 'prog'}" data-act="golink" data-id="${esc(x.line._id)}" title="Open it ${k.k === 'sub' ? 'in Subcontractors' : 'in the Progress tab'}">${k.k === 'sub' ? 'Subcontractors' : 'Progress'} › ${esc(k.label)}${k.note ? ' · ' + esc(k.note) : ''}${k.k === 'sub' && k.units ? ' · ' + k.full + ' of ' + k.units + ' done' : ''}${k.manual ? ' · chosen' : ''} ↗</a>`; };
+// the three tabs this one reads: the Progress claim, the Progress tab and Subcontractors
+function connCards(){
+  const L = R.lines.filter(x => x.si < S.claim.secs.length), nP = L.filter(x => x.link && x.link.k === 'task').length, nS = L.filter(x => x.link && x.link.k === 'sub').length;
+  const tr = [...new Set(L.filter(x => x.link && x.link.k === 'sub').map(x => x.link.label.split(' › ')[0]))];
+  const card = (v, t, a, b) => `<a href="#" class="cc" data-act="gotab" data-v="${v}"><b>${t}</b><span>${a}</span><span class="mute">${b}</span></a>`;
+  return `<div class="conn noprint">${card('claim', 'Progress claim', `${L.length} line${L.length === 1 ? '' : 's'} · claim ${esc(S.meta.claimNo || '')}`, 'Claimed % and amounts · open ↗')}${card('progress', 'Progress tab', `${nP} claim line${nP === 1 ? '' : 's'} get their done % from it`, 'Update % complete there; it shows here · open ↗')}${card('subcontractors', 'Subcontractors', `${nS} claim line${nS === 1 ? '' : 's'}${tr.length ? ' from ' + tr.length + ' trade' + (tr.length === 1 ? '' : 's') : ''}`, (tr.length ? esc(tr.join(', ')) + ' · ' : '') + 'open ↗')}</div>`;
+}
+// progress by the claim breakup: the Progress claim's headings, numbers and order; claimed % against done %, and where done % comes from
+function bdBox(){
+  const lines = R.lines.filter(x => x.si < S.claim.secs.length); if (!lines.length) return '';
+  const agg = L => { const sum = L.reduce((a, x) => a + x.sum, 0), cl = L.reduce((a, x) => a + x.claimed, 0); const D = L.filter(x => x.done != null); const sd = D.reduce((a, x) => a + x.sum, 0);
+    return { sum, pct: sum ? cl / sum * 100 : 0, done: sd ? D.reduce((a, x) => a + x.sum * x.done, 0) / sd : null, pctD: sd ? D.reduce((a, x) => a + x.sum * x.pct, 0) / sd : 0, n: L.length, nl: L.filter(x => x.link).length }; };
+  const flg = t => t.done == null ? ['Not linked', 'na'] : Math.abs(t.pctD - t.done) <= 5 ? ['In step', 'ok'] : t.pctD > t.done ? ['Claimed ahead ' + Math.round(t.pctD - t.done) + '%', 'warn'] : ['Can claim ' + Math.round(t.done - t.pctD) + '% more', 'more'];
+  const pc1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1) + '%';
+  const bars = t => `<span class="bdb"><i style="width:${Math.min(t.pct, 100)}%"></i></span><span class="bdb d"><i style="width:${Math.min(t.done || 0, 100)}%"></i></span>`;
+  const row = (cls, a, b, t, act, extra) => { const [f, fc] = flg(t); return `<div class="bdr ${cls}" ${act || ''}><span class="it">${a}</span><span class="ds">${b}</span><span class="n">${money2(t.sum)}</span><span class="n">${pc1(t.pct)}</span><span class="n">${pc1(t.done)}</span><span class="bars">${bars(t)}</span><span class="fl ${fc}">${f}</span>${extra || ''}</div>`; };
+  const G = []; for (const s of R.bySec) { if (s.si >= S.claim.secs.length) continue; const g = s.grp || s.label; let gg = G.find(z => z.g === g); if (!gg) G.push(gg = { g, secs: [] }); gg.secs.push(s); }
+  const lineRowBd = x => { const id = x.line._id; const ed = linkEdit === id;
+    const src = x.link ? srcChip(x) : x.done != null ? `<span class="src man">Done on site, typed in Site View</span>` : `<span class="src none">Not linked</span>`;
+    const tools = RO ? '' : ed ? linkPicker(x) : `<button class="btn sm ghost" data-act="linkedit" data-id="${esc(id)}">${x.link ? 'Change link' : 'Link…'}</button>`;
+    return row('ln', esc(x.line.id || ''), esc(x.line.desc || ''), { sum: x.sum, pct: x.pct, done: x.done, pctD: x.pct }, '', `<span class="srcw">${src} ${tools}</span>`); };
+  const one = G.length === 1 && !R.bySec.some(s => s.grp);
+  const body = G.map(gg => { const L = lines.filter(x => gg.secs.some(s => s.si === x.si)); const t = agg(L); const o = one || bdOpen.has(gg.g);
+    const head = one ? '' : row('h1', o ? '▾' : '▸', esc(gg.g) + ` <span class="cnt">${t.nl} of ${t.n} line${t.n === 1 ? '' : 's'} linked</span>`, t, `data-act="bdtog" data-g="${esc(gg.g)}" role="button" tabindex="0" aria-expanded="${o}"`);
+    return head + (o ? gg.secs.map(s => { const LS = lines.filter(x => x.si === s.si); return (gg.secs.length > 1 || s.grp ? row('h2', '', esc(s.label), agg(LS)) : '') + LS.map(lineRowBd).join(''); }).join('') : ''); }).join('');
+  return `<div class="box top bd" id="bd" style="grid-column:1/-1;margin-top:18px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Progress by claim breakup</h3>${one ? '' : `<span class="noprint"><button class="btn sm" data-act="bdall" data-v="1">Open all</button> <button class="btn sm" data-act="bdall" data-v="0">Close all</button></span>`}</div>
+  <p class="note">The Progress claim’s own headings, numbers and order. <b>Claimed %</b> comes from the Progress claim; <b>done %</b> from the line it’s linked to in the Progress tab or in Subcontractors (or as typed in Site View). Click a link to open that line.</p>
+  <div class="bdr hd"><span class="it">Item</span><span class="ds">Description</span><span class="n">Contract</span><span class="n">Claimed %</span><span class="n">Done %</span><span class="bars">Claimed · done</span><span class="fl">Check</span></div>
+  ${body}${row('tot', '', 'Contract works', agg(lines))}</div>`;
+}
+// choose what a claim line's done % comes from
+function linkPicker(x){
+  const G = HOST.linkOptions ? (HOST.linkOptions() || []) : []; const cur = JSON.stringify((S.links || {})[x.line._id] || null);
+  const opt = (v, l) => { const j = JSON.stringify(v); return `<option value="${esc(j)}" ${j === cur ? 'selected' : ''}>${esc(l)}</option>`; };
+  return `<span class="lp"><select class="f" data-act="linkset" data-id="${esc(x.line._id)}" aria-label="Where this line's done % comes from">${opt(null, 'Automatic' + (x.link && !x.link.manual ? ' (' + (x.link.k === 'sub' ? 'Subcontractors' : 'Progress') + ' › ' + x.link.label + ')' : ''))}${opt({ k: 'none' }, 'No link: type done on site in Site View')}${G.map(g => `<optgroup label="${esc(g.group)}">${g.opts.map(o => opt(o.v, o.l)).join('')}</optgroup>`).join('')}</select> <button class="btn sm ghost" data-act="linkcancel">Done</button></span>`;
+}
+// the viewer's totals against the Progress claim's own''')
+# clicks: headings open and close, links go to the line, the cards to their tab, the link picker
+rep("  else if (act === 'goclaim') { if (HOST && HOST.go) HOST.go('claim'); }",
+    """  else if (act === 'goclaim') { if (HOST && HOST.go) HOST.go('claim'); }
+  else if (act === 'bdtog') { const g = b.dataset.g; if (bdOpen.has(g)) bdOpen.delete(g); else bdOpen.add(g); st.set('pc3-bd', [...bdOpen]); render(); }
+  else if (act === 'bdall') { bdOpen = new Set(b.dataset.v === '1' ? R.bySec.map(s => s.grp || s.label) : []); st.set('pc3-bd', [...bdOpen]); render(); }
+  else if (act === 'golink') { e.preventDefault(); const k = PROG[b.dataset.id]; if (k && k.go && HOST && HOST.go) HOST.go(k.go.v, k.go); }
+  else if (act === 'gotab') { e.preventDefault(); if (HOST && HOST.go) HOST.go(b.dataset.v); }
+  else if (act === 'linkedit') { if (RO) { msg('You can look at this tab but not change it.'); return; } linkEdit = b.dataset.id; render(); const s0 = document.querySelector('select[data-act=linkset]'); if (s0) s0.focus(); }
+  else if (act === 'linkcancel') { linkEdit = ''; render(); }""")
+rep("  if (el.id === 'schB') { schB = el.value; render(); return; }",
+    "  if (el.dataset && el.dataset.act === 'linkset') { const id = el.dataset.id, v = el.value ? JSON.parse(el.value) : null; S.links = S.links || {}; if (v) S.links[id] = v; else delete S.links[id]; save(); render(); return; }\n  if (el.id === 'schB') { schB = el.value; render(); return; }")
+# looks
+rep("tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}",
+    "tr.grp td{font-weight:600;background:var(--zone);color:var(--cob)}.conn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}.cc{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;color:inherit;text-decoration:none;background:#fff}.cc:hover{border-color:var(--cob)}.cc b{font-size:15px;color:var(--cob)}.cc .mute{font-size:12px}"
+    ".bd .note{margin:6px 0 10px}.bdr{display:grid;grid-template-columns:64px minmax(220px,1fr) 118px 78px 78px 120px 150px;gap:4px 10px;align-items:center;padding:6px;border-bottom:1px solid var(--line);font-size:13.5px}.bdr .n{text-align:right;font-variant-numeric:tabular-nums}"
+    ".bdr.hd{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;border-bottom:2px solid var(--line)}.bdr.h1{background:var(--cob);color:#fff;font-weight:700;font-size:14.5px;margin-top:6px;border-radius:4px;cursor:pointer}.bdr.h1 .cnt{font-weight:400;font-size:12px;opacity:.85;margin-left:8px}"
+    ".bdr.h2{background:var(--zone);font-weight:700;color:var(--cob)}.bdr.ln .it{color:var(--mute);padding-left:8px}.bdr.tot{font-weight:800;border-top:2px solid var(--ink);margin-top:6px}.srcw{grid-column:2/-1;margin:-2px 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
+    ".src{font-size:12px;border-radius:10px;padding:2px 9px;display:inline-block;text-decoration:none}.src.prog{background:#e7f3ee;color:#0d5a43;border:1px solid #9fd3bf}.src.sub{background:#eee9fb;color:#3c3489;border:1px solid #c7bff0}.src.none{background:#f3f3f3;color:#666;border:1px dashed #bbb}.src.man{background:#fff6e0;color:#7a5a00;border:1px solid #ecd39a}"
+    ".bdb{display:block;height:5px;background:#e9e9e9;border-radius:3px;margin:2px 0;position:relative;overflow:hidden}.bdb i{position:absolute;left:0;top:0;bottom:0;background:#888}.bdb.d i{background:#1D9E75}.bdr.h1 .bdb{background:rgba(255,255,255,.3)}.bdr.h1 .bdb i{background:#fff}.bdr.h1 .bdb.d i{background:#7fe0b8}"
+    ".fl{font-size:12px;border-radius:10px;padding:2px 8px;justify-self:start;white-space:nowrap}.fl.ok{background:#e3f4e8;color:#1b6b34}.fl.warn{background:#fdf0d5;color:#8a5300}.fl.more{background:#e3eefb;color:#174f8f}.fl.na{background:#f1f1f1;color:#777}.bdr.h1 .fl{background:rgba(255,255,255,.92)}.lp select{max-width:440px}")
+# the Claim report keeps what was on the files page: retention % and Export to Excel
+rep("    <label style=\"display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)\">Total this claim as entered in Payapps (ex GST)${f('meta.payapps', 'money', 'w10')}</label>",
+    "    <label style=\"display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)\">Total this claim as entered in Payapps (ex GST)${f('meta.payapps', 'money', 'w10')}</label>\n    <label style=\"display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)\">Retention %${f('meta.retention', 'num', 'w5')}</label>\n    <button class=\"btn\" data-act=\"export\">Export to Excel</button>")
+# the report's basis: a linked line says where its done % comes from (internal copy)
+rep("    if (!B && x.done != null) return `Done on site ${pcn(x.done)}${note ? `<div>${note}</div>` : ''}`;",
+    "    if (!B && x.link) return `Done on site ${pcn(x.done)} <span class=\"mute\">(${x.link.k === 'sub' ? 'Subcontractors' : 'Progress'} › ${esc(x.link.label)})</span>${note ? `<div>${note}</div>` : ''}`;\n    if (!B && x.done != null) return `Done on site ${pcn(x.done)}${note ? `<div>${note}</div>` : ''}`;")
 open(D / 'pcview.html', 'w', encoding='utf-8').write(s)
 print('pcview.html', len(s))
