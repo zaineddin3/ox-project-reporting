@@ -399,5 +399,21 @@ rep("    <label style=\"display:flex;flex-direction:column;gap:4px;font-size:13p
 # the report's basis: a linked line says where its done % comes from (internal copy)
 rep("    if (!B && x.done != null) return `Done on site ${pcn(x.done)}${note ? `<div>${note}</div>` : ''}`;",
     "    if (!B && x.link) return `Done on site ${pcn(x.done)} <span class=\"mute\">(${x.link.k === 'sub' ? 'Subcontractors' : 'Progress'} › ${esc(x.link.label)})</span>${note ? `<div>${note}</div>` : ''}`;\n    if (!B && x.done != null) return `Done on site ${pcn(x.done)}${note ? `<div>${note}</div>` : ''}`;")
+# the drawing's "Show" list: the claim's own line types, in its own words and order ("Building E Apartment Rough in", "Fit Off - Lobby"…)
+rep("const tradeOf = desc => TRADES.find(t => t[2].test(desc))[0];",
+    "const tradeOf = desc => TRADES.find(t => t[2].test(desc))[0];\n"
+    "// a line type as the claim words it, without its quantity or level (\"Building E Apartment Rough in QTY x 9\" → \"Building E Apartment Rough in\", \"Deckwork l4\" → \"Deckwork\")\n"
+    "const kindLabel = d => String(d || '').replace(/\\s+/g, ' ').replace(/\\s*\\(?\\b(?:qty\\s*)?x\\s*\\d+\\)?/ig, ' ').replace(/\\s+\\b[bl]\\d+\\s*$/i, '').replace(/\\s+/g, ' ').trim();\n"
+    "const kindOf = d => kindLabel(d).toLowerCase();\n"
+    "// a line type's words for the drawing's legend\n"
+    "const kindLabelOf = k => { const RR = typeof window !== 'undefined' && window.__pcv && window.__pcv.R; const x = (RR && RR.lines || []).find(y => y.kind === k); return x ? kindLabel(x.line.desc) : k; };")
+rep("line: l, link: lk, trade: tradeOf(l.desc),", "line: l, link: lk, trade: tradeOf(l.desc), kind: kindOf(l.desc),")
+rep("const tt = L.trades[x.trade] || (L.trades[x.trade] = { sum: 0, claimed: 0, this: 0 });", "const tt = L.trades[x.kind] || (L.trades[x.kind] = { sum: 0, claimed: 0, this: 0 });")
+rep("function tradeChips(){ const used = new Set(R.lines.map(x => x.trade)); return `<label class=\"noprint\" style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)\">Show<select class=\"f\" id=\"tradeSel\" style=\"max-width:260px\">${[['all','All work'], ...TRADES.filter(t => used.has(t[0])).map(t => [t[0], t[1]])].map(([k, n]) => `<option value=\"${k}\" ${trade === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`; }",
+    "function tradeChips(){\n"
+    "  // the line types on the drawing's levels, in the claim's order and words, with how many levels have one\n"
+    "  const K = new Map(); for (const x of R.lines) { if (x.si >= S.claim.secs.length || !x.sec || !x.sec.lv || x.sec.lv === 'GEN') continue; const k = x.kind; if (!k) continue; const e = K.get(k) || { label: kindLabel(x.line.desc), lv: new Set() }; e.lv.add((x.sec.bld || '') + '|' + x.sec.lv); K.set(k, e); }\n"
+    "  if (trade !== 'all' && !K.has(trade)) trade = 'all';\n"
+    "  return `<label class=\"noprint\" style=\"display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)\">Show<select class=\"f\" id=\"tradeSel\" style=\"max-width:320px\"><option value=\"all\" ${trade === 'all' ? 'selected' : ''}>All work</option>${[...K].map(([k, e]) => `<option value=\"${esc(k)}\" ${trade === k ? 'selected' : ''}>${esc(e.label)} · ${e.lv.size} level${e.lv.size === 1 ? '' : 's'}</option>`).join('')}</select></label>`; }")
 open(D / 'pcview.html', 'w', encoding='utf-8').write(s)
 print('pcview.html', len(s))
