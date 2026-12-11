@@ -4529,9 +4529,15 @@ function pcTree(lines){const info=lines.map(()=>({h:-1,s:-1}));let h=-1,sb=-1;
   const kids=i=>{const L=lines[i];const out=[];for(let j=i+1;j<lines.length;j++){const m=lines[j];if(m.head&&(m.lvl!==2||L.lvl===2))break;out.push(j)}return out};
   return {info,kids}}
 const pcClosed=l=>COLL.has('pch'+l.id);
-/* opening the Progress claim tab starts with every section, heading, sub-heading and split line minimised */
-function collapseClaim(){const d=claimDoc();for(const sc of d.secs){if(!sc.id)sc.id=uid('C');COLL.add('pcsec'+sc.id);for(const l of sc.lines)if(l.head||pcHasSubs(l))COLL.add('pch'+l.id)}for(const l of [...d.av,...d.pv])if(pcHasSubs(l))COLL.add('pch'+l.id);saveColl()}
+/* opening the Progress claim tab shows every line of Contract works: each section, heading, sub-heading and split line open
+   (you can still minimise one while you work; it opens again next time). Split lines in the variations start minimised. */
+let PC_SEEN=new Set();
+function collapseClaim(){const d=claimDoc();PC_SEEN=new Set();for(const sc of d.secs){if(!sc.id)sc.id=uid('C');COLL.delete('pcsec'+sc.id);PC_SEEN.add('s'+sc.id);for(const l of sc.lines)if(l.head||pcHasSubs(l)){COLL.delete('pch'+l.id);PC_SEEN.add(l.id)}}for(const l of [...d.av,...d.pv])if(pcHasSubs(l))COLL.add('pch'+l.id);saveColl()}
 let PC_ENTERED=false;
+/* a section, heading or split line that turns up in Contract works later (imported, added here or on another device) shows open too;
+   one you minimise yourself stays minimised until you come back to the tab */
+function pcOpenNew(){const d=claimDoc();let ch=false;const open=(seen,k)=>{if(PC_SEEN.has(seen))return;PC_SEEN.add(seen);if(COLL.has(k)){COLL.delete(k);ch=true}};
+  for(const sc of d.secs){if(sc.id)open('s'+sc.id,'pcsec'+sc.id);for(const l of sc.lines||[])if(l.id&&(l.head||pcHasSubs(l)))open(l.id,'pch'+l.id)}if(ch)saveColl()}
 /* item numbers follow the heading: heading 2 → sub-headings 2.1, 2.2 → their lines 2.1.1 … → sub-lines 2.1.1.1 …
    (lines straight under a heading are numbered with the sub-headings: 2.1, 2.2 …). A heading keeps the number you give it; a blank one is numbered in order. */
 function pcRenumber(L){if(!Array.isArray(L))return;let hn=0,H=null,hc=0,Sb=null,sc=0;
@@ -4646,7 +4652,7 @@ function pcRows(area,lines,si,opt={}){
 function pcHead(opt={}){const A=esc(claimDoc().hdr.assessor||'client');
   return `<thead><tr><th></th><th class="pc-item" style="width:96px">Item</th><th class="pc-desc" style="min-width:320px">Description</th><th class="n">Contract sum</th><th class="n">% complete</th><th class="n">Prev. approved</th><th>Progress (claimed · approved)</th><th class="n">Claimed to date</th><th class="n">% claimed this claim</th><th class="n">This claim</th><th class="n">% approved by ${A}</th><th class="n">Amount approved</th><th class="n">Approved this claim</th><th class="n">Difference</th></tr></thead>`}
 function pcFoot(t,label,lead,grand){return `<tr class="${grand?'grand':'subtot'}"><td colspan="${lead}">${label}</td><td class="n money">${money2(t.sum)}</td><td class="n">${t.sum?pct(t.claimed/t.sum,2):'—'}</td><td class="n money">${money2(t.prev)}</td><td>${grand?'':pcBar(t.sum?t.claimed/t.sum:0,t.sum?t.assessed/t.sum:0)}</td><td class="n money">${money2(t.claimed)}</td><td class="n">${t.sum?pct(t.this/t.sum,2):'—'}</td><td class="n money">${money2(t.this)}</td><td class="n">${t.sum?pct(t.assessed/t.sum,2):'—'}</td><td class="n money">${money2(t.assessed)}</td><td class="n money">${money2(t.pay)}</td><td class="n money ${t.diff<0?'neg':''}">${money2(t.diff)}</td></tr>`}
-V.claim=()=>{try{pcVarSyncAll()}catch(e){console.error(e)}if(!PC_ENTERED){PC_ENTERED=true;try{collapseClaim()}catch(e){}}
+V.claim=()=>{try{pcVarSyncAll()}catch(e){console.error(e)}if(!PC_ENTERED){PC_ENTERED=true;try{collapseClaim()}catch(e){}}try{pcOpenNew()}catch(e){}
   const d=claimDoc(),h=d.hdr,T=claimTotals();const A=h.assessor||'client';
   const hf=(k,l,o={})=>`<label>${l}${inp('pc|'+k,h[k]||'',o)}</label>`;
   const r=(l,v,cls='')=>`<tr class="${cls}"><td>${l}</td><td class="money ${v<0?'neg':''}">${money(v)}</td></tr>`;
