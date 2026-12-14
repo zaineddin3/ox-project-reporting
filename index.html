@@ -997,6 +997,7 @@ tr.sel td{background:var(--accent-soft)}
 @media (max-width:760px){.gt-name .f{width:150px}}
 .gt-split{align-self:stretch;cursor:col-resize;background:var(--line);border-left:3px solid var(--surface);border-right:3px solid var(--surface);touch-action:none}.gt-split:hover,.gt-split:focus-visible,.gt-split.on{background:var(--accent)}
 .mic{border:1px solid var(--accent)}.mic.mic-on{outline:3px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.mic-gone{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px;background:color-mix(in srgb,var(--warn) 8%,transparent);font-size:13px}.mic-gone ul{margin:4px 0 6px;padding-left:18px}.mic-gone li{margin:1px 0}.mic-gone-act{display:flex;gap:6px}
 .mic-empty{margin-top:10px;padding:22px;border:2px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted)}
 .mic-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 6px}.mic-c-dup{color:var(--bad)}.mic-c-may{color:var(--warn)}.mic-c-ok{color:var(--good)}
 .mic-list{display:flex;flex-direction:column;gap:6px}.mic-row{display:grid;grid-template-columns:minmax(180px,1.4fr) 130px 140px 120px minmax(200px,1.3fr) auto;gap:8px;align-items:end;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;background:var(--surface)}
@@ -7709,9 +7710,9 @@ function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)
       <div class="mic-act">${s==='busy'?'':`${roView('orders')?'':`<span class="inv-grip" draggable="true" data-invdrag="mic|${it.id}" title="Drag this invoice onto an invoice section or a PO" aria-hidden="true">⠿</span>`}${it.st==='err'||micStalled(it)||it.upErr?`<button class="btn" data-act="mic-retry" data-v="${it.id}" title="Read this invoice again">Retry</button>`:''}${(()=>{const T=micTarget(it);return `<button class="btn ${s==='clear'?'primary':''}" data-act="mic-add" data-v="${it.id}" ${s==='clear'&&T?'':'disabled'} title="${s!=='clear'?'Check the duplicate first: discard it, or mark it Not a duplicate':!T?'Choose the PO first':T.sec?'Add this invoice to the section (not counted in material cost)':'Add this invoice to the PO'}">${T&&T.sec?'Add to section':'Add to PO'}</button>`})()}${s==='dup'||s==='maybe'?`<button class="btn" data-act="mic-ok" data-v="${it.id}" title="It isn’t a double-up: let it be added">Not a duplicate</button>`:''}<button class="btn ${s==='dup'?'danger-t':'ghost'}" data-act="mic-x" data-v="${it.id}">${s==='dup'?'Discard duplicate':'Remove'}</button>`}</div>
       ${what?`<div class="mic-why">${what}</div>`:''}${s!=='busy'&&micCopies(it).length?`<div class="mic-note hint">A copy of this invoice is also in this check (${micCopies(it).map(y=>esc(y.name)).join(', ')}): that one is flagged, this one can be added.</div>`:''}</div>`}).join('');
   return `<div class="panel mic" data-micdrop="1" id="mic_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="mic-tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Mass Invoice Check">${open?'▾':'▸'}</button>Mass Invoice Check${L.length?` <span class="tag">${L.length}</span>`:''}${nDup?` <span class="tag bad">${nDup} duplicate${nDup===1?'':'s'}</span>`:''}</h3>
-    ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.</p>`:''}</div>
+    ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.${micJob()?` One that names another job’s number (e.g. OX57) and not ${esc(micJob())} is taken out of the check automatically.`:''}</p>`:''}</div>
     <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label></span></div>
-    ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · <b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div><div class="mic-list">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
+    ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · <b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div>${micGoneNote()}<div class="mic-list">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>${micGoneNote()}`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
   </div>`}
 /* fast reading for Mass Invoice Check: text PDFs straight from their text; scans page by page with two OCR workers, stopping once the invoice number, date and total are found */
 let MIC_OCR=null;const MIC_T={read:120000,upload:120000,ocr:75000};const MIC_LIVE=new Set();const MIC_FILES=new Map();
@@ -7747,17 +7748,37 @@ async function micFiles(files,entries,again,to){const D=micDoc();UI.micOpen=true
       const P=t?parseInvoiceText(t):{};if(P.invoiceNo)it.ref=String(P.invoiceNo).slice(0,60);if(/^\d{4}-\d{2}-\d{2}$/.test(P.date||''))it.date=P.date;if(num(P.totalExGst)>0)it.amount=String(Math.round(num(P.totalExGst)*100)/100);
       if(P.lines&&P.lines.length&&!(P.lines.length===1&&P.lines[0].lump))it.lines=P.lines.map(l=>({id:uid('m'),mat:String(l.mat||'').slice(0,300),qty:String(num(l.qty)||1),unit:String(l.unit||'').slice(0,20),rate:String(Math.round(num(l.rate)*10000)/10000)}));
       const m=t&&!it.auto?scanMatch(t):null;if(m){it.po=m.id;it.by=m.by.startsWith('supplier')?'supplier name':'PO number'}
+      const away=t&&!it.auto&&!it.ia&&!it.jobOk?micOtherJob(t,m):null;if(away)it.away=away;else delete it.away;
       it.hash=await hashP;const fl=await upP;if(fl){it.file=fl;delete it.upErr}
       it.st=slow?'err':'ok';it.msg=slow?'Took too long to read. Press Retry, or type the details in.':!t?'Couldn’t read any text: type the details in.':(!it.ref&&!it.amount)?'Couldn’t find the invoice number or total: please type them in.':it.upErr?'The file didn’t upload. Press Retry.':''}
     catch(e){console.error(e);it.st='err';it.msg='Couldn’t read this file. Type the details in, or remove it.'}
-    MIC_LIVE.delete(it.id);if(it.auto&&micAutoPlace(it))setTimeout(render,0);persist('project/invcheck');micRefreshSoon(300)};
+    MIC_LIVE.delete(it.id);if(it.away)micTakeOut(it);else if(it.auto&&micAutoPlace(it))setTimeout(render,0);persist('project/invcheck');micRefreshSoon(300)};
   micRun(items,one)}
 /* a queue that keeps going: a slow or failed invoice never holds up the rest */
 let MIC_Q=[],MIC_LANES=0,MIC_ONE=null;
 function micRun(items,one){MIC_ONE=one;MIC_Q.push(...items);const lane=async()=>{MIC_LANES++;try{while(MIC_Q.length){const it=MIC_Q.shift();try{await MIC_ONE(it)}catch(e){console.error(e)}await new Promise(r=>setTimeout(r,30))}}finally{MIC_LANES--;if(!MIC_LANES)micRefresh()}};while(MIC_LANES<Math.min(3,MIC_LANES+MIC_Q.length))lane()}
 function micRetry(it){if(MIC_ONE)micRun([it],MIC_ONE);else micFiles([],null,[it])}
-function micUnused(){
-}
+/* invoices for another job: one dropped into the check that names another job's number (OX57, OX-65, OX057…) and not this job's is
+   taken out of the check as soon as it's read. Evidence of another job: a job number of one of your other projects, or any OX number
+   written as a job, order, PO or site reference (e.g. "Job: OX70", "Your order OX70-PO-004"). Not taken out: one that names this
+   job's number, one whose PO number matched one of this job's POs, ones dropped on a PO or an invoice section (kept there on purpose,
+   e.g. "another job's" sections), ones from Invoice Approvals (already sent to their job), and ones put back. Put back undoes it. */
+const micJob=()=>isCode(S.info&&S.info.job)||isCode(PROJ[PID]&&PROJ[PID].name)||isCode(S.info&&S.info.name);
+function micJobsIn(t){t=String(t||'');const me=micJob();const known=new Set(projList().filter(x=>x.id!==PID).map(x=>isCode(x.name)).filter(c=>c&&c!==me));
+  const re=/(?:^|[^A-Za-z0-9])OX[\s\-_]*0*(\d{2,4})(?![0-9])/gi;const out=[];let mm;
+  while((mm=re.exec(t))){const c='OX'+(+mm[1]);if(out.includes(c))continue;const at=mm.index+mm[0].length;
+    const before=t.slice(Math.max(0,mm.index-40),mm.index+1).toLowerCase(),after=t.slice(at,at+12);
+    if(c===me||known.has(c)||/^[\s\-_]*p\.?\s?o\b/i.test(after)||/\b(job|order|p\.?\s?o\.?|purchase|project|site|ref|reference|cust(omer)?)\b[^\n]{0,30}$/.test(before))out.push(c)}
+  return out}
+function micOtherJob(t,m){const me=micJob();if(!me||!t)return null;if(m&&!String(m.by||'').startsWith('supplier'))return null;
+  const J=micJobsIn(t);if(!J.length||J.includes(me))return null;return J}
+function micGone(){if(!UI.micGone||UI.micGone.pid!==PID)UI.micGone={pid:PID,list:[]};return UI.micGone}
+function micTakeOut(it){const D=micDoc();if(!D.items.includes(it))return false;D.items=D.items.filter(x=>x!==it);micGone().list.push(it);return true}
+const micJobLab=c=>{const p=projList().find(x=>x.id!==PID&&isCode(x.name)===c);const n=p&&String(p.name||'').replace(/^\s*OX[\s\-_]*0*\d+\s*[-–·:]?\s*/i,'').trim();return c+(n?' '+n:'')};
+function micGoneNote(){const G=micGone().list;if(!G.length)return '';const n=G.length;
+  return `<div class="mic-gone" role="status"><div><b>Taken out of the check: ${n} invoice${n===1?'':'s'} for ${n===1?'another job':'other jobs'}.</b> ${n===1?'It names':'Each names'} another job’s number and not ${esc(micJob())}.</div>
+    <ul>${G.slice(0,12).map(it=>`<li><span class="mono">${esc(it.name)}</span>${it.ref?` · ${esc(it.ref)}`:''}${num(it.amount)?` · ${money2(num(it.amount))}`:''} — for <b>${esc((it.away||[]).map(micJobLab).join(', '))}</b></li>`).join('')}${n>12?`<li>and ${n-12} more</li>`:''}</ul>
+    <div class="mic-gone-act"><button class="btn" data-act="mic-back" title="Put ${n===1?'it':'them'} back in this job’s check">Put ${n===1?'it':'them'} back</button><button class="btn ghost" data-act="mic-goneok">OK</button></div></div>`}
 /* an invoice dropped on a section (or a PO) goes there once it's read, unless it looks like a duplicate: then it waits in the check */
 function micAutoPlace(it){delete it.auto;const T=micTarget(it);if(!T)return false;const where=T.sec?(T.sec.name||'the invoice section'):'PO '+(T.po.poNo||'');
   if(it.st!=='ok'){it.msg=(it.msg?it.msg+' ':'')+`Dropped on ${where}: add it once it’s sorted.`;return false}
@@ -7780,6 +7801,8 @@ async function micAct(act,btn){const D=micDoc();const it=D.items.find(x=>x.id===
   if(act==='mic-tog'){UI.micOpen=UI.micOpen===false;micRefresh();return}
   if(act==='mic-retry'&&it){let f=MIC_FILES.get(it.id);if(!f&&it.file&&it.file.id){try{const bl=await fileBlob(it.file);f=new File([bl],it.name,{type:it.file.type||bl.type})}catch(e){console.error(e)}}if(!f){UI.micMsg=`${it.name}: the file isn’t available any more. Remove it and drop it in again.`;render();return}
     it.st='busy';it._f=f;delete it.msg;UI.micMsg='';micRefresh();micRetry(it);return}
+  if(act==='mic-back'){const G=micGone();const back=G.list.splice(0);for(const x of back){delete x.away;x.jobOk=true}D.items.unshift(...back);UI.micMsg=`Put ${back.length} invoice${back.length===1?'':'s'} back in the check.`;persist('project/invcheck');micRefresh();return}
+  if(act==='mic-goneok'){micGone().list=[];micRefresh();return}
   if(act==='mic-ok'&&it){it.dupOk=true;UI.micMsg=`${it.name} marked as not a duplicate.`;persist('project/invcheck');micRefresh();return}
   if(act==='mic-x'&&it){D.items=D.items.filter(x=>x!==it);UI.micMsg=`${it.name} removed from the check.`;persist('project/invcheck');micRefresh();return}
   if(act==='mic-add'&&it){const T=micTarget(it);if(micState(it)!=='clear'||!T)return;undoRecord();if(micAdd(it)){D.items=D.items.filter(x=>x!==it);
