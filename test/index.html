@@ -998,6 +998,7 @@ tr.sel td{background:var(--accent-soft)}
 .gt-split{align-self:stretch;cursor:col-resize;background:var(--line);border-left:3px solid var(--surface);border-right:3px solid var(--surface);touch-action:none}.gt-split:hover,.gt-split:focus-visible,.gt-split.on{background:var(--accent)}
 .mic{border:1px solid var(--accent)}.mic.mic-on{outline:3px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .pc-remc{white-space:nowrap}
+.inv-nobar ul{margin:4px 0 0;padding-left:18px}.inv-nobar li{margin:2px 0}
 .inv-future{color:var(--warn);font-size:11.5px}.inv-futurebar ul{margin:4px 0 0;padding-left:18px}.inv-futurebar li{margin:2px 0}
 .mic-gone{margin:6px 0 8px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px;background:color-mix(in srgb,var(--warn) 8%,transparent);font-size:13px}.mic-gone ul{margin:4px 0 6px;padding-left:18px}.mic-gone li{margin:1px 0}.mic-gone-act{display:flex;gap:6px}
 .mic-empty{margin-top:10px;padding:22px;border:2px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted)}
@@ -2390,12 +2391,22 @@ async function fetchFile(id){
     if(!error&&data){sbMirror(window.__sb,id,data);fcPut(id,data);return data}
     const b=await sbBlobRead(window.__sb,id);if(b){fcPut(id,b);return b}throw error||new Error('not found')}
   const r=await fetch('/_blob/'+encodeURIComponent(id));if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}
+/* a scan whose invoice number wasn't read: the top of its first page read again on its own, right half then left (the logo, or the
+   boxes round a bold number, can throw the whole-page reading); the number found is put in the page's text as "Invoice No: …" */
+async function ocrTopNo(img,ocr){try{const url=URL.createObjectURL(img);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});URL.revokeObjectURL(url);
+  const W=im.naturalWidth,H=Math.round(im.naturalHeight*0.3);let no='',date='';
+  for(const [x0,x1] of [[0.5,1],[0,0.5],[0,1]]){const w=Math.round(W*(x1-x0));const c=document.createElement('canvas');c.width=w;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,H);x.drawImage(im,Math.round(W*x0),0,w,H,0,0,w,H);
+    const b=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;const P=parseInvoiceText('\n--- page 1 (scan) ---\n'+await ocr(b));if(!date&&P.date)date=P.date;if(P.invoiceNo&&/\d/.test(P.invoiceNo)){no=P.invoiceNo;break}}
+  return {no,date}}catch(e){console.error(e);return {no:'',date:''}}}
+const ocrWithNo=(t,no)=>no?t.replace(/(--- page 1 \(scan\) ---\n)/,'$1Invoice No: '+no+'\n'):t;
 /* scanned invoices (pictures, no text): read the words with text recognition, on this device */
 const OCR_V='5.1.1';let OCRW=null;
 async function ocrImages(images,onPage){if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@'+OCR_V+'/dist/tesseract.min.js');
   if(!OCRW)OCRW=await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@'+OCR_V+'/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@'+OCR_V,langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',gzip:true});
   await OCRW.setParameters({preserve_interword_spaces:'1'});let text='';let i=0;
-  for(const im of images){i++;onPage&&onPage(i,images.length);const r=await OCRW.recognize(im);text+=`\n--- page ${i} (scan) ---\n`+(r.data.text||'')}return text}
+  for(const im of images){i++;onPage&&onPage(i,images.length);const r=await OCRW.recognize(im);text+=`\n--- page ${i} (scan) ---\n`+(r.data.text||'')}
+  if(images[0]&&!parseInvoiceText(text).invoiceNo)text=ocrWithNo(text,(await ocrTopNo(images[0],async b=>((await OCRW.recognize(b)).data.text||''))).no);
+  return text}
 /* built-in invoice reader (no Claude needed). Each row is read for an item line: quantity × unit price ≈ line total (the price can be
    per 10/100/1000, after a discount, or the total can include GST), or a row whose GST column is a tenth (or an eleventh) of its
    total. A description runs on into the rows under it. The ex-GST total comes from its label (Total ex GST, Subtotal, …), checked
@@ -2537,8 +2548,15 @@ function parseInvoiceText(text){if(text&&text.length>250000)text=text.slice(0,25
     const w=words(r);const hasMoney=w.some(t=>{const n=invNumT(t,r.ocr);return n&&n.dec===2});
     if(last&&cont<3&&!hasMoney&&/[A-Za-z]{3,}/.test(r.t)&&r.t.length<140&&!INV_STOP.test(r.t)&&!INV_SKIP.test(r.t)&&!/:\s*$/.test(r.t)){const d=r.t.replace(/\s+/g,' ').trim();if(d&&last.mat.length<260){last.mat=(last.mat+' '+d).slice(0,300);r.used=1;cont++;continue}}
     last=null}
-  const pick=re=>{const g=new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g');let m;while((m=g.exec(flat))){const v=m[m.length-1];if(v&&/\d/.test(v)){const mm=/^\d{1,4}$/.test(v)&&flat.slice(m.index+m[0].length).match(/^ (\d[\d\-\/]{2,})\b/);return mm&&!/^\d{1,2}[\/.\-]\d{1,2}([\/.\-]|$)/.test(mm[1])?v+mm[1]:v}g.lastIndex=m.index+1}return ''};
-  const invoiceNo=(pick(/\b(?:tax\s+)?invoice\s*(?:no\.?|number|num|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\b(?:credit|adjustment)\s+note\s*(?:no\.?|number|num|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binv\.?\s*(?:no\.?|#|:)\s*:?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s+(\d{4,}[A-Z0-9\-\/]*)\b/i)).replace(/[.,;:]+$/,'');
+  const ISDATE=/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$/;
+  /* a value under a column heading: the headings on one row, the values on the next (a value per heading, or the first headings without one) */
+  const colVal=(hre,vre)=>{for(let k=0;k+1<rows.length&&k<400;k++){const H=rows[k].t.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);if(H.length<2||H.some(h=>/\d/.test(h)))continue;
+    const ci=H.findIndex(h=>hre.test(h));if(ci<0)continue;const V=rows[k+1].t.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);const vi=V.length>=H.length?ci:ci-(H.length-V.length);const v=vi>=0?String(V[vi]||''):'';if(vre.test(v))return v}return ''};
+  const pick=re=>{const g=new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g');let m;while((m=g.exec(flat))){const v=m[m.length-1];if(v&&/\d/.test(v)&&!ISDATE.test(v)){const mm=/^\d{1,4}$/.test(v)&&flat.slice(m.index+m[0].length).match(/^ (\d[\d\-\/]{2,})\b/);return mm&&!/^\d{1,2}[\/.\-]\d{1,2}([\/.\-]|$)/.test(mm[1])?v+mm[1]:v}g.lastIndex=m.index+1}return ''};
+  const invoiceNo=(pick(/\b(?:tax\s+)?invoice\s*(?:no\.?|number|num|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\b(?:credit|adjustment)\s+note\s*(?:no\.?|number|num|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binv\.?\s*(?:no\.?|#|:)\s*:?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s+(\d{4,}[A-Z0-9\-\/]*)\b/i)
+    ||colVal(/^(?:tax\s+)?invoice\s*(?:no\.?|number|num|#):?$/i,/^(?=[A-Z0-9\-\/]*\d)(?!\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$)[A-Z0-9][A-Z0-9\-\/]{2,}$/i)
+    /* a scan: a stray mark read between the label and the number ("Invoice No: SE 966100") */
+    ||(rows.some(r=>r.ocr)?pick(/\binvoice\s*(?:no\.?|number|#)\s*[:#]?\s*[A-Za-z]{1,3}\s+(\d[A-Z0-9\-\/]{3,})/i):'')).replace(/[.,;:]+$/,'');
   const MO={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};const iso=(d,m,y)=>{y=+y;if(y<100)y+=2000;return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
   /* the invoice date: "Invoice date" / "Tax invoice date" first, then a plain "Date" (not due, order or delivery dates), then the first date on the page */
   let date='';{const D='(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{2,4})',W='(\\d{1,2})[\\s\\-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?,?[\\s\\-]+(\\d{2,4})';
@@ -2549,6 +2567,8 @@ function parseInvoiceText(text){if(text&&text.length>250000)text=text.slice(0,25
         if(!lab&&NOT.test(before+m[0].replace(/[\d\/.\-\s]+$/,'')))continue;
         const mo=isNaN(+m[2])?MO[m[2].slice(0,3).toLowerCase()]:+m[2];if(mo>=1&&mo<=12&&+m[1]>=1&&+m[1]<=31){date=iso(m[1],mo,m[3]);hit=true;break}}
       if(hit)break}}
+  /* a date under a "Date", "Invoice date" or "Issue date" column heading */
+  if(!date){const m=colVal(/^(?:tax\s+)?(?:invoice\s+|issue\s+)?date:?$|^date\s+(?:of\s+)?issued?:?$/i,ISDATE).match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);if(m&&+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31)date=iso(m[1],+m[2],m[3])}
   /* the due date on its own: never the invoice date, but kept to spot an invoice given its due date as its date */
   let dueDate='';{const m=flat.match(/\b(?:payment\s+)?due(?:\s+date)?\s*[:#]?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/i);if(m&&+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31)dueDate=iso(m[1],+m[2],m[3])}
   /* the ex-GST total; a PDF holding several invoices or credit notes (each page its own, with its own total) adds them up */
@@ -2656,6 +2676,27 @@ async function invRereadAll(){if(UI.reread&&UI.reread.busy)return;const list=inv
     catch(e){console.error(e);R.left++}
     R.done++;if(Date.now()-REREAD_T>800){REREAD_T=Date.now();if(UI.view==='orders')render()}}
   R.busy=false;render()}
+/* invoices on a PO with a PDF but no invoice number, or a word read in place of one by an older reader ("Issue", "Purchase"):
+   read just the numbers (and a missing date) from their PDFs. Each is tried once; one still without a number (a statement, an
+   unclear scan) is left for you to type in. */
+const INVNO_V=1;
+function invNoList(){const out=[];for(const [oid,o] of Object.entries(S.orders||{}))(o&&o.inv||[]).forEach(x=>{if(x&&x.invFile&&x.invFile.id&&!/\d/.test(String(x.ref||''))&&num(x.noTried)<INVNO_V)out.push({oid,fid:x.invFile.id})});return out}
+async function invNoAll(){if(UI.invno&&UI.invno.busy)return;const list=invNoList();if(!list.length)return;undoRecord();
+  const R=UI.invno={busy:true,n:list.length,done:0,got:[],dates:0,left:0};render();
+  for(const it of list){const find=()=>{const o=S.orders[it.oid];const j=o&&o.inv?o.inv.findIndex(x=>x&&x.invFile&&x.invFile.id===it.fid):-1;return j<0?null:{o,j,x:o.inv[j]}};
+    try{let f=find();if(f){const bl=await fileBlob(f.x.invFile);const t=await micLimit(micReadFile(new File([bl],f.x.invFile.name||'invoice.pdf',{type:bl.type||'application/pdf'})),MIC_T.read,'Reading');f=find();
+      if(f){const P=parseInvoiceText(t);f.x.noTried=INVNO_V;
+        if(P.invoiceNo&&/\d/.test(P.invoiceNo)&&!/\d/.test(String(f.x.ref||''))){const was=String(f.x.ref||'');f.x.ref=String(P.invoiceNo).slice(0,60);R.got.push({po:f.o.poNo||'',sup:f.o.supplier||'',no:f.x.ref,was})}else R.left++;
+        if(!f.x.date&&/^\d{4}-\d{2}-\d{2}$/.test(P.date||'')){f.x.date=P.date;f.x.datePdf=P.date;R.dates++}
+        persist('orders/'+it.oid)}}}
+    catch(e){console.error(e);R.left++}
+    R.done++;if(UI.view==='orders')render()}
+  R.busy=false;render()}
+function invNoBar(){if(roView('orders'))return '';const R=UI.invno;
+  if(R&&R.busy)return `<div class="banner inv-nobar" role="status"><b>Reading invoice numbers… ${R.done} of ${R.n}</b> · ${R.got.length} found</div>`;
+  if(R){const n=R.got.length;return `<div class="banner inv-nobar" role="status"><b>Read ${R.done} invoice${R.done===1?'':'s'}: ${n} invoice number${n===1?'':'s'} filled in</b>${R.dates?`, and ${R.dates} missing date${R.dates===1?'':'s'}`:''}.${R.left?` ${R.left} couldn’t be read (a statement, or an unclear scan): type ${R.left===1?'its number':'their numbers'} in.`:''}${n?`<ul>${R.got.slice(0,12).map(g=>`<li>PO ${esc(g.po)}${g.sup?' · '+esc(g.sup):''}: <b class="mono">${esc(g.no)}</b>${g.was?` <span class="hint">(was “${esc(g.was)}”)</span>`:''}</li>`).join('')}${n>12?`<li>and ${n-12} more</li>`:''}</ul>`:''} <button class="btn ghost" data-act="inv-no-ok">OK</button></div>`}
+  const n=invNoList().length;if(!n)return '';
+  return `<div class="banner inv-nobar" role="status"><b>${n} invoice${n===1?' has':'s have'} no invoice number</b>, or a word in place of one (read by an older invoice reader). <button class="btn" data-act="inv-no-read">Read ${n===1?'it':'them'} from the PDF${n===1?'':'s'}</button><div class="hint" style="margin-top:4px">Only the invoice number is filled in, and the date where there’s none. Nothing else on the invoice changes.</div></div>`}
 /* invoices dated after today: often the due date read as the invoice date; they'd count in a later month of the cash flow */
 function invFutureBar(){const t=todayISO();const L=[];for(const [oid,o] of Object.entries(S.orders||{}))(o&&o.inv||[]).forEach((x,j)=>{if(x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&x.date>t)L.push({oid,j,o,x})});if(!L.length)return '';L.sort((a,b)=>a.x.date<b.x.date?-1:1);
   return `<div class="banner inv-futurebar" role="alert"><b>${L.length} invoice${L.length===1?' is':'s are'} dated after today</b>, so ${L.length===1?'it counts':'they count'} in a later month of the cash flow. Check ${L.length===1?'its date isn’t its':'their dates aren’t their'} due date:<ul>${L.slice(0,10).map(({oid,j,o,x})=>`<li>PO ${esc(o.poNo||'')}${o.supplier?' · '+esc(o.supplier):''}: invoice ${esc(x.ref||'(no number)')}${num(x.amount)?' for '+money2(num(x.amount)):''}, dated <b>${fmtDate(x.date)}</b> <button class="btn ghost mic-mini" data-act="mic-see" data-v="${oid}|${j}">View it</button></li>`).join('')}${L.length>10?`<li>and ${L.length-10} more</li>`:''}</ul></div>`}
@@ -3237,7 +3278,7 @@ V.orders=()=>{
   return `<div class="stack">${head('Orders & invoices','Major purchase orders and subcontracts, with each invoice logged against its PO. Tick retention to hold it on a subcontract, then set the % of the PO value (5% unless you change it); the retention value shows against each order. Orders are listed by PO number, then PO date; move them with ▲ ▼ to set your own order. Use + Add section to break the orders into sections (e.g. Switchboards, Lighting, Level 1) with subtotals, and pick each order’s section under its supplier. Open an order (▸) and use + Add a PO under this to put POs under it (e.g. each TLE day-to-day PO under TLE Day to Day); each keeps its own PO number, amount and invoices. When invoices go over a PO, the overspend comes off its extra outside PO. Upload an invoice PDF, or drag invoice PDFs straight onto an order, and its materials are read automatically.',`${Object.values(S.orders).some(o=>o.pos!=null&&o.pos!=='')?'<button class="btn" data-act="ord-sort" title="Put the orders back in PO number order">Sort by PO number</button>':''}<button class="btn" data-act="ordsec-add" title="Group orders into sections such as Switchboards or Level 1">+ Add section</button><button class="btn primary" data-act="add-order">+ Add order</button>`)}${coTcTile()}
   <div class="statgrid ord-tiles"><div class="mini"><span class="l">Committed · PO amounts</span><span class="v">${money(c.poTotal)}</span><span class="d hint">Total of all PO amounts</span></div><div class="mini"><span class="l">Extra outside PO</span><span class="v">${money(c.matAnt)}</span><span class="d hint">On orders and sections, less any overspend already invoiced</span></div><div class="mini ord-tile-tot"><span class="l">Total committed + extra</span><span class="v">${money(c.poTotal+c.matAnt)}</span><span class="d hint">Committed + extra outside PO</span></div><div class="mini"><span class="l">Invoiced</span><span class="v">${money(c.matInv)}</span></div><div class="mini"><span class="l">Left on POs</span><span class="v ${c.poTotal+c.matAnt-c.matInv<0?'neg':''}">${money(c.poTotal+c.matAnt-c.matInv)}</span><span class="d hint">Committed + extra − invoiced</span></div><div class="mini"><span class="l">Retention held</span><span class="v">${money(c.ret)}</span></div></div>
   ${nDup?`<div class="banner inv-dupbar" role="alert"><b>⚠ ${nDup} invoice${nDup===1?' looks like a duplicate':'s look like duplicates'}.</b> Orders with a possible duplicate are marked <span class="tag bad">⚠ duplicate?</span>. <button class="btn" data-act="inv-duplist" aria-expanded="${!!UI.dupList}">${UI.dupList?'Hide the list':'Show them all'}</button></div>${UI.dupList?invDupList(DUP):''}`:''}
-  ${invRereadBar()}${invFutureBar()}
+  ${invRereadBar()}${invFutureBar()}${invNoBar()}
   ${micPanel()}
   ${rows.length?scanDropPanel():''}
   ${rows.length?ordSearchBox(nHit,Object.keys(S.orders).length,OQ):''}
@@ -7748,14 +7789,15 @@ async function micOcr(img){const sch=await micLimit(micOcrPool(),MIC_T.ocr,'Star
 async function micShrink(blob){try{const url=URL.createObjectURL(blob);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});URL.revokeObjectURL(url);const M=2800,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));if(k>=1)return blob;
   const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/png'))}catch(e){return blob}}
 const micFound=t=>{const P=parseInvoiceText(t);return !!(P.invoiceNo&&num(P.totalExGst)>0&&/^\d{4}-\d{2}-\d{2}$/.test(P.date||'')&&/\bgst\b/i.test(t))};
-async function micReadFile(f){const imt=await blobImgType(f);if(imt){return '\n--- page 1 (scan) ---\n'+await micOcr(await micShrink(f))}
+async function micReadFile(f){const imt=await blobImgType(f);if(imt){const img=await micShrink(f);const t='\n--- page 1 (scan) ---\n'+await micOcr(img);return parseInvoiceText(t).invoiceNo?t:ocrWithNo(t,(await ocrTopNo(img,micOcr)).no)}
   const lib=await pdfLib();const task=lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false});const doc=await task.promise;let text='';
   try{for(let i=1;i<=Math.min(doc.numPages,8);i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();
     text+=`\n--- page ${i} ---\n`+pdfTextRows(tc.items,pg.getViewport({scale:1}),lib).join('\n');pg.cleanup&&pg.cleanup()}
   if(text.replace(/--- page \d+ ---/g,'').trim().length>=200||micFound(text))return text;
   /* a scan: recognise one page at a time, stop when everything needed has been found */
   let t=text;for(let i=1;i<=Math.min(doc.numPages,3);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:ocrScale(pg)});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
-    const img=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;pg.cleanup&&pg.cleanup();t+=`\n--- page ${i} (scan) ---\n`+await micOcr(img);if(micFound(t))break}
+    const img=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;pg.cleanup&&pg.cleanup();t+=`\n--- page ${i} (scan) ---\n`+await micOcr(img);
+    if(i===1&&!parseInvoiceText(t).invoiceNo)t=ocrWithNo(t,(await ocrTopNo(img,micOcr)).no);if(micFound(t))break}
   return t}finally{try{await doc.destroy()}catch(e){}try{task.destroy&&task.destroy()}catch(e){}}}
 async function micFiles(files,entries,again,to){const D=micDoc();UI.micOpen=true;let items;
   if(again){items=again}else{if(!files.length&&!(entries&&entries.length))return;
@@ -9122,7 +9164,7 @@ if(act==='add-var'){const id=uid('v');const n=Object.keys(S.vars).length+1;S.var
   S.orders[id]={created:Date.now(),inv:[],retention:false,date:todayISO(),parent:pid,poNo:P.poNo?String(P.poNo).trim()+'-'+n:'',supplier:''};UI.open[id]=false;persist('orders/'+id);
   const sg=ordSecOf(P);if(sg){COLL.delete('ordsec:'+sg);saveColl()}render();setTimeout(()=>{const el=document.getElementById('ord_'+id+'_supplier');if(el){el.focus();el.scrollIntoView({block:'center'})}},60);return}
 if(act==='inv-duplist'){UI.dupList=!UI.dupList;render();return}
-if(act==='inv-reread'){invRereadAll();return}
+if(act==='inv-reread'){invRereadAll();return}if(act==='inv-no-read'){invNoAll();return}if(act==='inv-no-ok'){UI.invno=null;render();return}
 if(act==='inv-reread-stop'){if(UI.reread)UI.reread.stop=true;return}
 if(act==='inv-reread-x'){UI.reread=null;render();return}
 if(act==='inv-dupok'){invDupAccept(btn.dataset.id,+btn.dataset.x);render();return}
