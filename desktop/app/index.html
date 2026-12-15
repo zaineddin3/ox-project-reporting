@@ -860,6 +860,9 @@ th[style*="max-width"]{overflow:hidden;text-overflow:ellipsis}
 .llog-dupmsg{color:var(--bad);font-size:11.5px;line-height:1.3;margin-top:3px;white-space:normal}.llog-dupsum{border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 6%,var(--surface));border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:13px}
 .llog-drop tr.llog-moved td{background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
 .llog-drop.dropping{outline:2px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.pg-sd{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 6px;margin-top:5px;font-size:11.5px}.pg-sd-c{background:var(--accent-soft,#e6f1fb);color:var(--accent,#185fa5);border-radius:6px;padding:2px 8px;font-weight:600}.pg-sd.off .pg-sd-c{background:var(--line);color:var(--muted);text-decoration:line-through;font-weight:400}.pg-sd-skip{padding:1px 8px!important;font-size:11.5px!important}
+.pg-sdunl{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.pg-sdunl select.f{max-width:340px;min-width:200px;border-color:var(--line);color:var(--ink,inherit)}
+.pg-sd-badge{margin-right:6px;white-space:nowrap}.pg-sdleft{margin:8px 0 0;color:var(--warn)}.site-sdst{font-size:11.5px;color:var(--warn);white-space:nowrap}.site-sdst.ok{color:var(--good)}
 .pg-last{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px;font-size:11.5px}.pg-retract{padding:1px 8px!important;font-size:11.5px!important}
 .pg-tick{margin:0 8px 0 0;width:16px;height:16px;vertical-align:-3px;accent-color:var(--accent);cursor:pointer;flex:none}.secname .pg-tick,.parentrow .pg-tick,.subparent .pg-tick{margin:3px 0 0}
 tr:has(>td>.pg-tick:checked) td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
@@ -1347,7 +1350,7 @@ function lhUndo(o){const H=o&&o.id&&LH[o.id];if(!H||!H.length)return false;const
 const lhHas=o=>!!(o&&o.id&&LH[o.id]&&LH[o.id].length);
 const lhBtn=(o,v)=>lhHas(o)?`<button class="lundo" data-act="lundo" data-v="${v}" title="Undo the last change to this line (back to ${esc(String(LH[o.id][LH[o.id].length-1].snap[LH[o.id][LH[o.id].length-1].field]??'blank')||'blank')})" aria-label="Undo the last change to this line">↶</button>`:'';
 function itemOne(it){
-  const e=num(it.estHrs),s=num(it.spentHrs)+(it.id?siteLineHrs()[it.id]||0:0),p=Math.min(Math.max(num(it.pct),0),100)/100,q=num(it.qty);
+  const e=num(it.estHrs),s=num(it.spentHrs),p=Math.min(Math.max(num(it.pct),0),100)/100,q=num(it.qty);
   const ftc=p>0?(s>0?s*(1-p)/p:e*(1-p)):e;const ov=it.instOv!==undefined&&it.instOv!==null&&it.instOv!=='';
   const ins=q*p;
   const vh=num(it.vHrs);/* variation hours (Management & supervision): added to the total, not counted as an overrun */
@@ -2954,6 +2957,9 @@ function invDupActs(oid,j){const others=ordTreeRows().filter(([k])=>k!==oid);
 function invMove(oid,j,to){if(String(to).startsWith(ISEC))return invToSec(oid,j,String(to).slice(ISEC.length));const A=S.orders[oid],B=S.orders[to];if(!A||!B||A===B||!A.inv||!A.inv[j])return;try{undoRecord()}catch(e){}
   const x=A.inv.splice(j,1)[0];B.inv=B.inv||[];B.inv.push(x);persist('orders/'+oid);persist('orders/'+to);
   for(const k of Object.keys(EXT))if(k.startsWith(oid+'_'))delete EXT[k];setSave('saved');UI.dupMsg=`Moved invoice ${x.ref||''} to ${B.poNo||'the other PO'}${B.supplier?' · '+B.supplier:''}.`;render();setTimeout(()=>goInvoice(to,B.inv.length-1,-1),0)}
+/* Progress: the line that site diary hours with no line go on when they're submitted */
+document.addEventListener('change',e=>{const el=e.target;if(!el||!el.dataset||el.dataset.sdpick===undefined)return;const t=el.dataset.sdpick;const P=UI.sdPick||(UI.sdPick={});
+  if(!el.value)delete P[t];else{const d=ensureTask(t);const n=nodeAt(d,el.value);if(!n||(n.subs&&n.subs.length))return;if(!n.id){n.id=uid('q');S.tasks[t]=d;persist('tasks/'+t)}P[t]=n.id}SDWC=null;render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.invmove===undefined||!t.value)return;const [oid,j]=t.dataset.invmove.split('|');invMove(oid,+j,t.value)});
 function invDupGroups(D){D=D||invDupMap();const seen=new Set(),G=[];
   for(const k of Object.keys(D)){if(seen.has(k))continue;const grp=[],why=new Set(),st=[k];
@@ -3762,6 +3768,48 @@ function setupPanel(t,d){
 let SITEV=0;const SITEHC={v:-1,o:null,m:{}};
 function siteLineHrs(){if(SITEHC.v===SITEV&&SITEHC.o===S.site)return SITEHC.m;const m={};for(const k in S.site){const t=S.site[k];if(t&&t.kind==='time'&&t.line)m[t.line]=(m[t.line]||0)+num(t.hrs)}SITEHC.v=SITEV;SITEHC.o=S.site;SITEHC.m=m;return m}
 const siteTid=t=>t.tid||(t.task?TASK_IDS[TASKS.indexOf(t.task)]||'':'');
+/* Site diary hours wait on the Progress tab until they're submitted there (Submit hours), which adds them to the line's hours spent.
+   S.info.siteSub keeps, for each diary hours row, the hours already submitted on each line ({row:{lineId:hrs}}), so an entry changed
+   after it's submitted waits as the difference, a removed entry waits as minus its hours, and nothing is counted twice. Hours with no
+   line wait under their task until a line is chosen there (UI.sdPick, the diary entry isn't changed); "Leave for later" (UI.sdSkip)
+   holds a line's diary hours back from this submission */
+let SITE_OK='',SDWC=null;
+function sdWait(){const sub=S.info.siteSub||{},L={},byLine={},unl={},noTask={h:0,rows:[]},pick=UI.sdPick||{};
+  eachLine((o,t,j,kp)=>{if(o.id)L[o.id]={o,t,j,k:kp}});
+  const add=(lid,k,d,t)=>{const b=byLine[lid]||(byLine[lid]={h:0,rows:[]});b.h+=d;b.rows.push({k,d,t})};
+  for(const k in S.site){const t=S.site[k];if(!t||t.kind!=='time')continue;const h=num(t.hrs);const m=sub[k]||{};const tid=siteTid(t);
+    let lid=t.line&&L[t.line]?t.line:'';let picked='';
+    if(!lid){const done=Object.keys(m).filter(x=>Math.abs(num(m[x]))>0.004&&L[x]);if(done.length===1&&!(pick[tid]&&L[pick[tid]]))lid=done[0];else if(tid&&pick[tid]&&L[pick[tid]]&&L[pick[tid]].t===tid)lid=picked=pick[tid]}
+    if(!lid){const left=h-Object.values(m).reduce((a,v)=>a+num(v),0);if(Math.abs(left)<0.005)continue;
+      if(tid){const b=unl[tid]||(unl[tid]={h:0,rows:[],pick:''});b.h+=left;b.rows.push({k,d:left,t})}else{noTask.h+=left;noTask.rows.push({k,d:left,t})}continue}
+    for(const x in m)if(x!==lid&&L[x]&&Math.abs(num(m[x]))>0.004)add(x,k,-num(m[x]),t);
+    const d=h-num(m[lid]);if(Math.abs(d)>=0.005){add(lid,k,d,t);if(picked){const b=unl[tid]||(unl[tid]={h:0,rows:[],pick:''});b.pick=picked;b.h+=d;b.rows.push({k,d,t})}}}
+  if(SITE_OK===PID)for(const k in sub)if(!S.site[k])for(const x in sub[k])if(L[x]&&Math.abs(num(sub[k][x]))>0.004)add(x,k,-num(sub[k][x]),null);
+  for(const x in byLine){byLine[x].h=Math.round(byLine[x].h*100)/100;if(Math.abs(byLine[x].h)<0.005)delete byLine[x]}
+  for(const x in unl)unl[x].h=Math.round(unl[x].h*100)/100;noTask.h=Math.round(noTask.h*100)/100;
+  return {byLine,unl,noTask,L}}
+function sdW(){if(SDWC)return SDWC;SDWC=sdWait();queueMicrotask(()=>{SDWC=null});return SDWC}
+const sdSkip=()=>UI.sdSkip||(UI.sdSkip=new Set());
+/* a line's site diary hours going in with the next submission (0 when left for later) */
+const sdOf=o=>{if(!o||!o.id||sdSkip().has(o.id))return 0;const w=sdW().byLine[o.id];return w?w.h:0};
+const sdShortDate=d=>{const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.getDate()+' '+x.toLocaleString('en-AU',{month:'short'})};
+function sdWhen(rows){const R=rows.filter(r=>r.t);const who=[...new Set(R.map(r=>String(siteWho(r.t)).split(' ')[0]))];const ds=[...new Set(R.map(r=>r.t.date).filter(Boolean))].sort();
+  return [who.join(', '),ds.length?(ds.length===1?sdShortDate(ds[0]):sdShortDate(ds[0])+'–'+sdShortDate(ds[ds.length-1])):''].filter(Boolean).join(' · ')}
+const sdTip=rows=>rows.map(r=>r.t?`${fmtDate(r.t.date)} · ${r.t.who||'no name'} · ${r.d<0?'−':'+'}${fmtH(Math.abs(r.d))} h (${siteWho(r.t)}’s diary)`:`−${fmtH(Math.abs(r.d))} h: entry removed from the site diary`).join('\n');
+/* the site diary hours waiting on one line, under its hours field on the Progress tab */
+function sdChip(o,ro){if(!o||!o.id)return '';const w=sdW().byLine[o.id];if(!w)return '';const off=sdSkip().has(o.id);const gone=w.rows.some(r=>!r.t);const wh=sdWhen(w.rows);
+  return `<div class="pg-sd${off?' off':''}" title="${esc(sdTip(w.rows))}"><span class="pg-sd-c">${w.h<0?'−':'+'}${fmtH(Math.abs(w.h))} h from site diary${wh?' · '+esc(wh):''}${gone?' · entry removed':''}${off?' · left for later':''}</span>${ro?'':`<button class="btn ghost pg-sd-skip" data-act="pg-sd-skip" data-v="${esc(o.id)}">${off?'Include':'Leave for later'}</button>`}</div>`}
+/* site diary hours booked to a task with no line: choose the line they go on when submitted */
+function sdUnlBox(t,ro){const u=sdW().unl[t];if(!u||Math.abs(u.h)<0.005)return '';const ti=TASK_IDS.indexOf(t);const N=taskNodes(t);const cur=u.pick?N.find(x=>x.n.id===u.pick):null;
+  return `<div class="pg-sdunl" role="note" title="${esc(sdTip(u.rows))}"><span>${cur?`${fmtH(u.h)} h in the site diary for ${esc(TASKS[ti])} with no line (${esc(sdWhen(u.rows))}) go on <b>${esc(nodeLabel(cur.n))}</b> when you submit. Change the line:`:`${fmtH(u.h)} h in the site diary for ${esc(TASKS[ti])} aren’t on a line (${esc(sdWhen(u.rows))}). Choose a line to include them when you submit:`}</span>
+    ${ro?'':`<select class="f" data-sdpick="${t}" aria-label="Line for ${esc(TASKS[ti])} site diary hours with no line"><option value="">Choose a line</option>${N.map(x=>`<option value="${esc(x.path)}"${x.leaf?'':' disabled'}${cur&&cur.path===x.path?' selected':''}>${'\u00a0\u00a0'.repeat(x.depth)}${x.depth?'↳ ':''}${esc(nodeLabel(x.n))}${x.par?' ('+esc(nodeLabel(x.par))+')':''}${x.leaf?'':' · split, choose a sub-line'}</option>`).join('')}</select>`}</div>`}
+/* site diary hours to submit in one task (on its lines, and with no line yet) */
+function sdTask(t){const W=sdW();let h=0;for(const x in W.byLine)if(W.L[x]&&W.L[x].t===t&&!sdSkip().has(x))h+=W.byLine[x].h;const u=W.unl[t];return {h:Math.round(h*100)/100,unl:u&&!u.pick?u.h:0}}
+/* a diary hours row's state on the Progress tab, shown on the row */
+function sdRowNote(id,t){const h=num(t.hrs);const m=(S.info.siteSub||{})[id]||{};const done=Math.round(Object.values(m).reduce((a,v)=>a+num(v),0)*100)/100;
+  if(!h&&!done)return '';if(Math.abs(h-done)<0.005)return '<span class="site-sdst ok">✓ Submitted on Progress</span>';
+  if(!siteTid(t))return '<span class="site-sdst">Pick a task to send these hours to Progress</span>';
+  return `<span class="site-sdst">${done?`${fmtH(done)} h submitted · ${h-done<0?'−':''}${fmtH(Math.abs(h-done))} h waiting on Progress`:'Waiting to be submitted on Progress'}</span>`}
 /* every line in a task with its sub-lines and splits, in order */
 function taskNodes(tid){const out=[];const w=(n,path,depth,par)=>{const leaf=!(n.subs&&n.subs.length);out.push({n,path,depth,leaf,par});if(!leaf)n.subs.forEach((c,i)=>w(c,path+'.'+i,depth+1,n))};taskDoc(tid).items.forEach((it,i)=>w(it,String(i),0));return out}
 const nodeLabel=n=>[n.wbs,n.desc||n.name].filter(Boolean).join(' ').trim()||'Unnamed line';
@@ -4357,9 +4405,9 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
       <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="Hours" aria-label="Hours">
       ${sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelect(id,t)}
-      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
+      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${sdRowNote(id,t)}${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary site-add" data-act="site-add-time">+ Add hours</button>${prev&&!T.length?`<button class="btn" data-act="site-copy" data-v="${esc(prev)}">Copy crew from ${esc(fmtDate(prev))}</button>`:''}</div>
-    <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line) to add the hours to that line’s spent hours in Labour & tasks and Progress. Lines that are split need a sub-line.</p>
+    <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line). The hours then wait on that line in the Progress tab, and are added to hours spent in Labour & tasks when they’re submitted there. Lines that are split need a sub-line.</p>
     <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet&&R.hireSet?'':` (${R.oxSet||R.hireSet?'blank one uses ':''}the current labour rate, ${esc(siteLabRate()[1])}; set your own under Rates)`}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
   ${dpPanel(date)}`}
 function siteListHtml(){try{if(dpOk()&&dpStatus()&&DP.st[PID].linked)dpEvents(todayISO())}catch(e){}const days=new Map();for(const [,x] of Object.entries(S.site)){if(!x||!x.date||(x.kind!=='diary'&&x.kind!=='time'))continue;const d=days.get(x.date)||{date:x.date,dia:[],h:0,ph:0};if(x.kind==='diary'){d.dia.push(x);d.ph+=(x.photos||[]).length}else d.h+=num(x.hrs);days.set(x.date,d)}
@@ -4916,7 +4964,7 @@ function pgSubs(t,j,node,pre,depth,ctx){const pad=34+(depth-1)*20;
     if(sb.subs&&sb.subs.length){const ck='t'+t+'_'+j+'.'+kp;const cl=COLL.has(ck);
       return `<tr class="subrow subparent"><td style="padding-left:${pad-20}px"><div style="display:flex;align-items:flex-start;gap:6px"><button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!cl}" aria-label="${cl?'Show':'Hide'} sub-lines">${cl?'▸':'▾'}</button>${ctx.ro?'':pgTickAll(pgLeafKeys(t,j,sb,kp),sb.desc||'this sub-line')}<div><b>${esc(sb.desc||'Sub-line '+(q+1))}</b>${splitChips(sb)}</div></div></td><td>${ctx.bar(y.pct)}</td><td class="n money">${pendOf(sb)?`<span class="tag acc" style="margin-right:4px">+${fmtH(pendOf(sb))} to submit</span>`:''}<b>${hrs(y.spent)}</b> <span class="hint">/ ${hrs(budOf(sb))} budget</span></td></tr>`+(cl?'':pgSubs(t,j,sb,kp,depth+1,ctx))}
     const itpOn=!NO_ITP.has(t);const hasI=itpOn&&sb.itpFile&&sb.itpFile.id;
-    return `<tr class="subrow${hasI?' itp-done':''}" ${itpOn?`data-itpkey="isub|${t}|${j}|${kp}" title="Drop the ITP PDF on this line"`:''}><td style="padding-left:${pad}px">${ctx.ro?'':pgTickBox('isub|'+t+'|'+j+'|'+kp,sb.desc||'Sub-line '+(q+1))}${esc(sb.desc||'Sub-line '+(q+1))}${itpOn?`<div class="pg-itp">${itpCell('isub|'+t+'|'+j+'|'+kp,sb.itpFile,'ITP')}${photoCell('pph|'+t+'|'+j+'|'+kp,sb.photos)}</div>`:''}</td><td><div class="pg-in">${ctx.pcIn('isub|'+t+'|'+j+'|'+kp+'|pct',sb.pct,(sb.desc||'Sub-line')+' % complete')}<span class="hint">%</span>${ctx.bar(y.pct)}</div>${itpNote(t,sb,'isub|'+t+'|'+j+'|'+kp)}</td><td><div class="pg-in">${ctx.pcIn('isub|'+t+'|'+j+'|'+kp+'|newHrs',sb.newHrs,(sb.desc||'Sub-line')+' hours this period')}<span class="hint">${budTxt(y.spent,budLine(sb),1)}</span></div>${lastSubCell(sb,t,j,kp)}</td></tr>`}).join('')}
+    return `<tr class="subrow${hasI?' itp-done':''}" ${itpOn?`data-itpkey="isub|${t}|${j}|${kp}" title="Drop the ITP PDF on this line"`:''}><td style="padding-left:${pad}px">${ctx.ro?'':pgTickBox('isub|'+t+'|'+j+'|'+kp,sb.desc||'Sub-line '+(q+1))}${esc(sb.desc||'Sub-line '+(q+1))}${itpOn?`<div class="pg-itp">${itpCell('isub|'+t+'|'+j+'|'+kp,sb.itpFile,'ITP')}${photoCell('pph|'+t+'|'+j+'|'+kp,sb.photos)}</div>`:''}</td><td><div class="pg-in">${ctx.pcIn('isub|'+t+'|'+j+'|'+kp+'|pct',sb.pct,(sb.desc||'Sub-line')+' % complete')}<span class="hint">%</span>${ctx.bar(y.pct)}</div>${itpNote(t,sb,'isub|'+t+'|'+j+'|'+kp)}</td><td><div class="pg-in">${ctx.pcIn('isub|'+t+'|'+j+'|'+kp+'|newHrs',sb.newHrs,(sb.desc||'Sub-line')+' hours this period')}<span class="hint">${budTxt(y.spent,budLine(sb),1)}</span></div>${sdChip(sb,ctx.ro)}${lastSubCell(sb,t,j,kp)}</td></tr>`}).join('')}
 function splitChips(it){const n=it.subs.length;return `<div class="splitsum"><span class="schip">Split into ${n} sub-line${n===1?'':'s'}</span></div>`}
 function taskEditor(t){
   const td=taskDoc(t);const secs=taskSecs(t);const first=secs[0].id;const ids=new Set(secs.map(x=>x.id));
@@ -4942,27 +4990,36 @@ function taskEditor(t){
   return `${tszBar('task')}<div class="tw rsz task-drop" data-rsz="task" data-t="${t}" title=""><table style="min-width:1080px"><thead><tr><th></th><th style="min-width:260px">Description</th>${showItp?'<th>ITP</th>':''}<th class="n">% complete</th><th class="n">Est. hrs</th><th class="n">Budget hrs</th><th class="n">Hrs spent</th><th class="n">Earned</th><th class="n">Hrs to go</th>${VH?'<th class="n" title="Extra hours for variations. They add to Total hrs but don’t count as over the estimate">Variation hrs</th>':''}<th class="n" title="Hours spent + hours to go${VH?' + variation hours':''}">Total hrs</th><th class="n">+/− hrs</th><th class="n">Hrs per 1% (est · act)</th><th></th></tr></thead><tbody>${body}</tbody></table></div><div class="tsz-grip" data-tszgrip="task" title="Drag to make the table taller or shorter"><span></span></div>`;
 }
 const fmtH=n=>(Math.round((n||0)*100)/100).toLocaleString('en-AU',{maximumFractionDigits:2});
-const pendOf=it=>(it.subs&&it.subs.length?it.subs.reduce((a,sb)=>a+pendOf(sb),0):num(it.newHrs));
+const pendTyped=it=>(it.subs&&it.subs.length?it.subs.reduce((a,sb)=>a+pendTyped(sb),0):num(it.newHrs));
+const pendOf=it=>(it.subs&&it.subs.length?it.subs.reduce((a,sb)=>a+pendOf(sb),0):num(it.newHrs)+sdOf(it));
 const pctChanged=o=>o.subPct!==undefined&&num(o.subPct)!==num(o.pct);
 function eachLine(fn){const walk=(n,t,j,kp)=>{if(n.subs&&n.subs.length)n.subs.forEach((sb,q)=>walk(sb,t,j,kp===-1?String(q):kp+'.'+q));else fn(n,t,j,kp)};for(const t of TASK_IDS){const d=taskDoc(t);d.items.forEach((it,j)=>walk(it,t,j,-1))}}
-function pendTotal(){let h=0,n=0;eachLine(o=>{if(num(o.newHrs)||pctChanged(o)){h+=num(o.newHrs);n++}});return {hrs:h,lines:n}}
+function pendTotal(){let h=0,n=0,sd=0,ty=0;eachLine(o=>{const w=sdOf(o),x=num(o.newHrs);if(x||pctChanged(o)||Math.abs(w)>0.004){h+=x+w;ty+=x;sd+=w;n++}});const r=v=>Math.round(v*100)/100;
+  const W=sdW();let unl=0;for(const t in W.unl)if(!W.unl[t].pick)unl+=W.unl[t].h;let held=0;for(const x of sdSkip())if(W.byLine[x])held+=W.byLine[x].h;
+  return {hrs:r(h),lines:n,sd:r(sd),typed:r(ty),unl:r(unl),noTask:W.noTask.h,held:r(held)}}
 function submitHours(){
-  const P=pendTotal();if(!P.lines)return;const r2=v=>String(Math.round(v*100)/100);const sid=uid('h');const date=todayISO();const touched=new Set();
-  eachLine((o,t)=>{const h=num(o.newHrs);const pc=pctChanged(o);
-    if(h||pc){(o.hist=o.hist||[]).push({sid,date,hrs:h,pctFrom:o.subPct===undefined?(o.pct||''):o.subPct,pctTo:o.pct||''});if(h)o.spentHrs=r2(num(o.spentHrs)+h);touched.add(t)}
+  SDWC=null;const P=pendTotal();if(!P.lines)return;const r2=v=>String(Math.round(v*100)/100);const sid=uid('h');const date=todayISO();const touched=new Set();
+  const W=sdWait(),SK=sdSkip(),SS=S.info.siteSub=S.info.siteSub||{};const rr=v=>Math.round(v*100)/100;
+  eachLine((o,t)=>{const h=num(o.newHrs);const pc=pctChanged(o);const w=o.id&&!SK.has(o.id)?W.byLine[o.id]:null;const wh=w?w.h:0;
+    if(h||pc||Math.abs(wh)>0.004){const e={sid,date,hrs:rr(h+wh),pctFrom:o.subPct===undefined?(o.pct||''):o.subPct,pctTo:o.pct||''};
+      /* the diary entries these hours came from, so retracting puts them back to waiting */
+      if(w){e.sdHrs=wh;e.sd={};for(const r of w.rows){e.sd[r.k]=rr((e.sd[r.k]||0)+r.d);const m=SS[r.k]||(SS[r.k]={});m[o.id]=rr(num(m[o.id])+r.d);if(Math.abs(m[o.id])<0.005)delete m[o.id];if(!Object.keys(m).length)delete SS[r.k]}}
+      (o.hist=o.hist||[]).push(e);if(h||wh)o.spentHrs=r2(Math.max(0,num(o.spentHrs)+h+wh));touched.add(t)}
     if(o.newHrs!==undefined&&o.newHrs!==''){o.newHrs='';touched.add(t)}
     if(o.subPct!==undefined){delete o.subPct;touched.add(t)}});
   for(const t of touched){S.tasks[t]=taskDoc(t);persist('tasks/'+t)}
-  S.info.hrsSubs=[...(S.info.hrsSubs||[]),{sid,date,hrs:Math.round(P.hrs*100)/100,lines:P.lines}];persist('project/info');
+  S.info.hrsSubs=[...(S.info.hrsSubs||[]),{sid,date,hrs:Math.round(P.hrs*100)/100,lines:P.lines,...(P.sd?{sd:P.sd}:{})}];
+  if(UI.sdPick)for(const t in UI.sdPick)if(!SK.has(UI.sdPick[t]))delete UI.sdPick[t];SDWC=null;persist('project/info');
 }
 function lineAt(t,j,k){const it=taskDoc(t).items[+j];if(!it)return null;return String(k)!=='-1'?subAt(it,k):it}
 function retractLine(t,o){const e=(o.hist||[]).pop();if(!e)return;
   o.spentHrs=String(Math.max(0,Math.round((num(o.spentHrs)-num(e.hrs))*100)/100));o.pct=e.pctFrom;delete o.subPct;if(!o.hist.length)delete o.hist;
+  if(e.sd&&o.id){const SS=S.info.siteSub=S.info.siteSub||{};for(const k in e.sd){const m=SS[k]||(SS[k]={});m[o.id]=Math.round((num(m[o.id])-num(e.sd[k]))*100)/100;if(Math.abs(m[o.id])<0.005)delete m[o.id];if(!Object.keys(m).length)delete SS[k]}}SDWC=null;
   const L=S.info.hrsSubs||[];const g=L.find(x=>x.sid===e.sid);if(g){g.hrs=Math.round((num(g.hrs)-num(e.hrs))*100)/100;g.lines=(g.lines||1)-1;if(g.lines<=0)S.info.hrsSubs=L.filter(x=>x!==g)}
   S.tasks[t]=taskDoc(t);persist('tasks/'+t);persist('project/info')}
 function retractSubmission(sid){eachLine((o,t)=>{const h=o.hist;if(h&&h.length&&h[h.length-1].sid===sid)retractLine(t,o)});S.info.hrsSubs=(S.info.hrsSubs||[]).filter(x=>x.sid!==sid);persist('project/info')}
 function lastSubCell(o,t,j,k){const e=(o.hist||[]).slice(-1)[0];if(!e)return '';const key='pgr'+t+'_'+j+'_'+k;const armed=UI.armed===key;
-  return `<div class="pg-last"><span class="hint">Last submitted ${fmtDate(e.date)}: +${fmtH(e.hrs)} hrs${num(e.pctFrom)!==num(e.pctTo)?` · ${fmtH(num(e.pctFrom))}% → ${fmtH(num(e.pctTo))}%`:''}</span><button class="btn ${armed?'armed':'ghost'} pg-retract" data-act="pg-retract" data-v="${t}|${j}|${k}">${armed?'Confirm retract':'Retract'}</button></div>`}
+  return `<div class="pg-last"><span class="hint">Last submitted ${fmtDate(e.date)}: +${fmtH(e.hrs)} hrs${e.sdHrs?` (${fmtH(e.sdHrs)} from site diary)`:''}${num(e.pctFrom)!==num(e.pctTo)?` · ${fmtH(num(e.pctFrom))}% → ${fmtH(num(e.pctTo))}%`:''}</span><button class="btn ${armed?'armed':'ghost'} pg-retract" data-act="pg-retract" data-v="${t}|${j}|${k}">${armed?'Confirm retract':'Retract'}</button></div>`}
 const budLine=o=>(o.budHrs!==undefined&&o.budHrs!==null&&String(o.budHrs).trim()!=='')?num(o.budHrs):num(o.estHrs);
 const budOf=it=>it.subs&&it.subs.length?it.subs.reduce((a,sb)=>a+budOf(sb),0):budLine(it);
 const taskBud=t=>taskDoc(t).items.reduce((a,it)=>a+budOf(it),0);
@@ -4991,21 +5048,21 @@ V.progress=()=>{foldWbs();
           return `<tr class="parentrow" data-pgi="${esc(it.id||'')}"><td><div style="display:flex;align-items:flex-start;gap:6px"><button class="tog" data-act="tog-sub" data-v="${ck}" aria-expanded="${!cl}" aria-label="${cl?'Show':'Hide'} sub-lines">${cl?'▸':'▾'}</button>${ro?'':pgTickAll(pgLeafKeys(t,j,it,null),it.desc||'this line')}<div><b>${esc(it.desc||'Untitled line')}</b>${splitChips(it)}</div></div></td><td>${bar(y.pct)}</td><td class="n money">${pendOf(it)?`<span class="tag acc" style="margin-right:4px">+${fmtH(pendOf(it))} to submit</span>`:''}<b>${hrs(y.spent)}</b> <span class="hint">/ ${budOf(it)?hrs(budOf(it))+' budget':'no budget'}</span></td></tr>`+
           (cl?'':pgSubs(t,j,it,'',1,{pcIn,bar,ro}));}
         const itpOn=!NO_ITP.has(t);const hasI=itpOn&&it.itpFile&&it.itpFile.id;
-        return `<tr class="${hasI?'itp-done':''}" data-pgi="${esc(it.id||'')}" ${itpOn?`data-itpkey="item|${t}|${j}" title="Drop the ITP PDF on this line"`:''}><td>${ro?'':pgTickBox('item|'+t+'|'+j,it.desc||'Untitled line')}${esc(it.desc||'Untitled line')}${itpOn?`<div class="pg-itp">${itpCell('item|'+t+'|'+j,it.itpFile,'ITP')}${photoCell('pph|'+t+'|'+j,it.photos)}</div>`:''}</td><td><div class="pg-in">${pcIn('item|'+t+'|'+j+'|pct',it.pct,(it.desc||'Line')+' % complete')}<span class="hint">%</span>${bar(y.pct)}</div>${itpNote(t,it,'item|'+t+'|'+j)}</td><td><div class="pg-in">${pcIn('item|'+t+'|'+j+'|newHrs',it.newHrs,(it.desc||'Line')+' hours this period')}<span class="hint">${budTxt(y.spent,budLine(it),1)}</span></div>${lastSubCell(it,t,j,-1)}</td></tr>`}).join(''));
+        return `<tr class="${hasI?'itp-done':''}" data-pgi="${esc(it.id||'')}" ${itpOn?`data-itpkey="item|${t}|${j}" title="Drop the ITP PDF on this line"`:''}><td>${ro?'':pgTickBox('item|'+t+'|'+j,it.desc||'Untitled line')}${esc(it.desc||'Untitled line')}${itpOn?`<div class="pg-itp">${itpCell('item|'+t+'|'+j,it.itpFile,'ITP')}${photoCell('pph|'+t+'|'+j,it.photos)}</div>`:''}</td><td><div class="pg-in">${pcIn('item|'+t+'|'+j+'|pct',it.pct,(it.desc||'Line')+' % complete')}<span class="hint">%</span>${bar(y.pct)}</div>${itpNote(t,it,'item|'+t+'|'+j)}</td><td><div class="pg-in">${pcIn('item|'+t+'|'+j+'|newHrs',it.newHrs,(it.desc||'Line')+' hours this period')}<span class="hint">${budTxt(y.spent,budLine(it),1)}</span></div>${sdChip(it,ro)}${lastSubCell(it,t,j,-1)}</td></tr>`}).join(''));
     }).join('');
     if(q&&!secHtml)return '';
-    return `<div class="panel pg-task"><button class="pg-head" data-act="tog-sub" data-v="pg${t}" aria-expanded="${open}"><span class="caret">${open?'▾':'▸'}</span><span class="pg-name">${String(ti+1).padStart(3,'0')} · ${esc(TASKS[ti])}</span><span class="pg-sum">${bar(x.pct)}<span class="money hint">${budTxt(x.spent,taskBud(t),1)}</span></span></button>
-      ${open?`<div class="tw" style="margin-top:10px"><table><thead><tr><th style="min-width:260px">Description</th><th style="width:34%">% complete</th><th class="n" style="width:28%">Hours this period · spent / budget</th></tr></thead><tbody>${secHtml}</tbody></table></div>`:''}</div>`;
+    return `<div class="panel pg-task"><button class="pg-head" data-act="tog-sub" data-v="pg${t}" aria-expanded="${open}"><span class="caret">${open?'▾':'▸'}</span><span class="pg-name">${String(ti+1).padStart(3,'0')} · ${esc(TASKS[ti])}</span><span class="pg-sum">${(()=>{const D=sdTask(t);return D.h||D.unl?`<span class="tag acc pg-sd-badge" title="Site diary hours waiting to be submitted">+${fmtH(D.h+D.unl)} h site diary</span>`:''})()}${bar(x.pct)}<span class="money hint">${budTxt(x.spent,taskBud(t),1)}</span></span></button>
+      ${open?`${sdUnlBox(t,ro)}<div class="tw" style="margin-top:10px"><table><thead><tr><th style="min-width:260px">Description</th><th style="width:34%">% complete</th><th class="n" style="width:28%">Hours this period · spent / budget</th></tr></thead><tbody>${secHtml}</tbody></table></div>`:''}</div>`;
   }).join('');
   const P=pendTotal();const armedS=UI.armed==='pg-submit';const last=(S.info.hrsSubs||[]).slice(-1)[0];const armedR=last&&UI.armed==='pgrs'+last.sid;
-  const submitBar=`<div class="panel pg-submit"><div><h3>Hours this period</h3><p class="hint">Enter hours against each line below, then submit. Submitting adds them to hours spent in Labour & tasks and clears these fields. % complete stays as entered. Made a mistake? Retract a line’s last submission, or the whole submission.${last?` Last submitted ${fmtDate(last.date)}: ${fmtH(last.hrs)} hrs on ${last.lines} line${last.lines===1?'':'s'}.`:''}</p></div>
-    <div class="toolbar">${last&&last.sid?`<button class="btn ${armedR?'armed':''}" data-act="pg-retract-all" data-v="${last.sid}">${armedR?'Confirm: retract '+fmtH(last.hrs)+' hrs':'Retract last submission'}</button>`:''}<span class="money"><b>${fmtH(P.hrs)}</b> hrs on ${P.lines} line${P.lines===1?'':'s'}</span><button class="btn ${armedS?'armed':'primary'}" data-act="pg-submit" ${P.lines?'':'disabled'}>${armedS?'Confirm: submit '+fmtH(P.hrs)+' hrs':'Submit hours'}</button></div></div>`;
-  return `<div class="stack">${head('Progress','Quick progress update for every task, laid out by the sections and lines in Labour & tasks. % complete updates Labour & tasks straight away. A line can’t go to 100% until its ITP is uploaded (except Temporary works and Management). Hours are added to Labour & tasks when you submit them.',`<label class="toolbar"><span class="hint">Find</span><input class="f" style="border-color:var(--line);width:200px" id="pg_q" data-ui="pq" value="${esc(UI.pq||'')}" placeholder="Line description"></label>`)}
+  const submitBar=`<div class="panel pg-submit"><div><h3>Hours this period</h3><p class="hint">Enter hours against each line below, then submit. Hours booked to a line in the site diary wait on that line too, and aren’t counted until you submit them. Submitting adds them to hours spent in Labour & tasks and clears these fields. % complete stays as entered. Made a mistake? Retract a line’s last submission, or the whole submission.${last?` Last submitted ${fmtDate(last.date)}: ${fmtH(last.hrs)} hrs on ${last.lines} line${last.lines===1?'':'s'}.`:''}</p></div>
+    <div class="toolbar">${last&&last.sid?`<button class="btn ${armedR?'armed':''}" data-act="pg-retract-all" data-v="${last.sid}">${armedR?'Confirm: retract '+fmtH(last.hrs)+' hrs':'Retract last submission'}</button>`:''}<span class="money"><b>${fmtH(P.hrs)}</b> hrs on ${P.lines} line${P.lines===1?'':'s'}${P.sd?`<span class="hint"> · ${fmtH(P.sd)} from the site diary${P.typed?` · ${fmtH(P.typed)} typed`:''}</span>`:''}</span><button class="btn ${armedS?'armed':'primary'}" data-act="pg-submit" ${P.lines?'':'disabled'}>${armedS?'Confirm: submit '+fmtH(P.hrs)+' hrs':'Submit hours'}</button></div>${P.unl||P.noTask||P.held?`<p class="hint pg-sdleft">${[P.unl?`${fmtH(P.unl)} h in the site diary aren’t on a line yet: choose a line under the task${(()=>{const W=sdW();const n=Object.keys(W.unl).filter(t=>!W.unl[t].pick).map(t=>TASKS[TASK_IDS.indexOf(t)]);return n.length?' ('+esc(n.join(', '))+')':''})()}`:'',P.noTask?`${fmtH(P.noTask)} h in the site diary have no task: pick one in the site diary`:'',P.held?`${fmtH(P.held)} h left for later`:''].filter(Boolean).join(' · ')}.</p>`:''}</div>`;
+  return `<div class="stack">${head('Progress','Quick progress update for every task, laid out by the sections and lines in Labour & tasks. % complete updates Labour & tasks straight away. A line can’t go to 100% until its ITP is uploaded (except Temporary works and Management). Hours, including site diary hours, are added to Labour & tasks only when you submit them.',`<label class="toolbar"><span class="hint">Find</span><input class="f" style="border-color:var(--line);width:200px" id="pg_q" data-ui="pq" value="${esc(UI.pq||'')}" placeholder="Line description"></label>`)}
   <div class="kpis"><div class="kpi"><span class="l">Overall complete</span><span class="v">${pct(c.lEst?c.lEarned/c.lEst:0)}</span><span class="d">Hours earned ÷ estimated hours</span></div>${(()=>{const K=spentChk(c);return `<div class="kpi spent-chk ${K.k}" title="${K.title}"><span class="l">Hours spent</span><span class="v">${hrs(c.lSpent)}</span><span class="d">of ${allBud()?hrs(allBud())+' budget':'no budget set'} · ${K.note}</span></div>`})()}<div class="kpi"><span class="l">Forecast at completion</span><span class="v">${hrs(c.lFc)}</span><span class="d ${c.lEst-c.lFc<0?'neg':''}">${c.lEst-c.lFc<0?hrs(c.lFc-c.lEst)+' hrs over':hrs(c.lEst-c.lFc)+' hrs under'}</span></div></div>
   ${submitBar}
   <div class="panel"><div class="sec-head" style="margin-bottom:10px"><div><h3>Overall completion by task</h3><p class="hint">All tasks, by hours earned against estimated hours. Click a task to update its progress below.</p></div></div>
   <div class="tw" style="border:0"><table><thead><tr><th>Task</th><th style="width:40%">% complete</th><th class="n">Hours spent / budget</th><th class="n">Forecast</th></tr></thead><tbody>
-  ${TASK_IDS.map((t,ti)=>{const x=taskCalc(t);const has=taskDoc(t).items.length;const lbl=String(ti+1).padStart(3,'0')+' · '+esc(TASKS[ti]);return `<tr class="${x.est||has?'':'pg-empty'}${single&&t===UI.pgSel?' sel':''}"><td>${has?`<button class="rowlink" data-act="pgsel" data-v="${t}">${lbl}</button>`:lbl}</td><td>${x.est?bar(x.pct):'<span class="hint">No lines yet</span>'}</td><td class="n money">${budTxt(x.spent,taskBud(t))}</td><td class="n money ${x.varHrs<0?'neg':''}">${hrs(x.fc)}</td></tr>`}).join('')}
+  ${TASK_IDS.map((t,ti)=>{const x=taskCalc(t);const has=taskDoc(t).items.length;const lbl=String(ti+1).padStart(3,'0')+' · '+esc(TASKS[ti]);return `<tr class="${x.est||has?'':'pg-empty'}${single&&t===UI.pgSel?' sel':''}"><td>${has?`<button class="rowlink" data-act="pgsel" data-v="${t}">${lbl}</button>`:lbl}</td><td>${x.est?bar(x.pct):'<span class="hint">No lines yet</span>'}</td><td class="n money">${(()=>{const D=sdTask(t);return D.h||D.unl?`<span class="tag acc" style="margin-right:4px" title="Site diary hours waiting to be submitted">+${fmtH(D.h+D.unl)} site diary</span>`:''})()}${budTxt(x.spent,taskBud(t))}</td><td class="n money ${x.varHrs<0?'neg':''}">${hrs(x.fc)}</td></tr>`}).join('')}
   </tbody><tfoot><tr><td>All tasks</td><td>${bar(c.lEst?c.lEarned/c.lEst:0)}</td><td class="n money">${budTxt(c.lSpent,allBud())}</td><td class="n money">${hrs(c.lFc)}</td></tr></tfoot></table></div></div>
   <div class="toolbar"><div class="seg" role="group" aria-label="Tasks shown"><button data-act="pgmode" data-v="" aria-pressed="${!UI.pgAll}">Selected task</button><button data-act="pgmode" data-v="1" aria-pressed="${!!UI.pgAll}">All tasks</button></div>${UI.pgAll?'<button class="btn" data-act="pg-all" data-v="0">Expand all</button><button class="btn" data-act="pg-all" data-v="1">Collapse all</button>':''}${q&&!UI.pgAll?'<span class="hint">Searching all tasks</span>':''}${ro?'':(()=>{const K=pgShownKeys();const n=pgTicks().size;return `<span style="flex:1"></span><span class="hint">Tick lines to change their % complete together</span><button class="btn" data-act="pg-tick-shown" ${K.length?'':'disabled'}>Tick all ${UI.pgAll||q?'shown':'in this task'} (${K.length})</button>${n?`<button class="btn ghost" data-act="pg-tick-clear">Clear ${n} tick${n===1?'':'s'}</button>`:''}`})()}</div>
   ${UI.pgBulkMsg?`<div class="pg-bulkmsg${UI.pgBulkMsg.err?' err':''}" role="status">${esc(UI.pgBulkMsg.txt)}</div>`:''}
@@ -9202,6 +9259,7 @@ document.addEventListener('click',async e=>{
     l.subs=d.stages.length?d.stages.map(z=>({id:uid('j'),task:z.id,desc:'',qty:l.qty||'1',rate:f===1?'':String(Math.round(num(z.rate)*f*100)/100),pct:String(num(st.s?.[z.id]))})):[{id:uid('j'),task:'',desc:'',qty:l.qty||'1',rate:'',pct:''}];
     structDirty.add(t);persist('apartments/'+t);render();return}
   if(act==='tog-sub'){const id=btn.dataset.v;if(COLL.has(id))COLL.delete(id);else COLL.add(id);saveColl();render();return}
+  if(act==='pg-sd-skip'){const v=btn.dataset.v;const K=sdSkip();if(K.has(v))K.delete(v);else K.add(v);SDWC=null;render();return}
   if(act==='pg-submit'){if(UI.armed!=='pg-submit'){UI.armed='pg-submit';render();setTimeout(()=>{if(UI.armed==='pg-submit'){UI.armed=null;render()}},5000);return}UI.armed=null;submitHours();render();return}
   if(act==='pg-retract'){const [t,j,k]=btn.dataset.v.split('|');const key='pgr'+t+'_'+j+'_'+k;if(UI.armed!==key){UI.armed=key;render();setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},5000);return}UI.armed=null;const o=lineAt(t,j,k);if(o)retractLine(t,o);render();return}
   if(act==='pg-retract-all'){const sid=btn.dataset.v;const key='pgrs'+sid;if(UI.armed!==key){UI.armed=key;render();setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},5000);return}UI.armed=null;retractSubmission(sid);render();return}
@@ -9545,7 +9603,7 @@ delete src.sec;tgt.subs.push(src);const tto=M.to||M.t;S.tasks[M.t]=d;S.tasks[tto
   if(act==='isub-add'){const t=UI.task;const d=ensureTask(t);const it=nodeAt(d,btn.dataset.v);if(!it)return;(it.subs=it.subs||[]).push({id:uid('q'),desc:'',unit:it.unit||'',qty:'',pct:'',estHrs:'',spentHrs:''});persist('tasks/'+t);render();return}
   if(act==='imerge'){const t=UI.task;const key='imerge'+t+btn.dataset.v;if(UI.armed!==key){UI.armed=key;render();setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},5000);return}
     UI.armed=null;const d=ensureTask(t);const it=nodeAt(d,btn.dataset.v);if(!it)return;const x=itemCalc(it);
-    Object.assign(it,{qty:String(Math.round(x.qty*100)/100),estHrs:String(Math.round(x.est*100)/100),budHrs:(()=>{const ex=n=>n.subs&&n.subs.length?n.subs.some(ex):(n.budHrs!==undefined&&n.budHrs!==null&&String(n.budHrs).trim()!=='');if(!ex(it))return '';const n=budOf(it);return String(Math.round(n*100)/100)})(),spentHrs:String(Math.round(x.spent*100)/100),newHrs:(()=>{const n=pendOf(it);return n?String(Math.round(n*100)/100):''})(),pct:String(Math.round(x.pct*1000)/10)});delete it.subs;delete it.hist;delete it.subPct;persist('tasks/'+t);render();return}
+    Object.assign(it,{qty:String(Math.round(x.qty*100)/100),estHrs:String(Math.round(x.est*100)/100),budHrs:(()=>{const ex=n=>n.subs&&n.subs.length?n.subs.some(ex):(n.budHrs!==undefined&&n.budHrs!==null&&String(n.budHrs).trim()!=='');if(!ex(it))return '';const n=budOf(it);return String(Math.round(n*100)/100)})(),spentHrs:String(Math.round(x.spent*100)/100),newHrs:(()=>{const n=pendTyped(it);return n?String(Math.round(n*100)/100):''})(),pct:String(Math.round(x.pct*1000)/10)});delete it.subs;delete it.hist;delete it.subPct;persist('tasks/'+t);render();return}
   if(act==='add-tsec'){const t=UI.task;const d=ensureTask(t);const id=uid('S');d.sections.push({id,name:''});COLL.delete('lbs'+t+'_'+id);saveColl();d.items.push(newItem(id));persist('tasks/'+t);render();setTimeout(()=>{const el=document.getElementById('tksec_'+t+'_'+(d.sections.length-1)+'_name');if(el){el.focus();el.scrollIntoView({block:'center'})}},60);return}
   if(act==='bulk'){
     const t=UI.bld;if(!t)return;const d=S.apt[t]=aptDoc(t);const q=UI.q.trim().toUpperCase();const v=Math.max(0,Math.min(100,Math.round(num(UI.bulkPct)*100)/100));const Q=aptQueue[t]=aptQueue[t]||new Set();
@@ -10497,8 +10555,8 @@ function blankState(){Object.assign(S,{pcview:null,invchk:{items:[]},prog:{start
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  if(!db)return;const err=e=>{console.error(e)};const pid=PID;PROJ_OK='';WAITP.clear();
-  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx','dwgreg'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>{if(pid!==PID)return;onColl(name,s);if(name==='project')projLoaded()},err));
+  if(!db)return;const err=e=>{console.error(e)};const pid=PID;PROJ_OK='';SITE_OK='';WAITP.clear();
+  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx','dwgreg'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>{if(pid!==PID)return;onColl(name,s);if(name==='project')projLoaded();if(name==='site'){SITE_OK=pid;SDWC=null}},err));
 }
 async function switchProject(id){
   if(id===PID)return;
