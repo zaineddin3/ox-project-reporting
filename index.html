@@ -1019,7 +1019,7 @@ tr.sel td{background:var(--accent-soft)}
 .mic-file{align-self:center;min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start}.mic-file>*:not(.mic-th){grid-column:2}
 .mic-th{grid-column:1;grid-row:1/span 6;display:block;width:52px;height:68px;border:1px solid var(--line);border-radius:4px;background:#fff;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(0,0,0,.06)}.mic-th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
 .mic-th.empty{display:flex;align-items:center;justify-content:center;background:var(--soft,#f3f3f1)}.mic-th-load{width:60%;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--line),transparent,var(--line));background-size:200% 100%;animation:micth 1.2s linear infinite}@keyframes micth{to{background-position:-200% 0}}
-.mic-th-x{font-size:10px;color:var(--muted);text-align:center;line-height:1.2;padding:2px}.mic-sup{font-size:12.5px;margin-top:1px}
+.mic-th-x{font-size:10px;color:var(--muted);text-align:center;line-height:1.2;padding:2px}.mic-sup{font-size:12.5px;margin-top:1px}.mic-pohint{display:block;font-size:11.5px;min-height:0;margin-top:2px}.mic-pohint:empty{display:none}.mic-pohint.bad{color:var(--warn)}
 .mic-peek{position:fixed;z-index:1000;display:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 14px 44px rgba(0,0,0,.28);overflow:hidden;pointer-events:none}.mic-peek img{width:100%;height:100%;object-fit:contain;display:block}.mic-f{display:flex;flex-direction:column;gap:2px}.mic-f .f{border:1px solid var(--line-2,var(--line));background:var(--surface);height:30px;padding:3px 6px}
 .mic-act{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.mic-why{grid-column:1/-1;font-size:12.5px;color:var(--bad);display:flex;flex-direction:column;gap:2px}.mic-maybe .mic-why{color:var(--warn)}
 .mic-mini{padding:1px 8px;font-size:12px}.mic-pick{display:inline-flex;gap:6px;flex-wrap:wrap}.mic-from{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}.mic-note{grid-column:1/-1;font-size:12.5px}.inv-move{width:auto;max-width:140px;height:28px;padding:2px 6px;font-size:12px;margin-left:4px;border:1px solid var(--line-2,var(--line))}
@@ -1243,6 +1243,7 @@ function dataFor(p){
 }
 function persist(p){
   if(roGuard(p))return;
+  if(db&&p.startsWith('project/')&&!projReady()){WAITP.add(p);return}
   if(p.startsWith('site/'))SITEV++;
   if(!db){setSave('local');return}
   setSave('saving');clearTimeout(pending[p]);
@@ -7379,7 +7380,7 @@ function firstView(){const v=ALL_TABS().find(([k])=>canView(k));return v?v[0]:nu
 const IA_SINCE='2026-12-09';
 const iaPath=(pid,p)=>pid==='main'?p:'p/'+pid+'/'+p;
 function iaPidFor(j){const c=isCode(j);if(!c)return '';const hits=projList().map(x=>x.id).filter(id=>isCode(PROJ[id]&&PROJ[id].name)===c||(id===PID&&(isCode(S.info.job)===c||isCode(S.info.name)===c)));return hits.length===1?hits[0]:''}
-async function iaCheckDoc(pid){if(pid===PID)return micDoc();const r=await db.doc(iaPath(pid,'project/invcheck')).get();const d=(r.exists&&r.data())||{};if(!Array.isArray(d.items))d.items=[];return d}
+async function iaCheckDoc(pid){if(pid===PID){if(!(await projWaitReady(20000)))throw new Error('The job is still loading');return micDoc()}const r=await db.doc(iaPath(pid,'project/invcheck')).get();const d=(r.exists&&r.data())||{};if(!Array.isArray(d.items))d.items=[];return d}
 window.oxIaBridge={since:IA_SINCE,
   ready:()=>!!(HOSTED&&db&&assets),
   pidFor:j=>iaPidFor(j),
@@ -7393,7 +7394,7 @@ window.oxIaBridge={since:IA_SINCE,
     const it={id:uid('mic'),name,from:`Invoice Approvals: approved${r.by?' by '+String(r.by).slice(0,60):''}${/^\d{4}-\d{2}-\d{2}$/.test(r.at||'')?' on '+fmtDate(r.at):''}`,st:'ok',at:Date.now(),seq:Date.now(),
       ref:String(r.ref||'').slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'',amount:amt?String(amt):'',hash,file:{id:up.id,name,type:'application/pdf',size:blob.size},
       ia:{id:String(r.iaId),by:String(r.by||'').slice(0,60),at:String(r.at||''),pc:String(r.pc||'').slice(0,500),sup:String(r.supplier||'').slice(0,120)},iaRead:false};
-    if(pid===PID){const D=micDoc();D.iaSent=D.iaSent||{};if(iaHere(D,S.orders).has(String(r.iaId)))return {ok:true,dup:true};D.iaSent[r.iaId]=todayISO();D.items.unshift(it);persist('project/invcheck');micRefreshSoon(300);setTimeout(micIaFill,500)}
+    if(pid===PID){if(!(await projWaitReady(20000)))throw new Error('The job is still loading');const D=micDoc();D.iaSent=D.iaSent||{};if(iaHere(D,S.orders).has(String(r.iaId)))return {ok:true,dup:true};D.iaSent[r.iaId]=todayISO();D.items.unshift(it);persist('project/invcheck');micRefreshSoon(300);setTimeout(micIaFill,500)}
     else{const path=iaPath(pid,'project/invcheck');const d=await iaCheckDoc(pid);d.iaSent=d.iaSent||{};if(iaHere(d).has(String(r.iaId)))return {ok:true,dup:true};d.iaSent[r.iaId]=todayISO();d.items.unshift(it);await db.doc(path).set(d)}
     return {ok:true,pid,project:projName(pid)}}};
 /* an approved invoice that came in: read it here to guess its PO and its lines (once, when its project is open) */
@@ -7852,6 +7853,23 @@ function micDups(it){const out=[];const r=micNref(it.ref),amt=num(it.amount),fn=
 function micCopies(it){const sq=x=>num(x.seq)||num(x.at);const r=micNref(it.ref);return micDoc().items.filter(y=>y!==it&&y.st!=='busy'&&sq(y)>sq(it)&&((it.hash&&y.hash===it.hash)||(r&&micNref(y.ref)===r)))}
 function micStalled(it){return it.st==='busy'&&!MIC_LIVE.has(it.id)&&!MIC_Q.includes(it)}
 function micState(it){if(it.st==='busy'&&!micStalled(it))return 'busy';if(it.amtChk&&!it.amtOk)return 'amt';if(it.dupOk)return 'clear';const D=micDups(it);if(D.some(d=>d.strong))return 'dup';if(D.length)return 'maybe';return 'clear'}
+/* "Add to PO or section": type part of a PO number, a supplier or a section's name (or pick from the list) */
+function micPoChoices(){const L=ordTreeRows().map(([id,o])=>({v:id,lab:ordOptLab(o).replace(/^↳ /,''),kind:'po',po:String(o.poNo||'')}));
+  for(const c of isecs())L.push({v:ISEC+c.id,lab:(c.name||'Untitled invoice section')+' (section)',kind:'sec',name:String(c.name||'')});return L}
+const micPoLab=v=>{if(!v)return '';const c=micPoChoices().find(x=>x.v===v);return c?c.lab:''};
+function micPoFind(q){const n=x=>String(x||'').toLowerCase().replace(/[·()]/g,' ').replace(/\s+/g,' ').trim();const Q=n(q);if(!Q)return {v:''};const C=micPoChoices();
+  let m=C.filter(c=>n(c.lab)===Q);if(m.length===1)return {v:m[0].v};
+  /* a section's exact name, or a PO's exact number */
+  m=C.filter(c=>(c.kind==='sec'&&n(c.name)===Q)||(c.kind==='po'&&n(c.po)===Q));if(m.length===1)return {v:m[0].v};
+  const W=Q.split(' ');m=C.filter(c=>W.every(w=>n(c.lab).includes(w)));if(m.length===1)return {v:m[0].v};
+  /* a section whose name starts with what's typed, over POs that only mention it */
+  const sec=m.filter(c=>c.kind==='sec'&&n(c.name).startsWith(Q));if(sec.length===1)return {v:sec[0].v};
+  return m.length?{many:m}:{none:true}}
+function micPoHint(r){return r.v!==undefined?(r.v?'→ '+micPoLab(r.v):''):r.many?`${r.many.length} match: keep typing (e.g. ${r.many.slice(0,2).map(c=>c.lab).join(' or ')})`:'No PO or section matches'}
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.micpo)return;const h=document.querySelector(`[data-micpohint="${CSS.escape(t.dataset.micpo)}"]`);if(!h)return;const r=micPoFind(t.value);h.textContent=micPoHint(r);h.classList.toggle('bad',r.v===undefined)});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.micpo||UI.view!=='orders')return;const it=micDoc().items.find(x=>x.id===t.dataset.micpo);if(!it)return;const r=micPoFind(t.value);
+  const h=document.querySelector(`[data-micpohint="${CSS.escape(it.id)}"]`);if(r.v===undefined){if(h){h.textContent=micPoHint(r);h.classList.add('bad')}return}
+  if((it.po||'')===r.v){t.value=micPoLab(r.v);if(h)h.textContent='';return}undoRecord();it.po=r.v;delete it.by;persist('project/invcheck');setTimeout(()=>{if(document.activeElement===t)t.blur();micRefresh()},0)});
 function micPoOpts(sel){const SECS=ordSecs();const rows=ordTreeRows();const lab=o=>esc(ordOptLab(o));
   const loose=rows.filter(([,o])=>!ordSecOf(o)||!SECS.some(s=>s.id===ordSecOf(o)));
   return `<option value="">Choose the PO…</option>${loose.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}${SECS.map(s=>{const R=rows.filter(([,o])=>ordSecOf(o)===s.id);return R.length?`<optgroup label="${esc(s.name||'Untitled section')}">${R.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}</optgroup>`:''}).join('')}${isecOpts(sel)}`}
@@ -7862,25 +7880,25 @@ function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)
     const what=amtW+Ds.slice(0,3).map(d=>d.kind==='po'?(()=>{const o=S.orders[d.oid];const x=o&&o.inv[d.j];return `<div>Matches <b>PO ${esc(o&&o.poNo||'?')}</b>${o&&o.supplier?' · '+esc(o.supplier):''}: invoice ${esc(x&&x.ref||'(no number)')}${x&&x.date?' of '+fmtDate(x.date):''}${x?' for '+money2(invAmt(x)):''} — ${d.why.join(', ')}. <button class="btn ghost mic-mini" data-act="mic-see" data-v="${d.oid}|${d.j}">View it</button></div>`})():d.kind==='sec'?`<div>Matches invoice ${esc(d.x.ref||'(no number)')}${d.x.date?' of '+fmtDate(d.x.date):''} for ${money2(invAmt(d.x))} in <b>${esc(d.name)}</b> (not in material cost) — ${d.why.join(', ')}. <button class="btn ghost mic-mini" data-act="isec-see" data-v="${d.sid}|${d.xid}">View it</button></div>`:`<div>Matches <b>${esc(d.name)}</b> in this check — ${d.why.join(', ')}.</div>`).join('');
     const badge=s==='busy'?(MIC_Q.includes(it)?'<span class="tag">Waiting…</span>':'<span class="tag">Reading…</span>'):micStalled(it)?'<span class="tag warn">Stopped</span>':it.st==='err'?'<span class="tag warn">Not read</span>':s==='amt'?'<span class="tag warn">Check the amount</span>':s==='dup'?'<span class="tag bad">⚠ Duplicate</span>':s==='maybe'?'<span class="tag warn">Possible duplicate</span>':it.dupOk?'<span class="tag good">✓ Not a duplicate (checked)</span>':'<span class="tag good">✓ No duplicate</span>';
     return `<div class="mic-row mic-${s}" data-micid="${it.id}">
-      <div class="mic-file">${micThumbHtml(it)}${it.file&&it.file.id?`<a class="itp-file" href="${HOSTED?'#':'/_blob/'+esc(it.file.id)}" data-file="${esc(it.file.id)}" target="_blank" rel="noopener" title="View ${esc(it.name)}">${esc(it.name)}</a>`:`<span class="mono">${esc(it.name)}</span>`}${(()=>{if(s==='busy')return '';const sp=it.sup||(it.ia&&it.ia.sup)||'';
-        return sp?`<div class="mic-sup"><span class="hint">Supplier</span> <b>${esc(sp)}</b>${!it.sup?' <span class="hint">(from Invoice Approvals)</span>':''}</div>`:it.supTried?'<div class="mic-sup hint">Supplier not found on the invoice</div>':''})()}${it.from?`<div class="hint mic-from" title="${esc(it.from)}">from ${esc(it.from.replace(/[›\/][^›\/]*$/,'').trim()||it.from)}</div>`:''}<div>${badge}${it.by?` <span class="hint">· PO guessed from the ${esc(it.by)}</span>`:''}</div>${it.msg?`<div class="hint">${esc(it.msg)}</div>`:''}</div>
+      <div class="mic-file">${micThumbHtml(it)}${it.file&&it.file.id?`<a class="itp-file" href="${HOSTED?'#':'/_blob/'+esc(it.file.id)}" data-file="${esc(it.file.id)}" target="_blank" rel="noopener" title="View ${esc(it.name)}">${esc(it.name)}</a>`:`<span class="mono">${esc(it.name)}</span>`}${(()=>{if(s==='busy')return '';const own=it.sup&&!/^(approved|paid|entered|received|checked|posted)$/i.test(it.sup)?it.sup:'';const sp=own||(it.ia&&it.ia.sup)||'';
+        return sp?`<div class="mic-sup"><span class="hint">Supplier</span> <b>${esc(sp)}</b>${!own?' <span class="hint">(from Invoice Approvals)</span>':''}</div>`:it.supTried?'<div class="mic-sup hint">Supplier not found on the invoice</div>':''})()}${it.from?`<div class="hint mic-from" title="${esc(it.from)}">from ${esc(it.from.replace(/[›\/][^›\/]*$/,'').trim()||it.from)}</div>`:''}<div>${badge}${it.by?` <span class="hint">· PO guessed from the ${esc(it.by)}</span>`:''}</div>${it.msg?`<div class="hint">${esc(it.msg)}</div>`:''}</div>
       <label class="mic-f"><span class="hint">Invoice no.</span><input class="f" data-micf="${it.id}|ref" value="${esc(it.ref||'')}" placeholder="—" aria-label="Invoice number of ${esc(it.name)}"></label>
       <label class="mic-f"><span class="hint">Date</span><input class="f" type="date" data-micf="${it.id}|date" value="${esc(it.date||'')}" aria-label="Invoice date of ${esc(it.name)}"></label>
       <label class="mic-f"><span class="hint">Amount ex GST</span><input class="f num" data-micf="${it.id}|amount" value="${esc(it.amount||'')}" placeholder="0.00" inputmode="decimal" aria-label="Amount of ${esc(it.name)}"></label>
-      <label class="mic-f mic-po"><span class="hint">${isecs().length?'Add to PO or section':'Add to PO'}</span><select class="f" data-micf="${it.id}|po" aria-label="PO for ${esc(it.name)}">${micPoOpts(it.po)}</select></label>
+      <label class="mic-f mic-po"><span class="hint">${isecs().length?'Add to PO or section':'Add to PO'}</span><input class="f" list="mic_po_dl" data-micpo="${it.id}" value="${esc(micPoLab(it.po))}" placeholder="Type a PO no., supplier${isecs().length?' or section':''}" autocomplete="off" aria-label="PO or section for ${esc(it.name)}"><span class="mic-pohint hint" data-micpohint="${it.id}" aria-live="polite"></span></label>
       <div class="mic-act">${s==='busy'?'':`${roView('orders')?'':`<span class="inv-grip" draggable="true" data-invdrag="mic|${it.id}" title="Drag this invoice onto an invoice section or a PO" aria-hidden="true">⠿</span>`}${it.st==='err'||micStalled(it)||it.upErr?`<button class="btn" data-act="mic-retry" data-v="${it.id}" title="Read this invoice again">Retry</button>`:''}${(()=>{const T=micTarget(it);return `<button class="btn ${s==='clear'?'primary':''}" data-act="mic-add" data-v="${it.id}" ${s==='clear'&&T?'':'disabled'} title="${s==='amt'?'Check the amount first: use the invoice’s total or keep the approved amount':s!=='clear'?'Check the duplicate first: discard it, or mark it Not a duplicate':!T?'Choose the PO first':T.sec?'Add this invoice to the section (not counted in material cost)':'Add this invoice to the PO'}">${T&&T.sec?'Add to section':'Add to PO'}</button>`})()}${s==='dup'||s==='maybe'?`<button class="btn" data-act="mic-ok" data-v="${it.id}" title="It isn’t a double-up: let it be added">Not a duplicate</button>`:''}<button class="btn ${s==='dup'?'danger-t':'ghost'}" data-act="mic-x" data-v="${it.id}">${s==='dup'?'Discard duplicate':'Remove'}</button>`}</div>
       ${what?`<div class="mic-why">${what}</div>`:''}${s!=='busy'&&micCopies(it).length?`<div class="mic-note hint">A copy of this invoice is also in this check (${micCopies(it).map(y=>esc(y.name)).join(', ')}): that one is flagged, this one can be added.</div>`:''}</div>`}).join('');
   return `<div class="panel mic" data-micdrop="1" id="mic_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="mic-tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Mass Invoice Check">${open?'▾':'▸'}</button>Mass Invoice Check${L.length?` <span class="tag">${L.length}</span>`:''}${nDup?` <span class="tag bad">${nDup} duplicate${nDup===1?'':'s'}</span>`:''}</h3>
     ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.${micJob()?` One that names another job’s number (e.g. OX57) and not ${esc(micJob())} is taken out of the check automatically.`:''}</p>`:''}</div>
     <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label></span></div>
-    ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · ${nAmt?`<b class="mic-c-may">${nAmt}</b> amount${nAmt===1?'':'s'} to check · `:''}<b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div>${micGoneNote()}<div class="mic-list">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>${micGoneNote()}`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
+    ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · ${nAmt?`<b class="mic-c-may">${nAmt}</b> amount${nAmt===1?'':'s'} to check · `:''}<b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div>${micGoneNote()}<datalist id="mic_po_dl">${micPoChoices().map(c=>`<option value="${esc(c.lab)}"></option>`).join('')}</datalist><div class="mic-list">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>${micGoneNote()}`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
   </div>`}
 /* the supplier named on an invoice: read from the top of page 1 (the business that issued it), not the "bill to" / "deliver to" */
 function invSupplier(text){const all=String(text||'');const scan=/\(scan\)/.test(all.slice(0,200));
   const p1=all.split(/\n--- page 2\b/)[0].replace(/--- page \d+[^\n]*---/g,'');
   const lines=p1.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,18);
   const stop=/^(bill|invoice|sold|ship|deliver(ed)?|charge|customer|account)\s*(to|address)?\b\s*:?/i;
-  const HEAD=/^(tax\s*invoice|invoice|adjustment\s*note|credit\s*note|statement|original|copy|duplicate|down\s*payment|quotation|receipt|page\b|remittance)/i;
+  const HEAD=/^(tax\s*invoice|invoice|adjustment\s*note|credit\s*note|statement|original|copy|duplicate|down\s*payment|quotation|receipt|page\b|remittance|approved|paid|entered|received|checked|posted|scanned|draft|processed)\b/i;
   const BAD=/@|www\.|https?:|\.com\b|\.au\b|\bpage\s*\d|\b(date|abn|a\.b\.n|acn|tel|ph|phone|fax|mob|mobile|email|e-?mail|web|contract|sale\s*person|sales\s*person|your\s*(order|job|ref)|our\s*ref|order\s*date|terms|due|po\b|p\.o\.|ref(erence)?\b|no\.?\s*:|number|bsb|account|bank|gst|total|amount|qty|description|entered)\b/i;
   const ADDR=/\b(street|st|road|rd|drive|dr|avenue|ave|parade|pde|highway|hwy|lane|ln|place|pl|court|ct|crescent|cres|circuit|cct|close|way|boulevard|blvd|terrace|tce|unit|level|suite|shop|po\s*box|locked\s*bag|nsw|vic|victoria|qld|queensland|sa|wa|act|tas|nt)\b|\b\d{4}\b/i;
   const SUF=/\b(pty\.?|p\/l|ltd\.?|limited|industries|electrical|electric|group|supplies|supply|wholesale|wholesalers|lighting|distributors?|distribution|trading|services|company|corporation|corp|enterprises|holdings|solutions|engineering|products|manufacturing|boards|cables?|hire|tools|australia)\b/i;
@@ -7910,7 +7928,7 @@ function micThumbHtml(it){const T=MIC_TH.get(it.id);const ok=T&&T.url;const fid=
 function micThumbShow(id){document.querySelectorAll(`[data-micth="${CSS.escape(id)}"]`).forEach(a=>{const it=micDoc().items.find(x=>x.id===id);if(it)a.outerHTML=micThumbHtml(it)})}
 /* one invoice at a time: its picture, and (for invoices read before the supplier was shown) its supplier */
 async function micThumbPump(){if(MIC_TH_RUN)return;MIC_TH_RUN=true;try{for(;;){if(UI.view!=='orders'||UI.micOpen===false)break;
-    const it=micDoc().items.find(x=>!MIC_TH.has(x.id)&&(MIC_FILES.has(x.id)||(x.file&&x.file.id))&&document.querySelector(`[data-micth="${CSS.escape(x.id)}"]`));if(!it)break;MIC_TH.set(it.id,'busy');
+    const it=projReady()&&micDoc().items.find(x=>!MIC_TH.has(x.id)&&(MIC_FILES.has(x.id)||(x.file&&x.file.id))&&document.querySelector(`[data-micth="${CSS.escape(x.id)}"]`));if(!it)break;MIC_TH.set(it.id,'busy');
     let f=null;try{f=await micLimit(micThumbSrc(it),MIC_T.upload,'Getting the file');MIC_TH.set(it.id,await micLimit(micThumbMake(f),60000,'Making the picture'))}catch(e){console.error(e);MIC_TH.set(it.id,'err')}micThumbShow(it.id);
     if(f&&it.st==='ok'&&!it.supTried&&!MIC_LIVE.has(it.id)&&!roView('orders')){try{const t=await micLimit(micReadFile(f instanceof File?f:new File([f],it.name,{type:(it.file&&it.file.type)||f.type||'application/pdf'})),MIC_T.read,'Reading');const sp=invSupplier(t);it.supTried=1;if(sp)it.sup=sp;persist('project/invcheck');micRefreshSoon(200)}catch(e){console.error(e);it.supTried=1}}}}
   finally{MIC_TH_RUN=false}}
@@ -10441,13 +10459,17 @@ document.addEventListener('keydown',e=>{if(UI.view!=='drawings')return;const t=e
 document.addEventListener('dragover',e=>{if(UI.view!=='drawings'||roView('drawings')||!e.dataTransfer||![...(e.dataTransfer.types||[])].includes('Files'))return;if(!e.target.closest||!e.target.closest('.dr-tab'))return;e.preventDefault();try{e.dataTransfer.dropEffect='copy'}catch(x){}});
 document.addEventListener('drop',e=>{if(UI.view!=='drawings'||roView('drawings')||!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length)return;if(!e.target.closest||!e.target.closest('.dr-tab'))return;e.preventDefault();drUpload([...e.dataTransfer.files])});
 /* ---------- projects ---------- */
-let unsubs=[];
+let unsubs=[];let PROJ_OK='';const WAITP=new Set();
+/* the job's own documents arrived (signed in, or this device's saved copy when offline): saves wait for this */
+function projLoaded(){PROJ_OK=PID;if(!WAITP.size)return;const L=[...WAITP];WAITP.clear();for(const p of L){if(exists.has(p)){console.warn('Not saved: '+p+' was changed before the job had loaded; the saved version is kept');if(latest[p]!==undefined&&!isDirty(p))applyDoc(p,clone(latest[p]))}else persist(p)}scheduleRender()}
+const projReady=()=>PROJ_OK===PID;
+async function projWaitReady(ms){const t0=Date.now();while(!projReady()){if(Date.now()-t0>ms)return false;await new Promise(r=>setTimeout(r,250))}return true}
 function blankState(){Object.assign(S,{pcview:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
-  if(!db)return;const err=e=>{console.error(e)};
-  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx','dwgreg'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>onColl(name,s),err));
+  if(!db)return;const err=e=>{console.error(e)};const pid=PID;PROJ_OK='';WAITP.clear();
+  for(const name of ['project','variations','orders','procurement','msod','estimates','tasks','apartments','drawings','site','notes','itpx','dwgreg'])unsubs.push(db.collection(physColl(name)).onSnapshot(s=>{if(pid!==PID)return;onColl(name,s);if(name==='project')projLoaded()},err));
 }
 async function switchProject(id){
   if(id===PID)return;
@@ -10508,7 +10530,9 @@ function makeSbDb(sb){
   const listeners={};
   async function overlay(c,rows){const box=(await offOutbox()).filter(x=>x.coll===c);if(!box.length)return rows;const m=new Map(rows.map(r=>[r.path,r]));for(const x of box){if(x.del)m.delete(x.p);else m.set(x.p,{path:x.p,data:x.data})}return [...m.values()]}
   /* a list is read in pages of 1,000: one request only ever brings back the first 1,000 (a job's Drawings can have thousands) */
-  async function fetchColl(c){let rows;try{rows=[];for(let from=0;;from+=1000){const {data,error}=await sb.from(T).select('path,data').eq('coll',c).order('path').range(from,from+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break}offPut('colls',U()+c,rows)}
+  /* signed in right now? When a sign-in lapses the database answers every read with an empty list, which must never be taken as "no data" */
+  async function authed(){if(navigator.onLine===false)return true;try{const {data}=await sb.auth.getSession();return !!(data&&data.session&&data.session.user)}catch(e){return false}}
+  async function fetchColl(c){if(!(await authed()))throw Object.assign(new Error('Signed out: not reading '+c),{code:'unauthenticated'});let rows;try{rows=[];for(let from=0;;from+=1000){const {data,error}=await sb.from(T).select('path,data').eq('coll',c).order('path').range(from,from+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break}offPut('colls',U()+c,rows)}
     catch(e){if(!offIsNet(e))throw e;rows=await offGet('colls',U()+c);if(!rows)throw e}
     return overlay(c,rows)}
   async function cacheRow(p,data,del){const k=U()+parent(p);const rows=(await offGet('colls',k))||null;if(!rows)return;const i=rows.findIndex(r=>r.path===p);if(del){if(i>=0)rows.splice(i,1)}else if(i>=0){rows[i]={path:p,data}}else rows.push({path:p,data});await offPut('colls',k,rows)}
@@ -10518,7 +10542,7 @@ function makeSbDb(sb){
         await cacheRow(x.p,x.data,x.del);await offDel('outbox',U()+x.p);sent++;colls.add(x.coll)}catch(e){if(offIsNet(e))break;if(offIsAuth(e)){try{await sb.auth.refreshSession()}catch(_){}break}console.error('offline change not saved',x.p,e);await offDel('outbox',U()+x.p)}}}
     finally{OFF.busy=false}await offCount();for(const c of colls)bump(c);if(sent)offPhotoDrain()}
   addEventListener('online',()=>{drain();offPhotoDrain()});addEventListener('offline',()=>offCount());setInterval(()=>{if(OFF.n)drain()},30000);setInterval(()=>{if(navigator.onLine!==false)offPhotoDrain()},20000);setTimeout(()=>{offCount();drain();offPhotoDrain()},1500);
-  async function emit(c){const L=listeners[c];if(!L||!L.size)return;const at=Date.now();try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false},at};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){for(const f of L)f.err&&f.err(e)}}
+  async function emit(c){const L=listeners[c];if(!L||!L.size)return;const at=Date.now();try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false},at};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){if(e&&e.code==='unauthenticated'){setTimeout(()=>bump(c),8000);return}for(const f of L)f.err&&f.err(e)}}
   const timers={};const bump=c=>{clearTimeout(timers[c]);timers[c]=setTimeout(()=>emit(c),120)};
   sb.channel('docs-all').on('postgres_changes',{event:'*',schema:'public',table:T},pl=>{const p=(pl.new&&pl.new.path)||(pl.old&&pl.old.path);if(p)bump(parent(p))}).subscribe();
   setInterval(()=>{for(const c in listeners)if(listeners[c].size)emit(c)},60000);
@@ -10530,7 +10554,7 @@ function makeSbDb(sb){
         try{const {data:row,error:e1}=await sb.from(T).select('data').eq('path',p).maybeSingle();if(e1)throw e1;if(!row)throw {code:'invalid_argument',message:'missing'};
         const merged=jsonMerge(row.data,patch);const {error}=await sb.from(T).update({data:merged,updated_at:new Date().toISOString()}).eq('path',p);if(error)throw error;cacheRow(p,merged)}catch(e){if(offIsNet(e))return local();throw e}},
       async delete(){if(OFF.n||navigator.onLine===false)return queue(p,null,true);try{const {error}=await sb.from(T).delete().eq('path',p);if(error)throw error}catch(e){if(offIsNet(e))return queue(p,null,true);throw e}cacheRow(p,null,true)},
-      async get(){const {data}=await sb.from(T).select('data').eq('path',p).maybeSingle();return {id:p.split('/').pop(),exists:!!data,data:()=>data&&data.data}}
+      async get(){if(!(await authed()))throw Object.assign(new Error('Signed out: not reading '+p),{code:'unauthenticated'});const {data,error}=await sb.from(T).select('data').eq('path',p).maybeSingle();if(error)throw error;return {id:p.split('/').pop(),exists:!!data,data:()=>data&&data.data}}
     }},
     collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);emit(c);return ()=>listeners[c].delete(f)}}},
     refresh(c){bump(c)}
