@@ -214,8 +214,11 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-split-sum{margin:0;font-size:12.5px;color:var(--muted)}.site-split-sum b{color:var(--ink,inherit)}.site-split-sum.bad{color:var(--bad,#b42318);font-weight:600}
 .site-part{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.site-part>*{min-width:0;width:100%}.site-part .btn{width:auto}
 .site-addpart,.site-split{align-self:flex-start;white-space:nowrap}
+.site-time.is-split{grid-template-areas:"who cat hrs nr nr nr"}.site-time.is-split>[data-b$="|who"]{font-weight:600}
+.site-rest{display:flex;align-items:center;justify-content:flex-end;height:100%;min-height:32px;padding:0 8px;border-radius:8px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}.site-rest.bad{color:var(--bad,#b42318)}
+@container (max-width:980px){.site-time.is-split{grid-template-areas:"who cat hrs" "nr nr nr"}}
 .site-nr:has(.site-sdst,.site-split){flex-wrap:wrap}.site-nr:has(.site-sdst,.site-split) .site-note{flex:1 1 160px}
-@media (max-width:700px){.site-part{grid-template-columns:80px minmax(0,1fr) auto;grid-template-areas:"h t x" "l l l"}.site-part>[data-b$="|hrs"]{grid-area:h}.site-part>[data-b$="|tid"]{grid-area:t}.site-part>.site-line,.site-part>.site-linehint{grid-area:l}.site-part>.btn{grid-area:x}.site-parts{margin-left:4px}}
+@media (max-width:700px){.site-time.is-split{grid-template-areas:"who hrs" "cat cat" "nr nr"}.site-part{grid-template-columns:80px minmax(0,1fr) auto;grid-template-areas:"h t x" "l l l"}.site-part>[data-b$="|hrs"],.site-part>.site-rest{grid-area:h}.site-part>[data-b$="|tid"]{grid-area:t}.site-part>.site-line,.site-part>.site-linehint{grid-area:l}.site-part>.btn{grid-area:x}.site-parts{margin-left:4px}}
 .site-nr{display:flex;gap:6px;align-items:center;min-width:0}.site-nr .site-note{flex:1;min-width:0;width:auto}.site-nr .btn{flex:none;white-space:nowrap}
 @container (max-width:980px){.site-time{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 72px;grid-template-areas:"who cat hrs" "task line line" "nr nr nr";padding:8px;border:1px solid var(--line);border-radius:10px}}
 .site-big{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1}
@@ -2946,7 +2949,8 @@ function invMove(oid,j,to){if(String(to).startsWith(ISEC))return invToSec(oid,j,
   for(const k of Object.keys(EXT))if(k.startsWith(oid+'_'))delete EXT[k];setSave('saved');UI.dupMsg=`Moved invoice ${x.ref||''} to ${B.poNo||'the other PO'}${B.supplier?' · '+B.supplier:''}.`;render();setTimeout(()=>goInvoice(to,B.inv.length-1,-1),0)}
 /* site diary: the split summary ("… gets the rest") follows the hours as they're typed */
 document.addEventListener('input',e=>{const b=e.target&&e.target.dataset&&e.target.dataset.b;if(!b||!/^site[tp]\|/.test(b)||!/\|hrs$/.test(b))return;const rid=b.split('|')[1].split('~')[0];
-  setTimeout(()=>{const el=document.querySelector(`[data-splitsum="${CSS.escape(rid)}"]`);const t=S.site[rid];if(el&&t&&siteParts(t).length)el.outerHTML=siteSplitSum(rid,t)},0)});
+  setTimeout(()=>{const el=document.querySelector(`[data-splitsum="${CSS.escape(rid)}"]`);const t=S.site[rid];if(!el||!t||!siteParts(t).length)return;el.outerHTML=siteSplitSum(rid,t);
+    const r=document.querySelector(`[data-splitrest="${CSS.escape(rid)}"]`);if(r){const v=siteRest(t);r.textContent=fmtH(Math.max(0,v));r.classList.toggle('bad',v<-0.004)}},0)});
 /* Progress: the line that site diary hours with no line go on when they're submitted */
 document.addEventListener('change',e=>{const el=e.target;if(!el||!el.dataset||el.dataset.sdpick===undefined)return;const t=el.dataset.sdpick;const P=UI.sdPick||(UI.sdPick={});
   if(!el.value)delete P[t];else{const d=ensureTask(t);const n=nodeAt(d,el.value);if(!n||(n.subs&&n.subs.length))return;if(!n.id){n.id=uid('q');S.tasks[t]=d;persist('tasks/'+t)}P[t]=n.id}SDWC=null;render()});
@@ -4408,12 +4412,12 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
   <div class="panel site-card" data-live="hours"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}, for the record. They aren’t added to the labour cost log in Cash flow, which is entered by hand.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
     <datalist id="site_names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="site-times">${T.map(([id,t])=>{const kk='sitet|'+id+'|';const nos=DPD&&String(t.who||'').trim()&&DPD.nameOf[id]==='';const blank=!String(t.who||'').trim()&&!String(t.hrs||'').trim();const byO=t.by&&String(t.by).toLowerCase()!==String(me.email||'').toLowerCase()?siteWho({by:t.by}):'';
-      const byNote=byO||blank?`<span class="site-by${blank?' blank':''}">${blank?(byO?`${esc(byO)} added this row: no name or hours yet`:'No name or hours yet'):`Added by ${esc(byO)}`}</span>`:'';return `<div class="site-time${nos?' dp-nosign':''}${blank?' site-blank':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
+      const byNote=byO||blank?`<span class="site-by${blank?' blank':''}">${blank?(byO?`${esc(byO)} added this row: no name or hours yet`:'No name or hours yet'):`Added by ${esc(byO)}`}</span>`:'';const sp=siteParts(t).length>0;return `<div class="site-time${sp?' is-split':''}${nos?' dp-nosign':''}${blank?' site-blank':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
       <input class="f" id="sitet_${id}_who" data-b="${kk}who" list="site_names" value="${esc(t.who||'')}" placeholder="Name" aria-label="Name" autocomplete="off">
       ${sel(kk+'cat',t.cat||'ox',SITE_CAT,{label:'Type'})}
-      <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="Hours" aria-label="Hours">
-      ${sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
-      ${lineSelect(id,t)}
+      <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="${sp?'Total':'Hours'}" aria-label="${sp?'Total hours':'Hours'}"${sp?' title="Total hours for this person, split across the tasks below"':''}>
+      ${sp?'':sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
+      ${sp?'':lineSelect(id,t)}
       <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${sdRowNote(id,t)}${siteParts(t).length?'':`<button class="btn ghost site-split" data-act="site-split" data-v="${esc(id)}" title="This person worked on more than one task: split their hours">+ Split across tasks</button>`}${delBtn('site',id,'','Remove')}</div>${siteSplitHtml(id,t)}</div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary site-add" data-act="site-add-time">+ Add hours</button>${prev&&!T.length?`<button class="btn" data-act="site-copy" data-v="${esc(prev)}">Copy crew from ${esc(fmtDate(prev))}</button>`:''}</div>
     <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line). The hours then wait on that line in the Progress tab, and are added to hours spent in Labour & tasks when they’re submitted there. Lines that are split need a sub-line.</p>
@@ -4442,14 +4446,19 @@ function spLine(t){const P=siteParts(t);if(!P.length)return spTaskLine(siteTid(t
 /* a person's hours split across tasks, under their row in the site diary: the row's own task gets the rest */
 function siteSplitSum(id,t){const P=siteParts(t);const tot=num(t.hrs),ex=sitePartsHrs(t),rest=Math.round((tot-ex)*100)/100;const ti=TASK_IDS.indexOf(siteTid(t));
   const first=ti>=0?TASKS[ti]:'The first task';const over=rest<-0.004;
-  return `<p class="site-split-sum${over?' bad':''}" data-splitsum="${esc(id)}">${over?`The extra tasks add up to ${fmtH(ex)} h, more than the ${fmtH(tot)} h total. Change the total or the hours below.`:`${esc(first)} gets the rest: <b>${fmtH(Math.max(0,rest))} h</b> · split ${[Math.max(0,rest),...P.map(p=>num(p.hrs))].map(fmtH).join(' + ')} = ${fmtH(tot)} h`}</p>`}
-function siteSplitHtml(id,t){const P=siteParts(t);if(!P.length)return '';const ti=TASK_IDS.indexOf(siteTid(t));const first=ti>=0?TASKS[ti]:'the first task';
+  return `<p class="site-split-sum${over?' bad':''}" data-splitsum="${esc(id)}">${over?`The extra tasks add up to ${fmtH(ex)} h, more than the ${fmtH(tot)} h total. Change the total or the hours below.`:`${fmtH(tot)} h split across ${P.length+1} tasks: ${[Math.max(0,rest),...P.map(p=>num(p.hrs))].map(fmtH).join(' + ')}. The first task gets what’s left (${esc(first)}: <b>${fmtH(Math.max(0,rest))} h</b>).`}</p>`}
+const siteRest=t=>Math.round((num(t.hrs)-sitePartsHrs(t))*100)/100;
+function siteSplitHtml(id,t){const P=siteParts(t);if(!P.length)return '';const ti=TASK_IDS.indexOf(siteTid(t));const first=ti>=0?TASKS[ti]:'the first task';const kk='sitet|'+id+'|';const rest=siteRest(t);
   return `<div class="site-parts">${siteSplitSum(id,t)}
+    <div class="site-part site-part-first"><span class="site-rest${rest<-0.004?' bad':''}" data-splitrest="${esc(id)}" title="What’s left of the total after the other tasks" aria-label="Hours on this task (what’s left of the total)">${fmtH(Math.max(0,rest))}</span>
+      ${sel(kk+'tid',siteTid(t),[['','Task'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
+      ${lineSelect(id,t)}
+      <button class="btn ghost site-delpart" data-act="site-delfirst" data-v="${esc(id)}" aria-label="Remove this task" title="Remove this task (the next task takes its place)">✕</button></div>
     ${P.map(p=>{const kb='sitep|'+id+'~'+p.id+'|';const dom='sitep_'+id+'_'+p.id;return `<div class="site-part">
       <input class="f num" id="${dom}_hrs" data-b="${kb}hrs" inputmode="decimal" value="${esc(p.hrs||'')}" placeholder="Hours" aria-label="Hours on this task">
       ${sel(kb+'tid',p.tid||'',[['','Task'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelectFor(dom+'_line',kb+'lineSel',p.tid||'',p.line||'')}
-      <button class="btn ghost site-delpart" data-act="site-delpart" data-v="${esc(id+'~'+p.id)}" aria-label="Remove this task" title="Remove this task (its hours go back to ${esc(first)})">✕</button></div>`}).join('')}
+      <button class="btn ghost site-delpart" data-act="site-delpart" data-v="${esc(id+'~'+p.id)}" aria-label="Remove this task" title="Remove this task (its hours go back to the first task)">✕</button></div>`}).join('')}
     <button class="btn ghost site-addpart" data-act="site-addpart" data-v="${esc(id)}">+ Add another task</button></div>`}
 /* what the PDF covers to start with: the day shown, the timesheet's week, or the last 7 days */
 function spDefaults(){const tab=UI.siteTab||'day';const t=todayISO();
@@ -9206,6 +9215,8 @@ document.addEventListener('click',async e=>{
   if(act==='site-add-time'){const date=UI.siteDate||todayISO();const id=uid('t');const me=siteMe();S.site[id]={kind:'time',date,who:'',cat:'ox',hrs:'',task:'',note:'',by:me.email,created:Date.now()};persist('site/'+id);render();setTimeout(()=>{const el=document.getElementById('sitet_'+id+'_who');if(el){el.focus();el.scrollIntoView({block:'center'})}},50);return}
   if(act==='site-split'||act==='site-addpart'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const pid=uid('p');t.parts=[...siteParts(t),{id:pid,tid:'',task:'',line:'',hrs:''}];persist('site/'+id);render();
     setTimeout(()=>{const el=document.getElementById('sitep_'+id+'_'+pid+'_hrs');if(el)el.focus()},40);return}
+  if(act==='site-delfirst'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const P=siteParts(t);if(!P.length)return;const f=P[0];
+    t.tid=f.tid||'';t.task=f.task||(f.tid?TASKS[TASK_IDS.indexOf(f.tid)]||'':'');t.line=f.line||'';if(P.length>1)t.parts=P.slice(1);else delete t.parts;persist('site/'+id);render();return}
   if(act==='site-delpart'){const [id,pid]=String(btn.dataset.v).split('~');const t=S.site[id];if(!t)return;const L=siteParts(t).filter(x=>x.id!==pid);if(L.length)t.parts=L;else delete t.parts;persist('site/'+id);render();return}
   if(act==='site-copy'){const date=UI.siteDate||todayISO();const me=siteMe();let n=0;for(const [,t] of siteTimes(btn.dataset.v)){const id=uid('t');S.site[id]={kind:'time',date,who:t.who||'',cat:t.cat||'ox',hrs:t.hrs||'',task:t.task||'',tid:siteTid(t),line:t.line||'',...(siteParts(t).length?{parts:siteParts(t).map(x=>({...x,id:uid('p')}))}:{}),note:'',by:me.email,created:Date.now()+n++};persist('site/'+id)}render();return}
   if(act==='site-ph'){sitePhotoView(btn.dataset.v);return}
