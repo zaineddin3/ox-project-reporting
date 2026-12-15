@@ -742,6 +742,7 @@ textarea.td-in{resize:none;overflow:hidden;min-height:2.6em}
 .pdfv-body{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 12px 40px}
 .pdfv-body canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:100%;height:auto!important}
 .pdfv-msg{color:#fff;margin-top:40px}
+.pdfv-err{max-width:520px;text-align:center}.pdfv-err .pdfv-msg{font-size:15px;line-height:1.45}.pdfv-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .login{position:fixed;inset:0;z-index:100;background:var(--rail);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
 .login-card{background:var(--surface);color:var(--ink);border-radius:12px;padding:28px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px}
 .login-card .brand .t{color:var(--ink)}.login-card .brand .s{color:var(--muted);opacity:1}
@@ -2330,21 +2331,40 @@ async function pdfView(id,name,errPre,opt={}){pdfViewClose();
   el.innerHTML=`<div class="pdfv-bar"><b class="pdfv-t"></b><span class="hint pdfv-n"></span><span style="flex:1"></span><button class="btn" type="button" data-pv="pr" disabled title="Print (Ctrl+P)">Print</button><button class="btn" type="button" data-pv="dl" disabled>Download</button><button class="btn primary" type="button" data-pv="x">Close</button></div><div class="pdfv-body"><p class="hint pdfv-msg">Opening…</p></div>`;
   el.querySelector('.pdfv-t').textContent=name||'Document';document.body.appendChild(el);const me=PDFV={el,closed:false,blob:null,pages:[],autoPrint:!!opt.print};
   el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-pv]');if(ev.target===el||(b&&b.dataset.pv==='x')){pdfViewClose();return}
+    if(b&&b.dataset.pv==='re'){pdfView(id,name,errPre,opt);return}
     if(b&&b.dataset.pv==='pr'&&me.pages.length){pvPrint(me);return}
-    if(b&&b.dataset.pv==='dl'&&me.blob){let fn=name||'document.pdf';if(me.img){if(!/\.(jpe?g|png|webp)$/i.test(fn))fn+=me.img==='image/png'?'.png':me.img==='image/webp'?'.webp':'.jpg'}else if(!/\.pdf$/i.test(fn))fn+='.pdf';try{if(downloads)await downloads.save({filename:fn,data:me.blob});else await browserDownloads.save({filename:fn,data:me.blob})}catch(err){if(!(err&&err.code==='declined'))setSave('error','Could not download the file')}}});
+    if(b&&(b.dataset.pv==='dl'||b.dataset.pv==='dl2')&&me.blob){let fn=name||'document.pdf';if(me.img){if(!/\.(jpe?g|png|webp)$/i.test(fn))fn+=me.img==='image/png'?'.png':me.img==='image/webp'?'.webp':'.jpg'}else if(!/\.pdf$/i.test(fn))fn+='.pdf';try{if(downloads)await downloads.save({filename:fn,data:me.blob});else await browserDownloads.save({filename:fn,data:me.blob})}catch(err){if(!(err&&err.code==='declined'))setSave('error','Could not download the file')}}});
   const msg=t=>{const m=el.querySelector('.pdfv-msg');if(m)m.textContent=t};
-  try{const blob=typeof id==='function'?await id(msg,me):await fileBlob({id});if(me.closed)return;if(!blob)throw new Error('missing');me.blob=blob;el.querySelector('[data-pv="dl"]').disabled=false;
+  /* a file that can't be shown: why, with Try again (and Download when the file itself came through) */
+  const fail=(t,again=true)=>{if(me.closed)return;const body=el.querySelector('.pdfv-body');body.innerHTML=`<div class="pdfv-err"><p class="hint pdfv-msg"></p><p class="pdfv-acts">${again?'<button class="btn primary" type="button" data-pv="re">Try again</button>':''}${me.blob?'<button class="btn" type="button" data-pv="dl2">Download instead</button>':''}</p></div>`;body.querySelector('.pdfv-msg').textContent=t;me.pages=[];el.querySelector('[data-pv="pr"]').disabled=true};
+  let fresh=false;
+  try{for(let k=0;;k++){
+    const blob=typeof id==='function'?await id(msg,me):id?await fetchFile(id,{fresh}):null;if(me.closed)return;if(!blob)throw new Error('missing');me.blob=blob;el.querySelector('[data-pv="dl"]').disabled=false;
     const imt=await blobImgType(blob);if(imt){me.img=imt;const body=el.querySelector('.pdfv-body');body.innerHTML='';const im=document.createElement('img');im.alt=name||'Photo';im.style.cssText='max-width:min(980px,100%);height:auto;display:block;margin:0 auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25)';
       const u=URL.createObjectURL(imt===blob.type?blob:new Blob([blob],{type:imt}));im.src=u;body.appendChild(im);el.querySelector('.pdfv-n').textContent='photo';
-      me.pages=[u];el.querySelector('[data-pv="pr"]').disabled=false;if(me.autoPrint){await new Promise(r=>{im.onload=r;im.onerror=r});pvPrint(me)}return}
-    const lib=await pdfLib();const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;if(me.closed)return;
+      me.pages=[u];el.querySelector('[data-pv="pr"]').disabled=false;const ld=await new Promise(r=>{if(im.complete&&im.naturalWidth)return r(true);im.onload=()=>r(true);im.onerror=()=>r(false)});if(me.closed)return;
+      if(!ld){if(k===0&&typeof id!=='function'){fresh=true;body.innerHTML='<p class="hint pdfv-msg">Opening… (fetching the photo again)</p>';continue}fail('This photo couldn’t be shown here (the file may be damaged). Download it to open it in another app.');return}
+      if(me.autoPrint)pvPrint(me);return}
+    let lib;try{lib=await pdfLib()}catch(e){await new Promise(r=>setTimeout(r,800));if(me.closed)return;try{lib=await pdfLib()}catch(e2){throw Object.assign(e2,{code:'viewer'})}}
+    let doc;try{doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise}
+    catch(e){if(e&&e.name==='PasswordException')throw e;if(k===0&&typeof id!=='function'){fresh=true;msg('Opening… (fetching the file again)');continue}throw Object.assign(e||new Error('bad pdf'),{code:'bad_pdf'})}
+    if(me.closed)return;
     el.querySelector('.pdfv-n').textContent=doc.numPages+' page'+(doc.numPages===1?'':'s');const body=el.querySelector('.pdfv-body');body.innerHTML='';
     const W=Math.min(980,body.clientWidth-24);const dpr=Math.min(2,window.devicePixelRatio||1);
     for(let i=1;i<=doc.numPages;i++){if(me.closed)return;const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const sc=W/v1.width;const vp=pg.getViewport({scale:sc*dpr});
       const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=Math.round(vp.width/dpr)+'px';c.style.height=Math.round(vp.height/dpr)+'px';body.appendChild(c);
       await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;me.pages.push(c)}
-    if(me.closed)return;el.querySelector('[data-pv="pr"]').disabled=false;if(me.autoPrint)pvPrint(me)}
-  catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){msg((errPre||'Couldn’t make the PDF: ')+(dpErrMsg(err)||'try again.'));return}if(window.__mcpMode&&err&&err.code==='not_found'){msg('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}msg(/not.?found|404|missing/i.test(String(err&&(err.message||err.statusCode||err)))?'This file couldn’t be found. It may have been removed, or was uploaded in another version of the app.':'Couldn’t open this PDF. Check your connection and try again.')}}
+    if(me.closed)return;el.querySelector('[data-pv="pr"]').disabled=false;if(me.autoPrint)pvPrint(me);return}}
+  catch(err){console.error(err);if(me.closed)return;if(typeof id==='function'){fail((errPre||'Couldn’t make the PDF: ')+(dpErrMsg(err)||'try again.'));return}
+    const t=String(err&&(err.message||err.statusCode||err)||'');
+    if(window.__mcpMode&&err&&err.code==='not_found'){fail('This file hasn’t been copied for Claude yet. Open it once on the website or desktop app, then try again here.');return}
+    if(err&&err.name==='PasswordException'){fail('This PDF is password protected, so it can’t be shown here. Download it and open it with its password.',false);return}
+    if(err&&err.code==='signed_out'){fail('You’ve been signed out, so the file can’t be fetched. Reload the page and sign in again, then open it.');return}
+    if(err&&err.code==='timeout'){fail('The file is taking too long to download. Check your connection and press Try again.');return}
+    if(err&&err.code==='viewer'){fail('The PDF viewer didn’t load. Check your connection and press Try again.');return}
+    if(err&&(err.code==='bad_pdf'||err.code==='bad_file')){fail('This file couldn’t be shown here (it may be damaged). Download it to open it in another viewer.');return}
+    if(navigator.onLine===false){fail('You’re offline and this file isn’t saved on this device yet. Open it again when you’re back online.');return}
+    fail(/not.?found|404|missing/i.test(t)?'This file couldn’t be opened: it wasn’t found, or it’s filed under a job you can’t open. Ask an admin if it keeps happening.':'Couldn’t open this file. Check your connection and press Try again.')}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PDFV)pdfViewClose()});
 /* print what the viewer shows: its pages as pictures, one to a sheet, with everything else hidden while printing */
 function pvPrint(me){if(!me||!me.pages.length)return;me.autoPrint=false;document.getElementById('pdfv-print')?.remove();
@@ -2396,13 +2416,29 @@ async function fcGet(id){const b=await offGet('blobs','f:'+id);if(b){const I=fcI
 async function fcPut(id,b){if(!b||!b.size||b.size>FCACHE_MAX/4)return;await offPut('blobs','f:'+id,b);const I=fcIndex();I[id]={s:b.size,t:Date.now()};
   let tot=Object.values(I).reduce((a,x)=>a+(x.s||0),0);for(const [k] of Object.entries(I).sort((a,b)=>a[1].t-b[1].t)){if(tot<=FCACHE_MAX)break;if(k===id)continue;tot-=I[k].s||0;delete I[k];offDel('blobs','f:'+k)}
   try{localStorage.setItem('ox_fcache',JSON.stringify(I))}catch(e){}}
-async function fetchFile(id){
+/* a stored file that's really there and really a PDF or a photo. A copy kept on this device can go bad (a phone or the browser can
+   clear the stored bytes but keep the entry, or a download was cut off): it's thrown away and fetched again rather than failing every time */
+async function blobHead(b){try{return new Uint8Array(await b.slice(0,1024).arrayBuffer())}catch(e){return null}}
+function headOk(h){if(!h||!h.length)return false;for(let i=0;i+3<h.length;i++)if(h[i]===0x25&&h[i+1]===0x50&&h[i+2]===0x44&&h[i+3]===0x46)return true;
+  return (h[0]===0xFF&&h[1]===0xD8&&h[2]===0xFF)||(h[0]===0x89&&h[1]===0x50&&h[2]===0x4E&&h[3]===0x47)||(h[0]===0x52&&h[1]===0x49&&h[8]===0x57&&h[9]===0x45)}
+async function blobOk(b){return !!(b&&b.size)&&headOk(await blobHead(b))}
+async function fcDrop(id){try{await offDel('blobs','f:'+id)}catch(e){}const I=fcIndex();if(I[id]){delete I[id];try{localStorage.setItem('ox_fcache',JSON.stringify(I))}catch(e){}}}
+/* a download refused because the sign-in had lapsed: the sign-in is refreshed and it's tried once more */
+const fileAuthErr=e=>!!e&&(offIsAuth(e)||e.status===403||String(e.statusCode||'')==='403'||/InvalidJWT|jwt|exp.{0,3}claim|unauthori[sz]ed/i.test(String(e.error||'')+' '+String(e.message||'')));
+const FILE_T=90000;
+async function fetchFile(id,opt){const fresh=!!(opt&&opt.fresh);
   if(String(id).startsWith('pend-')){const b=await offBlobGet(id);if(b)return b;throw new Error('This photo hasn’t uploaded yet. It’s still on the phone or computer it was taken on, and uploads when that device is back online.')}
-  const c=await fcGet(id).catch(()=>null);if(c)return c;
-  if(window.__mcpMode&&window.__mcpBlobs){const b=await window.__mcpBlobs.read(id);fcPut(id,b);return b}
-  if(HOSTED&&window.__sb){const {data,error}=await window.__sb.storage.from('files').download(id);
-    if(!error&&data){sbMirror(window.__sb,id,data);fcPut(id,data);return data}
-    const b=await sbBlobRead(window.__sb,id);if(b){fcPut(id,b);return b}throw error||new Error('not found')}
+  if(fresh)await fcDrop(id);else{const c=await fcGet(id).catch(()=>null);
+    if(c){const h=await blobHead(c);if(c.size&&headOk(h))return c;if(h&&c.size&&navigator.onLine===false)return c;await fcDrop(id)}}
+  if(window.__mcpMode&&window.__mcpBlobs){const b=await window.__mcpBlobs.read(id);if(await blobOk(b))fcPut(id,b);else fcDrop(id);return b}
+  if(HOSTED&&window.__sb){const sb=window.__sb;let err=null,odd=null;
+    for(let k=0;k<2;k++){let r;try{r=await micLimit(sb.storage.from('files').download(id),FILE_T,'Downloading the file')}catch(e){r={error:e}}
+      const {data,error}=r||{};if(!error&&data){if(await blobOk(data)){sbMirror(sb,id,data);fcPut(id,data);return data}odd=data;err=Object.assign(new Error('damaged copy'),{code:'bad_file'})}else err=error||new Error('not found');
+      if(k===0&&error&&fileAuthErr(error)){try{await sb.auth.refreshSession()}catch(e){}continue}break}
+    const b=await sbBlobRead(sb,id).catch(()=>null);if(b&&await blobOk(b)){fcPut(id,b);return b}
+    if(odd)return odd;
+    try{const {data}=await sb.auth.getSession();if(navigator.onLine!==false&&!(data&&data.session&&data.session.user))err=Object.assign(new Error('signed out'),{code:'signed_out'})}catch(e){}
+    throw err}
   const r=await fetch('/_blob/'+encodeURIComponent(id));if(!r.ok)throw new Error('fetch '+r.status);return r.blob()}
 /* a scan whose invoice number wasn't read: the top of its first page read again on its own, right half then left (the logo, or the
    boxes round a bold number, can throw the whole-page reading); the number found is put in the page's text as "Invoice No: …" */
@@ -2765,7 +2801,7 @@ async function uploadItp(key,file){
   UP[key]=true;render();
   /* invoices are read straight away, while the PDF uploads */
   const kp=key.split('|');if(kp[0]==='inv'){const x=S.orders[kp[1]]?.inv?.[+kp[2]];if(x)x.readTried=READER_V;setTimeout(()=>extractInvoice(kp[1],+kp[2],file,!invLines(x||{}).length),0)}
-  try{const old=getItp(key);const ftype=photoOk?(file.type||(/\.png$/i.test(file.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(file,{type:ftype});const cur=getItp(key);const more=cur&&Array.isArray(cur.more)&&cur.more.length?{more:cur.more}:{};setItp(key,{id:r.id,name:file.name,...(photoOk?{type:ftype}:{}),...more});
+  try{const old=getItp(key);const ftype=photoOk?(file.type||(/\.png$/i.test(file.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(file,{type:ftype,...(kp[0]==='cotc'?{pid:'main'}:{})});const cur=getItp(key);const more=cur&&Array.isArray(cur.more)&&cur.more.length?{more:cur.more}:{};setItp(key,{id:r.id,name:file.name,...(photoOk?{type:ftype}:{}),...more});
     if(old&&old.id&&old.id!==r.id)assets.delete(old.id).catch(()=>{})}
   catch(e){console.error(e);setSave('error',e&&e.code==='too_large'?(/^msatt\|/.test(key)?'File':'ITP')+' is over 50 MB':e&&e.code==='quota_or_state'?'File storage is full':/^msatt\|/.test(key)?'Attachment upload failed':'ITP upload failed')}
   delete UP[key];render();
@@ -2779,7 +2815,7 @@ async function uploadItpMore(key,files){if(!assets)return;const base=getItp(key)
   const ok=[],bad=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f))(f.size>50*1024*1024?bad:ok).push(f);else bad.push(f)}
   if(bad.length)setSave('error',`Skipped ${bad.length} file${bad.length===1?'':'s'}: attachments must be a PDF or a JPG / PNG under 50 MB`);if(!ok.length)return;
   UP[key]=true;render();const added=[];
-  for(const f of ok){try{const img=isImgFile(f)&&!/\.pdf$/i.test(f.name);const type=img?(f.type||(/\.png$/i.test(f.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(f,{type});added.push({id:r.id,name:f.name,...(img?{type}:{})})}
+  for(const f of ok){try{const img=isImgFile(f)&&!/\.pdf$/i.test(f.name);const type=img?(f.type||(/\.png$/i.test(f.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(f,{type,...(/^cotc(\||$)/.test(key)?{pid:'main'}:{})});added.push({id:r.id,name:f.name,...(img?{type}:{})})}
     catch(e){console.error(e);setSave('error',e&&e.code==='quota_or_state'?'File storage is full':'Could not upload '+f.name)}}
   const cur=getItp(key);if(cur&&cur.id&&added.length){setItp(key,{...cur,more:[...(Array.isArray(cur.more)?cur.more:[]),...added]})}
   delete UP[key];render()}
@@ -7382,7 +7418,7 @@ window.oxIaBridge={since:IA_SINCE,
     const base=String(r.name||'Approved invoice').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120)||'Approved invoice';const name=/\.pdf$/i.test(base)?base:base+'.pdf';
     const blob=new Blob([r.bytes],{type:'application/pdf'});
     const fresh=async()=>{const d=await iaCheckDoc(pid);return !iaHere(d,pid===PID?S.orders:null).has(String(r.iaId))};if(!(await fresh()))return {ok:true,dup:true};
-    const up=await micLimit(assets.upload(blob,{type:'application/pdf'}),MIC_T.upload,'Uploading');const hash=await micHash(blob);
+    const up=await micLimit(assets.upload(blob,{type:'application/pdf',pid}),MIC_T.upload,'Uploading');const hash=await micHash(blob);
     const ex=num(r.exGst),amt=ex?Math.round(Math.abs(ex)*100)/100*(r.credit?-1:1):0;
     const it={id:uid('mic'),name,from:`Invoice Approvals: approved${r.by?' by '+String(r.by).slice(0,60):''}${/^\d{4}-\d{2}-\d{2}$/.test(r.at||'')?' on '+fmtDate(r.at):''}`,st:'ok',at:Date.now(),seq:Date.now(),
       ref:String(r.ref||'').slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'',amount:amt?String(amt):'',hash,file:{id:up.id,name,type:'application/pdf',size:blob.size},
@@ -10573,7 +10609,10 @@ async function offPhotoDrain(){if(!assets||navigator.onLine===false||offPhotoDra
 function makeSbAssets(sb){return {
   async upload(file,opts){const ty=(opts&&opts.type)||file.type||'application/pdf';const ext=/png/.test(ty)?'.png':/jpe?g/.test(ty)?'.jpg':/webp/.test(ty)?'.webp':'.pdf';const id=(crypto.randomUUID?crypto.randomUUID():uid('f'))+ext;
     /* tie the file to its project first, so only people who can see the project can open it (needed for package users) */
-    if(PID&&PID!=='main'){const fp=await sb.from('file_projects').insert({id,project_id:PID});if(fp.error&&window.__me&&window.__me.role!=='admin'&&window.__me.scope==='packages'&&!/relation|does not exist|schema cache/i.test(fp.error.message))throw Object.assign(new Error(fp.error.message),{code:'upstream'})}
+    /* a file for another job (an approved invoice sent to its job by Invoice Approvals) is tied to that job, and a company file (the
+       terms and conditions) to none, so everyone who can see where it's used can open it */
+    const fpid=(opts&&opts.pid)||PID;
+    if(fpid&&fpid!=='main'){const fp=await sb.from('file_projects').insert({id,project_id:fpid});if(fp.error&&window.__me&&window.__me.role!=='admin'&&window.__me.scope==='packages'&&!/relation|does not exist|schema cache/i.test(fp.error.message))throw Object.assign(new Error(fp.error.message),{code:'upstream'})}
     const {error}=await sb.storage.from('files').upload(id,file,{contentType:ty,upsert:false});if(!error){const bb=new Blob([file],{type:ty});fcPut(id,bb);if(ext==='.pdf')sbMirror(sb,id,bb,file.name)}if(error)throw Object.assign(error,{code:'upstream_error'});return {id,url:'#'}},
   async delete(id){await sb.storage.from('files').remove([id]);return {deleted:true}}
 }}
