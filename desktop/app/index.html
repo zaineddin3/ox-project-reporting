@@ -431,6 +431,8 @@ tr.grand td.neg{color:var(--bad-soft)}
 .secrow td{background:var(--soft);padding:6px 8px}
 .secrow input.f{font-family:var(--f-display);font-weight:600;font-size:15px}
 .itp{display:flex;align-items:center;gap:2px;white-space:nowrap}
+.ms-att .itp,.ms-att .itp.itp-multi{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:4px;max-width:100%}.ms-att .itp-one{display:flex;align-items:center;gap:2px;max-width:100%;min-width:0}.ms-att .itp-file{max-width:min(520px,70vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.ms-att.msq-dropping{outline:2px dashed var(--accent);outline-offset:4px}.ms-attn{font-size:11.5px;font-weight:500;opacity:.8;margin-left:2px}
 .itp-file{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:5px;background:var(--good-soft);color:var(--good);font-weight:600;font-size:12px;text-decoration:none}
 .itp-file::before{content:"";width:9px;height:11px;border:1.5px solid currentColor;border-radius:1px}
 .itp-file:hover{text-decoration:underline}
@@ -2241,18 +2243,19 @@ function phTake(t){if(!t||!t.files||!t.files.length)return;const fl=[...t.files]
 document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[data-phkey],input[data-sitephoto]')&&!t._phBound){t._phBound=1;t.addEventListener('change',()=>phTake(t))}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t&&t._phBound)return;if(t&&t.dataset&&(t.dataset.phkey||t.dataset.sitephoto))phTake(t)});
 function itpCell(key,f,L='ITP'){
-  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
+  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc|msatt)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
   if(UP[key])return `<span class="hint">Uploading…</span>`;
   const ACCM=ACC.includes('image/')?ACC:ACC+',image/jpeg,.jpg,.jpeg,image/png,.png';/* extra attachments can be PDFs or photos anywhere */
+  const NM=/^msatt\|/.test(key);const lab=(x,d)=>NM&&x&&x.name?x.name:d;
   if(f&&f.id){const armed=UI.armed==='itpf'+key;const MORE=Array.isArray(f.more)?f.more.filter(x=>x&&x.id):[];const lnk=(x,t)=>`<a class="itp-file" draggable="false" href="${HOSTED?"#":"/_blob/"+esc(x.id)}" data-file="${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name||t)}">${esc(t)}</a>`;
     const ORD=assets&&/^vq\|/.test(key)&&MORE.length>0;const n=MORE.length+1;const dg=i=>ORD?` draggable="true" data-ordk="${esc(key)}" data-ordi="${i}" title="Drag to put it in another place"`:'';const gp=ORD?'<span class="att-grip" aria-hidden="true">⠿</span>':'';
-    return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one"${dg(0)}>${gp}${lnk(f,L+(MORE.length?' 1':''))}${ORD?ordBtns(key,0,n,(f.name||L+' 1')):''}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
-      ${MORE.map((x,i)=>{const ak='itpm'+key+i;const am=UI.armed===ak;return `<span class="itp-one"${dg(i+1)}>${gp}${lnk(x,L+' '+(i+2))}${ORD?ordBtns(key,i+1,n,(x.name||L+' '+(i+2))):''}${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="itpm" data-id="${esc(key)}" data-x="${i}" aria-label="Remove ${L} ${i+2}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
+    return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one"${dg(0)}>${gp}${lnk(f,lab(f,L+(MORE.length?' 1':'')))}${ORD?ordBtns(key,0,n,(f.name||L+' 1')):''}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
+      ${MORE.map((x,i)=>{const ak='itpm'+key+i;const am=UI.armed===ak;return `<span class="itp-one"${dg(i+1)}>${gp}${lnk(x,lab(x,L+' '+(i+2)))}${ORD?ordBtns(key,i+1,n,(x.name||L+' '+(i+2))):''}${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="itpm" data-id="${esc(key)}" data-x="${i}" aria-label="Remove ${L} ${i+2}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
       ${assets?`<label class="btn ghost itp-act itp-more" for="${eid}_m" title="Add more files (PDF or JPG / PNG). You can pick several at once.">+ Add</label><input type="file" accept="${ACCM}" id="${eid}_m" data-itpmore="${esc(key)}" multiple hidden>`:''}</div>`}
   return assets?`<label class="btn itp-up" for="${eid}" title="${/^inv\|/.test(key)?'PDF or a JPG / PNG photo. ':''}You can pick several files at once">Upload ${L.toLowerCase()==='itp'?'ITP':L.toLowerCase()}</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" multiple hidden>`:`<span class="hint">—</span>`;
 }
-function setItp(key,v){const parts=key.split('|');if(parts[0]==='cotc'){const T=COMPANY.terms={...(COMPANY.terms||{})};if(v){T.tcFile=v;T.at=Date.now();T.by=(typeof ME!=='undefined'&&ME&&ME.email)||''}else delete T.tcFile;persist('company/terms');MERGE_TRIED.clear();render();setTimeout(poMergeCheck,300);return}if(parts[0]==='mstc'){const m=S.msods[parts[1]];if(!m)return;if(v)m.tcFile=v;else delete m.tcFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='poatt'){const o=S.orders[parts[1]];if(!o)return;if(v)o.attFile=v;else delete o.attFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='potc'){const o=S.orders[parts[1]];if(!o)return;if(v)o.tcFile=v;else delete o.tcFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='msap'){const m=S.msods[parts[1]];if(!m)return;if(v)m.approval=v;else delete m.approval;persist('msod/'+parts[1]);render();return}parts.push(parts[0]==='vq'?'quoteFile':parts[0]==='inv'?'invFile':'itpFile');apply(parts,v)}
-function getItp(key){const [k,a,b,c]=key.split('|');if(k==='cotc')return coTcFile();if(k==='potc')return S.orders[a]?.tcFile||null;if(k==='poatt')return S.orders[a]?.attFile||null;if(k==='mstc')return S.msods[a]?.tcFile||null;if(k==='msap')return S.msods[a]?.approval||null;if(k==='msqf')return (S.msods[a]?.quotes||[])[+b]||null;if(k==='inv')return S.orders[a]?.inv?.[+b]?.invFile;if(k==='vq')return S.vars[a]?.bu?.quoteFile;if(k==='tline')return aptDoc(a).sections[+b]?.lines[+c]?.itpFile;if(k==='tsub')return aptDoc(a).sections[+b]?.lines[+c]?.subs?.[+key.split('|')[4]]?.itpFile;if(k==='isub')return subAt(taskDoc(a).items[+b],c)?.itpFile;if(k==='item')return taskDoc(a).items[+b]?.itpFile}
+function setItp(key,v){const parts=key.split('|');if(parts[0]==='cotc'){const T=COMPANY.terms={...(COMPANY.terms||{})};if(v){T.tcFile=v;T.at=Date.now();T.by=(typeof ME!=='undefined'&&ME&&ME.email)||''}else delete T.tcFile;persist('company/terms');MERGE_TRIED.clear();render();setTimeout(poMergeCheck,300);return}if(parts[0]==='mstc'){const m=S.msods[parts[1]];if(!m)return;if(v)m.tcFile=v;else delete m.tcFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='poatt'){const o=S.orders[parts[1]];if(!o)return;if(v)o.attFile=v;else delete o.attFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='potc'){const o=S.orders[parts[1]];if(!o)return;if(v)o.tcFile=v;else delete o.tcFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='msap'){const m=S.msods[parts[1]];if(!m)return;if(v)m.approval=v;else delete m.approval;persist('msod/'+parts[1]);render();return}if(parts[0]==='msatt'){const m=S.msods[parts[1]];if(!m)return;if(v)m.attFile=v;else delete m.attFile;persist('msod/'+parts[1]);render();return}parts.push(parts[0]==='vq'?'quoteFile':parts[0]==='inv'?'invFile':'itpFile');apply(parts,v)}
+function getItp(key){const [k,a,b,c]=key.split('|');if(k==='cotc')return coTcFile();if(k==='potc')return S.orders[a]?.tcFile||null;if(k==='poatt')return S.orders[a]?.attFile||null;if(k==='mstc')return S.msods[a]?.tcFile||null;if(k==='msap')return S.msods[a]?.approval||null;if(k==='msatt')return S.msods[a]?.attFile||null;if(k==='msqf')return (S.msods[a]?.quotes||[])[+b]||null;if(k==='inv')return S.orders[a]?.inv?.[+b]?.invFile;if(k==='vq')return S.vars[a]?.bu?.quoteFile;if(k==='tline')return aptDoc(a).sections[+b]?.lines[+c]?.itpFile;if(k==='tsub')return aptDoc(a).sections[+b]?.lines[+c]?.subs?.[+key.split('|')[4]]?.itpFile;if(k==='isub')return subAt(taskDoc(a).items[+b],c)?.itpFile;if(k==='item')return taskDoc(a).items[+b]?.itpFile}
 let sampleFn=null;const EXT={};
 function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('load '+src));document.head.appendChild(t)})}
 /* pdf.js reads PDFs in a background worker, so a heavy PDF can't freeze the page. (Loading its worker script into the page itself
@@ -2747,7 +2750,7 @@ ${images.length?'The invoice is attached as page images (it has no readable text
 }
 async function uploadItp(key,file){
   if(!assets)return;
-  const photoOk=/^(inv|poatt|mstc)\|/.test(key)&&isImgFile(file);
+  const photoOk=/^(inv|poatt|mstc|msatt)\|/.test(key)&&isImgFile(file);
   if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)||photoOk)){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'File must be a PDF');return}
   if(file.size>50*1024*1024){setSave('error','File is over 50 MB');return}
   UP[key]=true;render();
@@ -2755,12 +2758,12 @@ async function uploadItp(key,file){
   const kp=key.split('|');if(kp[0]==='inv'){const x=S.orders[kp[1]]?.inv?.[+kp[2]];if(x)x.readTried=READER_V;setTimeout(()=>extractInvoice(kp[1],+kp[2],file,!invLines(x||{}).length),0)}
   try{const old=getItp(key);const ftype=photoOk?(file.type||(/\.png$/i.test(file.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(file,{type:ftype});const cur=getItp(key);const more=cur&&Array.isArray(cur.more)&&cur.more.length?{more:cur.more}:{};setItp(key,{id:r.id,name:file.name,...(photoOk?{type:ftype}:{}),...more});
     if(old&&old.id&&old.id!==r.id)assets.delete(old.id).catch(()=>{})}
-  catch(e){console.error(e);setSave('error',e&&e.code==='too_large'?'ITP is over 50 MB':e&&e.code==='quota_or_state'?'File storage is full':'ITP upload failed')}
+  catch(e){console.error(e);setSave('error',e&&e.code==='too_large'?(/^msatt\|/.test(key)?'File':'ITP')+' is over 50 MB':e&&e.code==='quota_or_state'?'File storage is full':/^msatt\|/.test(key)?'Attachment upload failed':'ITP upload failed')}
   delete UP[key];render();
 }
 /* several files at once: the first is the main file (the one read, merged or counted, as before); the rest are extra attachments kept with it */
 async function uploadItpFiles(key,files,extraOnly){files=[...(files||[])];if(!files.length||!assets)return;
-  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc)(\||$)/.test(key)&&isImgFile(f));
+  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc|msatt)(\||$)/.test(key)&&isImgFile(f));
   if(!extraOnly&&!(getItp(key)&&getItp(key).id)){const i=files.findIndex(okMain);if(i<0){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'The first file must be a PDF');return}const [m]=files.splice(i,1);await uploadItp(key,m)}
   if(files.length)await uploadItpMore(key,files)}
 async function uploadItpMore(key,files){if(!assets)return;const base=getItp(key);if(!base||!base.id){return uploadItpFiles(key,files)}
@@ -5202,15 +5205,19 @@ V.msod=()=>{
     <div class="kpi"><span class="l">Proposed order value</span><span class="v">${C.ch<0?'—':money(C.proposed)}</span><span class="d">${C.ch<0?'Choose a supplier in the item schedule':esc(msSupName(m,C.ch))}</span></div>
     <div class="kpi"><span class="l">Budget</span><span class="v">${money(C.bud)}</span><span class="d ${C.gain<0?'neg':''}">${C.bud?(C.ch<0?'Choose a supplier to compare':(C.gain<0?money(-C.gain)+' over':money(C.gain)+' under')+' ('+pct(C.gp)+')'):'Add the budget in the item schedule'}</span></div>
     <div class="kpi"><span class="l">Delivered</span><span class="v">${pct(C.pctDel)}</span><span class="d">${money(C.dval)} across ${m.dockets.length} deliver${m.dockets.length===1?'y':'ies'}</span>${(()=>{const K=msInvCheck(id);if(!K||!K.pos.length)return '';return `<span class="d ${K.bad?'neg':''}">${K.bad?'⚠ ':''}Invoiced on linked PO${K.pos.length===1?'':'s'} ${money2(K.inv)}${K.bad?' — doesn’t match':' ✓'}</span>`})()}</div></div>
-  <div class="seg" role="group" aria-label="MOSD section">${tabs.map(([k,l])=>`<button data-act="ms-tab" data-v="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="MOSD section">${tabs.map(([k,l])=>{const na=k==='details'?fileList(m.attFile).length:0;return `<button data-act="ms-tab" data-v="${k}" aria-pressed="${tab===k}"${na?` title="${na} attachment${na===1?'':'s'}"`:''}>${l}${na?` <span class="ms-attn">📎 ${na}</span>`:''}</button>`}).join('')}</div>
   ${body}</div>`;
 };
+/* attachments kept with an MOSD for reference (drawings, specs, quotes): stored only, never read and never added to a delivery request PDF or a PO */
+function msAttPanel(id,m){const A=fileList(m.attFile);
+  return `<div class="panel ms-att" data-msatt="${id}"><div class="sec-head" style="margin-bottom:8px"><div><h3>Attachments${A.length?` (${A.length})`:''}</h3><p class="hint">For reference only, e.g. drawings, a spec or the supplier’s quote. They’re kept with this MOSD and aren’t added to delivery request PDFs or the purchase order. Upload or drop PDFs here.</p></div></div>${itpCell('msatt|'+id,m.attFile,'Attachment')}</div>`}
 function msDetails(id,m){
   const h=m.hdr||{};const k='msh|'+id+'|';
   const F=(f,l,o={})=>`<label${o.wide?' class="wide"':''}>${l}${inp(k+f,h[f]||'',{label:l,type:o.type})}</label>`;
   return `<div class="panel"><h3>MOSD</h3><div class="form">
     <label>Name${inp('ms|'+id+'|name',m.name||'',{label:'MOSD name',ph:msName(m)})}</label>
     <label class="wide">Project and what this MOSD is used for${inp('ms|'+id+'|title',m.title||'',{label:'What this MOSD is for',ph:'e.g. Arncliffe apartments submains'})}</label></div></div>
+  ${msAttPanel(id,m)}
   <div class="panel"><h3>Delivery request header</h3><p class="hint" style="margin:-6px 0 12px">Printed at the top of every delivery request for this MOSD.</p><div class="form">
     ${F('supplier','Supplier')}${F('attention','Attention')}${F('phone','Phone no.')}${F('supplierRef','Supplier ref')}${F('orderNo','Order no.')}
     ${F('jobName','Job name')}${F('jobNo','Job no.')}${F('contact','Site contact')}${F('contactPhone','Site contact phone no.')}${F('address','Delivery address',{wide:1})}</div></div>`;
@@ -8081,6 +8088,10 @@ viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closes
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-mstc]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-mstc]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
   const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));if(!fl.length){setSave('error','Terms & conditions must be a PDF or a JPG / PNG photo');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('mstc|'+t.dataset.mstc,fl)},true);
+viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-msatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
+viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-msatt]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
+viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-msatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
+  const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));if(!fl.length){setSave('error','Attachments must be PDFs or JPG / PNG photos');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('msatt|'+t.dataset.msatt,fl)},true);
 viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
