@@ -1328,7 +1328,7 @@ function spentChk(c){const lh=Math.round(logTotals().hrs*100)/100,sp=Math.round(
   return {k,lh,sp,title:k==='over'?`Labour cost log has ${hrs(lh-sp)} more hours than spent on tasks`:k==='under'?`Hours spent on tasks are ${hrs(sp-lh)} more than the labour cost log`:'Hours spent match the labour cost log',
     note:`cost log ${hrs(lh)}${k==='over'?` <b>(log ${hrs(lh-sp)} more)</b>`:k==='under'?` <b>(spent ${hrs(sp-lh)} more)</b>`:''}`}}
 function logTotals(){let h=0,o=0,pm=0,c=0,hc=0,pc=0;for(const r of S.llog.rows){h+=num(r.hire);o+=num(r.ox);pm+=num(r.pm);c+=num(r.cost);hc+=num(r.hireCost);pc+=num(r.pmCost)}
-  for(const r of siteDays()){h+=r.hire;o+=r.ox;pm+=r.pm;c+=r.cost;hc+=r.hireCost;pc+=r.pmCost||0}const t=h+o+pm;return {hire:h,ox:o,pm,hrs:t,cost:c,hireCost:hc,pmCost:pc,total:c+hc+pc,rate:t?(c+hc+pc)/t:0}}
+  /* the labour cost log only: it's typed in by hand, site diary hours are not added */const t=h+o+pm;return {hire:h,ox:o,pm,hrs:t,cost:c,hireCost:hc,pmCost:pc,total:c+hc+pc,rate:t?(c+hc+pc)/t:0}}
 function labourRateSrc(){if(num(S.info.labourRate))return 'Override set in project details';if(logTotals().rate)return 'Average from labour cost log';if(num(S.info.tenderRate))return 'Tendered rate (no labour cost log entries yet)';return 'Blended crew rate (add rows to the labour cost log to use actual costs)'}
 function labourRate(){return num(S.info.labourRate)||logTotals().rate||num(S.info.tenderRate)||crewRate()}
 function taskCalc(t){
@@ -1423,7 +1423,7 @@ function calc(){syncTasks();
   for(const t of TASK_IDS){const c=taskCalc(t);lEst+=c.est;lSpent+=c.spent;lFc+=c.fc;lEarned+=c.earned;if(t!==VH_TASK&&t!==DT){lSpentX+=c.spent;lFcX+=c.fc}}
   const otherHrs=num(S.info.otherHrs);lSpent+=otherHrs;lFc+=otherHrs;
   /* labour hours spent vs forecast at completion: the same hours as "Labour hours against tender" on the Overview: the hours
-     actually worked (labour cost log and site diary; the hours spent in tasks when there are none) over the forecast hours at
+     actually worked (labour cost log; the hours spent in tasks when there are none) over the forecast hours at
      completion (actual + hours to go), never less than the hours already worked. hLow: the tasks' forecast is below them */
   const LTh=logTotals().hrs;const hAct=LTh||lSpent,hFc=Math.max(lFc,hAct),hSrc=LTh?'log':'tasks',hLow=lFc<hAct-0.5;
   const labAct=lSpent*rate,labFc=lFc*rate;
@@ -1670,7 +1670,6 @@ function ledger(c){
 /* actual costs by month (after the 25th of the month before up to the 25th): labour cost log (Oxford + subcontractor + labour hire + project manager) and invoices in Orders & invoices */
 function actCosts(){const M={};const add=(k,f,v)=>{if(!/^\d{4}-\d{2}$/.test(k)||!v)return;const r=M[k]||(M[k]={lab:0,inv:0,n:0});r[f]+=v;r.n++};
   for(const r of (S.llog.rows||[]))add(cashMonthOf(String(llogEnd(r))),'lab',llogCost(r));
-  for(const r of siteDays())add(cashMonthOf(String(r.date||'')),'lab',r.cost+r.hireCost+(r.pmCost||0));
   for(const o of Object.values(S.orders))for(const iv of (o.inv||[]))add(cashMonthOf(String(iv.date||'')),'inv',invAmt(iv));
   return M}
 const thisMonth=()=>todayISO().slice(0,7);
@@ -1691,7 +1690,6 @@ function cashEnd(){const tm=thisMonth();if(/^\d{4}-\d{2}$/.test(S.cash.end||''))
 function cashForecast(){const ms=months();const first=ms[0],last=ms[ms.length-1];const tm=thisMonth();const now=tm<first?first:tm>last?last:tm;
   const F={};const put=(k,f,v)=>{if(!v)return;const r=F[k]||(F[k]={inv:0,lab:0,other:0,total:0});r[f]+=v;r.total+=v};
   for(const r of (S.llog.rows||[])){const k=cashMonthOf(String(llogEnd(r)));put(/^\d{4}-\d{2}$/.test(k)?(k<first?first:k>last?last:k):now,'lab',llogCost(r))}
-  for(const r of siteDays()){const k=cashMonthOf(String(r.date||''));put(/^\d{4}-\d{2}$/.test(k)?(k<first?first:k>last?last:k):now,'lab',r.cost+r.hireCost+(r.pmCost||0))}
   for(const o of Object.values(S.orders))for(const iv of (o.inv||[])){const k=cashMonthOf(String(iv.date||''));put(/^\d{4}-\d{2}$/.test(k)?(k<first?first:k>last?last:k):now,'inv',invAmt(iv))}
   put(now,'other',num(S.info.otherCostToDate));
   /* no labour cost log yet: Cost to date uses the labour estimate from Labour & tasks; put it in this month */
@@ -3415,7 +3413,7 @@ function pcCashPanel(){const d=claimDoc();const H=d.hist;
     <tr><td></td>${cell(({i})=>`<td class="n">${del(i)}</td>`)}<td></td></tr>
   </tbody></table></div></div>`}
 /* Run-rate (Cash flow tab): average weekly labour and materials spend over the last 4, 8 or 12 weeks. Weeks run Monday to Sunday and
-   the week in progress isn't counted. Labour: the labour cost log plus site diary days; a row covering more than one week is spread
+   the week in progress isn't counted. Labour: the labour cost log (site diary hours aren't added); a row covering more than one week is spread
    evenly over its days; it runs to the last week with labour entered. Materials: supplier invoices by invoice date in the Day to Day
    section(s) of Orders & invoices (every invoice when there's no Day to Day section), up to last week. A week with nothing is $0. */
 const RR_WINS=[4,8,12];
@@ -3428,7 +3426,6 @@ function runRate(win,today){win=RR_WINS.includes(win)?win:rrWin();today=today||t
   const spread=(o,s,e,c,h)=>{const w0=rrMon(s);if(!w0||!(c||h))return;s=s.slice(0,10);e=String(e||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(e)||e<s)e=s;
     const days=(Date.parse(e)-Date.parse(s))/864e5+1;for(let w=w0;w<=e;w=isoAddDays(w,7)){const a=w>s?w:s,z=isoAddDays(w,6),b=z<e?z:e;const n=(Date.parse(b)-Date.parse(a))/864e5+1;if(n>0)add(o,w,c*n/days,h*n/days)}};
   for(const r of (S.llog&&S.llog.rows)||[]){const st=llogStart(r);spread(L,st,r.wend||isoAddDays(st,6),llogCost(r),num(r.ox)+num(r.hire)+num(r.pm))}
-  for(const d of siteDays())spread(L,d.date,d.date,d.cost+d.hireCost+(d.pmCost||0),d.ox+d.hire+d.pm);
   const dtd=rrDtd(),ids=new Set(dtd.map(x=>x.id));
   for(const o of Object.values(S.orders||{})){if(dtd.length&&!ids.has(ordSecOf(o)))continue;for(const iv of (o.inv||[]))add(M,rrMon(iv.date),invAmt(iv),0)}
   const lastL=Object.keys(L).filter(k=>k<=last&&(Math.abs(L[k].c)>0.005||L[k].h>0.005)).sort().pop()||'';
@@ -3455,7 +3452,7 @@ function rrPanel(){const R=runRate();const W=R.win;
     ${chart(R.mat,R.matAvg,'rr-mat','Materials')}${key('rr-mat','Average · by supplier invoice date')}
     ${R.dtd.length?'':`<p class="hint rr-note">There's no Day to Day section in Orders &amp; invoices, so this uses every supplier invoice.</p>`}`
     :`<div class="rr-tile"><span class="k">Materials · average a week</span><span class="v">—</span><span class="hint">No ${esc(src.toLowerCase())} dated up to last week yet.</span></div>`;
-  return `<div class="panel rr-panel"><div class="sec-head" style="margin-bottom:12px"><div><h3>Run-rate: average weekly spend</h3><p class="hint" style="margin:4px 0 0">Labour from the labour cost log and site diary; materials from ${R.dtd.length?'Day to Day supplier invoices':'supplier invoices'} in Orders &amp; invoices. Weeks run Monday to Sunday and the week in progress isn’t counted; a week with nothing entered counts as $0.</p></div>
+  return `<div class="panel rr-panel"><div class="sec-head" style="margin-bottom:12px"><div><h3>Run-rate: average weekly spend</h3><p class="hint" style="margin:4px 0 0">Labour from the labour cost log; materials from ${R.dtd.length?'Day to Day supplier invoices':'supplier invoices'} in Orders &amp; invoices. Weeks run Monday to Sunday and the week in progress isn’t counted; a week with nothing entered counts as $0.</p></div>
     <div class="seg" role="group" aria-label="Average over">${RR_WINS.map(n=>`<button data-act="rr-win" data-v="${n}" aria-pressed="${n===W}">${n} weeks</button>`).join('')}</div></div>
     <div class="rr-grid"><div class="rr-col">${lab}</div><div class="rr-col">${mat}</div></div></div>`}
 V.cashflow=()=>{
@@ -3748,7 +3745,7 @@ function siteLabRate(){if(num(S.info.labourRate))return [num(S.info.labourRate),
 function siteRates(){const st=siteSet();const def=siteLabRate()[0];return {ox:num(st.rateOx)||def,hire:num(st.rateHire)||num(st.rateOx)||def,oxSet:!!num(st.rateOx),hireSet:!!num(st.rateHire)}}
 const siteTimes=date=>Object.entries(S.site).filter(([,x])=>x&&x.kind==='time'&&(!date||x.date===date)).sort((a,b)=>(a[1].created||0)-(b[1].created||0));
 const siteDiaries=date=>Object.entries(S.site).filter(([,x])=>x&&x.kind==='diary'&&(!date||x.date===date)).sort((a,b)=>(a[1].created||0)-(b[1].created||0));
-/* hours per day by type, costed at the site rates; these flow into the labour cost log and cost to complete */
+/* hours per day by type, costed at the site rates: shown in the site diary only (the labour cost log is entered by hand) */
 function siteDays(){const R=siteRates();const by={};for(const [,t] of siteTimes()){if(!t.date)continue;const d=by[t.date]=by[t.date]||{date:t.date,ox:0,hire:0,pm:0,cost:0,hireCost:0,pmCost:0};const h=num(t.hrs);if(t.cat==='hire'){d.hire+=h;d.hireCost+=h*R.hire}else if(t.cat==='pm')d.pm+=h;else{d.ox+=h;d.cost+=h*R.ox}}
   return Object.values(by).filter(d=>d.ox||d.hire||d.pm).sort((a,b)=>a.date.localeCompare(b.date))}
 const PHURL={};
@@ -4314,7 +4311,7 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
       ${assets||HOSTED?`<label class="site-phadd" for="site_camera"><span>📷</span>Take photo</label><input type="file" id="site_camera" data-sitephoto="1" accept="image/*" capture="environment" hidden><label class="site-phadd" for="site_photo"><span>🖼️</span>Choose photos</label><input type="file" id="site_photo" data-sitephoto="1" accept="image/*" multiple hidden>`:'<p class="hint" style="margin:0">Add photos from the website or desktop app (or the app on your phone).</p>'}</div>
     ${UI.siteMsg?`<p class="hint" style="margin:8px 0 0">${esc(UI.siteMsg)}</p>`:''}
   </div><div class="site-oths" data-live="othb">${othB.map(siteOthCard).join('')}</div>
-  <div class="panel site-card" data-live="hours"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}. They go into the labour cost log and cost to complete.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
+  <div class="panel site-card" data-live="hours"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}, for the record. They aren’t added to the labour cost log in Cash flow, which is entered by hand.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
     <datalist id="site_names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="site-times">${T.map(([id,t])=>{const kk='sitet|'+id+'|';const nos=DPD&&String(t.who||'').trim()&&DPD.nameOf[id]==='';const blank=!String(t.who||'').trim()&&!String(t.hrs||'').trim();const byO=t.by&&String(t.by).toLowerCase()!==String(me.email||'').toLowerCase()?siteWho({by:t.by}):'';
       const byNote=byO||blank?`<span class="site-by${blank?' blank':''}">${blank?(byO?`${esc(byO)} added this row: no name or hours yet`:'No name or hours yet'):`Added by ${esc(byO)}`}</span>`:'';return `<div class="site-time${nos?' dp-nosign':''}${blank?' site-blank':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
@@ -4460,7 +4457,7 @@ function siteLive(){if(UI.view!=='site'||(UI.siteTab||'day')!=='day'||!viewEl)re
     if(ro)el.querySelectorAll('input[data-b],select[data-b],textarea[data-b]').forEach(x=>x.disabled=true)}}
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-  return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
+  return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours are kept here as a record; the labour cost log in Cash flow is entered by hand.')}${off}
   <div class="site-bar"><div class="site-tabs">${[['day','Today'],['ts','Timesheet'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
   ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():siteDayHtml(date)}</div>`};
@@ -4534,7 +4531,6 @@ function labourLogPanel(){
     const nf=(f,label)=>{const b=k+f;const typing=UI.llogFx&&UI.llogFx[b]!=null;let x=inp(b,llogFxv(b,r[f]??''),{num:1,label,ph:'0'});const fx=r.fx&&r.fx[f];
       if(typing&&UI.llogBad&&UI.llogBad.has(b))x=x.replace('class="f num"','class="f num fx-bad" title="Can’t work out this sum"');
       else if(fx&&!typing)x=x.replace('class="f num"',`class="f num llog-fx" title="${esc('Worked out from '+fx+'. Click to see or change it.')}"`);return x};return `<tr data-llog="${i}"${dup?' class="llog-dup"':''}><td style="width:86px">${delBtn('llog','x',String(i),'Remove')}</td><td style="width:150px">${inp(k+'date',r.date,{type:'date',label:'Week starting'})}${dup?llogDupMsg(i,D):''}</td><td style="width:150px">${inp(k+'wend',r.wend,{type:'date',label:'Week ending'})}</td><td style="min-width:90px">${nf('hire','Labour hire')}</td><td style="min-width:90px">${nf('ox','Oxford + subcontractor')}</td><td style="min-width:90px">${nf('pm','Project management hours')}</td><td class="n money">${hrs(h)}</td><td style="min-width:120px"><div class="cur">${nf('cost','Oxford + subcontractor cost')}</div></td><td style="min-width:110px"><div class="cur">${nf('hireCost','Labour hire cost')}</div></td><td style="min-width:110px"><div class="cur">${nf('pmCost','Project Manager Cost')}</div></td><td class="n money llog-tot"><b>${llogCost(r)?money(llogCost(r)):'—'}</b></td><td class="n money llog-rate">${h?'$'+(llogCost(r)/h).toFixed(2):'—'}</td></tr>`}).join('')||'<tr><td colspan="12" class="empty">No entries yet. Add a row for each week or pay period.</td></tr>'}
-  ${siteDays().map(r=>`<tr class="ro-row" title="From site timesheets"><td><button class="rowlink" data-act="site-go" data-v="${esc(r.date)}">Site hours</button></td><td>${esc(fmtDate(r.date))}</td><td></td><td class="n money">${hrs(r.hire)}</td><td class="n money">${hrs(r.ox)}</td><td class="n money">${hrs(r.pm)}</td><td class="n money">${hrs(r.hire+r.ox+r.pm)}</td><td class="n money">${money(r.cost)}</td><td class="n money">${money(r.hireCost)}</td><td class="n money">${money(r.pmCost||0)}</td><td class="n money">${money(r.cost+r.hireCost+(r.pmCost||0))}</td><td class="n money">${r.hire+r.ox+r.pm?'$'+((r.cost+r.hireCost+(r.pmCost||0))/(r.hire+r.ox+r.pm)).toFixed(2):'—'}</td></tr>`).join('')}
   <tr class="addrow"><td colspan="12"><div class="toolbar"><button class="btn" data-act="llog-add">+ Add row</button><label class="btn" for="llog_file">Import Excel, CSV or PDF</label><input type="file" id="llog_file" accept=".xlsx,.csv,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
     <span class="hint">or drag an Excel (.xlsx), CSV or PDF onto this panel. Columns are matched by their headings: week starting, week ending, labour hire, Oxford + subcontractor, project management, Oxford + subcontractor cost, labour hire cost, project manager cost.</span></div>${UI.llogMsg?`<div class="hint" style="margin-top:6px;color:${UI.llogMsg.err?'var(--bad)':'var(--good,#2f7d4f)'}">${esc(UI.llogMsg.txt)}</div>`:''}</td></tr>
   </tbody><tfoot><tr class="llog-foot"><td colspan="3">Totals</td><td class="n money">${hrs(T.hire)}</td><td class="n money">${hrs(T.ox)}</td><td class="n money">${hrs(T.pm)}</td><td class="n money">${hrs(T.hrs)}</td><td class="n money">${money(T.cost)}</td><td class="n money">${money(T.hireCost)}</td><td class="n money">${money(T.pmCost)}</td><td class="n money">${money(T.total)}</td><td class="n money">${T.hrs?'$'+T.rate.toFixed(2):'—'}</td></tr></tfoot></table></div></div>`;
