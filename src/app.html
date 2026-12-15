@@ -215,10 +215,10 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-part{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.site-part>*{min-width:0;width:100%}.site-part .btn{width:auto}
 .site-addpart,.site-split{align-self:flex-start;white-space:nowrap}
 .site-time.is-split{grid-template-areas:"who cat hrs nr nr nr"}.site-time.is-split>[data-b$="|who"]{font-weight:600}
-.site-rest{display:flex;align-items:center;justify-content:flex-end;height:100%;min-height:32px;padding:0 8px;border-radius:8px;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}.site-rest.bad{color:var(--bad,#b42318)}
+.site-time>.site-tot{grid-area:hrs;display:flex;align-items:center;justify-content:flex-end;font-weight:700;font-variant-numeric:tabular-nums;background:var(--line);border-radius:8px;min-height:32px;padding:0 8px;cursor:default}.site-split-sum.warn{color:var(--warn)}
 @container (max-width:980px){.site-time.is-split{grid-template-areas:"who cat hrs" "nr nr nr"}}
 .site-nr:has(.site-sdst,.site-split){flex-wrap:wrap}.site-nr:has(.site-sdst,.site-split) .site-note{flex:1 1 160px}
-@media (max-width:700px){.site-time.is-split{grid-template-areas:"who hrs" "cat cat" "nr nr"}.site-part{grid-template-columns:80px minmax(0,1fr) auto;grid-template-areas:"h t x" "l l l"}.site-part>[data-b$="|hrs"],.site-part>.site-rest{grid-area:h}.site-part>[data-b$="|tid"]{grid-area:t}.site-part>.site-line,.site-part>.site-linehint{grid-area:l}.site-part>.btn{grid-area:x}.site-parts{margin-left:4px}}
+@media (max-width:700px){.site-time.is-split{grid-template-areas:"who hrs" "cat cat" "nr nr"}.site-part{grid-template-columns:80px minmax(0,1fr) auto;grid-template-areas:"h t x" "l l l"}.site-part>[data-b$="|hrs"],.site-part>[data-b$="|hrs0"]{grid-area:h}.site-part>[data-b$="|tid"]{grid-area:t}.site-part>.site-line,.site-part>.site-linehint{grid-area:l}.site-part>.btn{grid-area:x}.site-parts{margin-left:4px}}
 .site-nr{display:flex;gap:6px;align-items:center;min-width:0}.site-nr .site-note{flex:1;min-width:0;width:auto}.site-nr .btn{flex:none;white-space:nowrap}
 @container (max-width:980px){.site-time{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 72px;grid-template-areas:"who cat hrs" "task line line" "nr nr nr";padding:8px;border:1px solid var(--line);border-radius:10px}}
 .site-big{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1}
@@ -2948,9 +2948,9 @@ function invMove(oid,j,to){if(String(to).startsWith(ISEC))return invToSec(oid,j,
   const x=A.inv.splice(j,1)[0];B.inv=B.inv||[];B.inv.push(x);persist('orders/'+oid);persist('orders/'+to);
   for(const k of Object.keys(EXT))if(k.startsWith(oid+'_'))delete EXT[k];setSave('saved');UI.dupMsg=`Moved invoice ${x.ref||''} to ${B.poNo||'the other PO'}${B.supplier?' · '+B.supplier:''}.`;render();setTimeout(()=>goInvoice(to,B.inv.length-1,-1),0)}
 /* site diary: the split summary ("… gets the rest") follows the hours as they're typed */
-document.addEventListener('input',e=>{const b=e.target&&e.target.dataset&&e.target.dataset.b;if(!b||!/^site[tp]\|/.test(b)||!/\|hrs$/.test(b))return;const rid=b.split('|')[1].split('~')[0];
+document.addEventListener('input',e=>{const b=e.target&&e.target.dataset&&e.target.dataset.b;if(!b||!/^site[tp]\|/.test(b)||!/\|hrs0?$/.test(b))return;const rid=b.split('|')[1].split('~')[0];
   setTimeout(()=>{const el=document.querySelector(`[data-splitsum="${CSS.escape(rid)}"]`);const t=S.site[rid];if(!el||!t||!siteParts(t).length)return;el.outerHTML=siteSplitSum(rid,t);
-    const r=document.querySelector(`[data-splitrest="${CSS.escape(rid)}"]`);if(r){const v=siteRest(t);r.textContent=fmtH(Math.max(0,v));r.classList.toggle('bad',v<-0.004)}},0)});
+    const o=document.querySelector(`[data-splittot="${CSS.escape(rid)}"]`);if(o)o.textContent=fmtH(num(t.hrs))},0)});
 /* Progress: the line that site diary hours with no line go on when they're submitted */
 document.addEventListener('change',e=>{const el=e.target;if(!el||!el.dataset||el.dataset.sdpick===undefined)return;const t=el.dataset.sdpick;const P=UI.sdPick||(UI.sdPick={});
   if(!el.value)delete P[t];else{const d=ensureTask(t);const n=nodeAt(d,el.value);if(!n||(n.subs&&n.subs.length))return;if(!n.id){n.id=uid('q');S.tasks[t]=d;persist('tasks/'+t)}P[t]=n.id}SDWC=null;render()});
@@ -3772,8 +3772,12 @@ let SITE_OK='',SDWC=null;
    (t.parts: [{id,tid,task,line,hrs}]). Each part waits on Progress on its own, keyed row~part in S.info.siteSub */
 const siteParts=t=>Array.isArray(t&&t.parts)?t.parts.filter(p=>p&&p.id):[];
 const sitePartsHrs=t=>Math.round(siteParts(t).reduce((a,p)=>a+num(p.hrs),0)*100)/100;
+/* the first task line's hours: typed (t.hrs0), or for a row split before that, what was left of the total */
+const siteFirstHrs=t=>t.hrs0!==undefined&&t.hrs0!==null?num(t.hrs0):Math.max(0,Math.round((num(t.hrs)-sitePartsHrs(t))*100)/100);
+/* keep the person's total as the sum of their task lines (it still drives cost and the Dashpivot check) */
+function siteSplitTotal(t){if(!siteParts(t).length)return;if(t.hrs0===undefined||t.hrs0===null)t.hrs0=String(siteFirstHrs(t));const v=Math.round((num(t.hrs0)+sitePartsHrs(t))*100)/100;t.hrs=v?String(v):''}
 function siteUnits(k,t){const P=siteParts(t);if(!P.length)return [{key:k,tid:siteTid(t),line:t.line||'',hrs:num(t.hrs),t}];
-  const rest=Math.max(0,Math.round((num(t.hrs)-sitePartsHrs(t))*100)/100);
+  const rest=siteFirstHrs(t);
   return [{key:k,tid:siteTid(t),line:t.line||'',hrs:rest,t},...P.map(p=>({key:k+'~'+p.id,tid:p.tid||'',line:p.line||'',hrs:num(p.hrs),t,part:p}))]}
 function sdWait(){const sub=S.info.siteSub||{},L={},byLine={},unl={},noTask={h:0,rows:[]},pick=UI.sdPick||{};
   eachLine((o,t,j,kp)=>{if(o.id)L[o.id]={o,t,j,k:kp}});
@@ -4415,7 +4419,7 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
       const byNote=byO||blank?`<span class="site-by${blank?' blank':''}">${blank?(byO?`${esc(byO)} added this row: no name or hours yet`:'No name or hours yet'):`Added by ${esc(byO)}`}</span>`:'';const sp=siteParts(t).length>0;return `<div class="site-time${sp?' is-split':''}${nos?' dp-nosign':''}${blank?' site-blank':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
       <input class="f" id="sitet_${id}_who" data-b="${kk}who" list="site_names" value="${esc(t.who||'')}" placeholder="Name" aria-label="Name" autocomplete="off">
       ${sel(kk+'cat',t.cat||'ox',SITE_CAT,{label:'Type'})}
-      <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="${sp?'Total':'Hours'}" aria-label="${sp?'Total hours':'Hours'}"${sp?' title="Total hours for this person, split across the tasks below"':''}>
+      ${sp?`<output class="f num site-tot" id="sitet_${id}_hrs" data-splittot="${esc(id)}" aria-label="Total hours (sum of the tasks below)" title="Total hours: the sum of the tasks below">${esc(fmtH(num(t.hrs)))}</output>`:`<input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="Hours" aria-label="Hours">`}
       ${sp?'':sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${sp?'':lineSelect(id,t)}
       <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${sdRowNote(id,t)}${siteParts(t).length?'':`<button class="btn ghost site-split" data-act="site-split" data-v="${esc(id)}" title="This person worked on more than one task: split their hours">+ Split across tasks</button>`}${delBtn('site',id,'','Remove')}</div>${siteSplitHtml(id,t)}</div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
@@ -4444,21 +4448,19 @@ function spTaskLine(tid,ln){if(!tid)return '';const i=TASK_IDS.indexOf(tid);cons
 function spLine(t){const P=siteParts(t);if(!P.length)return spTaskLine(siteTid(t),t.line);
   return siteUnits('x',t).map(u=>`${spTaskLine(u.tid,u.line)||'no task'} (${fmtH(u.hrs)} h)`).join('; ')}
 /* a person's hours split across tasks, under their row in the site diary: the row's own task gets the rest */
-function siteSplitSum(id,t){const P=siteParts(t);const tot=num(t.hrs),ex=sitePartsHrs(t),rest=Math.round((tot-ex)*100)/100;const ti=TASK_IDS.indexOf(siteTid(t));
-  const first=ti>=0?TASKS[ti]:'The first task';const over=rest<-0.004;
-  return `<p class="site-split-sum${over?' bad':''}" data-splitsum="${esc(id)}">${over?`The extra tasks add up to ${fmtH(ex)} h, more than the ${fmtH(tot)} h total. Change the total or the hours below.`:`${fmtH(tot)} h split across ${P.length+1} tasks: ${[Math.max(0,rest),...P.map(p=>num(p.hrs))].map(fmtH).join(' + ')}. The first task gets what’s left (${esc(first)}: <b>${fmtH(Math.max(0,rest))} h</b>).`}</p>`}
-const siteRest=t=>Math.round((num(t.hrs)-sitePartsHrs(t))*100)/100;
-function siteSplitHtml(id,t){const P=siteParts(t);if(!P.length)return '';const ti=TASK_IDS.indexOf(siteTid(t));const first=ti>=0?TASKS[ti]:'the first task';const kk='sitet|'+id+'|';const rest=siteRest(t);
+function siteSplitSum(id,t){const P=siteParts(t);const H=[siteFirstHrs(t),...P.map(p=>num(p.hrs))];const tot=Math.round(H.reduce((a,v)=>a+v,0)*100)/100;const blank=H.filter(v=>!v).length;
+  return `<p class="site-split-sum${blank?' warn':''}" data-splitsum="${esc(id)}">Split across ${P.length+1} tasks: ${H.map(fmtH).join(' + ')} = <b>${fmtH(tot)} h</b>, the total above.${blank?` ${blank===1?'One task has':blank+' tasks have'} no hours yet.`:''}</p>`}
+function siteSplitHtml(id,t){const P=siteParts(t);if(!P.length)return '';const kk='sitet|'+id+'|';const h0=t.hrs0!==undefined&&t.hrs0!==null?String(t.hrs0):String(siteFirstHrs(t)||'');
   return `<div class="site-parts">${siteSplitSum(id,t)}
-    <div class="site-part site-part-first"><span class="site-rest${rest<-0.004?' bad':''}" data-splitrest="${esc(id)}" title="What’s left of the total after the other tasks" aria-label="Hours on this task (what’s left of the total)">${fmtH(Math.max(0,rest))}</span>
+    <div class="site-part site-part-first"><input class="f num" id="sitet_${id}_hrs0" data-b="${kk}hrs0" inputmode="decimal" value="${esc(h0)}" placeholder="Hours" aria-label="Hours on this task">
       ${sel(kk+'tid',siteTid(t),[['','Task'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelect(id,t)}
-      <button class="btn ghost site-delpart" data-act="site-delfirst" data-v="${esc(id)}" aria-label="Remove this task" title="Remove this task (the next task takes its place)">✕</button></div>
+      <button class="btn ghost site-delpart" data-act="site-delfirst" data-v="${esc(id)}" aria-label="Remove this task" title="Remove this task and its hours (the next task takes its place)">✕</button></div>
     ${P.map(p=>{const kb='sitep|'+id+'~'+p.id+'|';const dom='sitep_'+id+'_'+p.id;return `<div class="site-part">
       <input class="f num" id="${dom}_hrs" data-b="${kb}hrs" inputmode="decimal" value="${esc(p.hrs||'')}" placeholder="Hours" aria-label="Hours on this task">
       ${sel(kb+'tid',p.tid||'',[['','Task'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelectFor(dom+'_line',kb+'lineSel',p.tid||'',p.line||'')}
-      <button class="btn ghost site-delpart" data-act="site-delpart" data-v="${esc(id+'~'+p.id)}" aria-label="Remove this task" title="Remove this task (its hours go back to the first task)">✕</button></div>`}).join('')}
+      <button class="btn ghost site-delpart" data-act="site-delpart" data-v="${esc(id+'~'+p.id)}" aria-label="Remove this task" title="Remove this task and its hours">✕</button></div>`}).join('')}
     <button class="btn ghost site-addpart" data-act="site-addpart" data-v="${esc(id)}">+ Add another task</button></div>`}
 /* what the PDF covers to start with: the day shown, the timesheet's week, or the last 7 days */
 function spDefaults(){const tab=UI.siteTab||'day';const t=todayISO();
@@ -9054,12 +9056,13 @@ function apply(parts,v){
   if(kind==='sitet'){let t=S.site[a];if(!t&&latest['site/'+a]&&!deleted.has('site/'+a))t=S.site[a]=clone(latest['site/'+a]);if(!t)return;
     if(b==='tid'){t.tid=v;t.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';t.line=''}
     else if(b==='lineSel'){const tid=siteTid(t);if(!v||!tid){t.line=''}else{const d=ensureTask(tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+tid)}t.line=n.id}}
+    else if(b==='hrs0'){siteSplitTotal(t);t.hrs0=v;siteSplitTotal(t)}
     else t[b]=v;persist('site/'+a);return}
   if(kind==='sitep'){const [rid,pid]=String(a).split('~');let t=S.site[rid];if(!t&&latest['site/'+rid]&&!deleted.has('site/'+rid))t=S.site[rid]=clone(latest['site/'+rid]);if(!t)return;
     const pp=siteParts(t).find(x=>x.id===pid);if(!pp)return;
     if(b==='tid'){pp.tid=v;pp.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';pp.line=''}
     else if(b==='lineSel'){if(!v||!pp.tid)pp.line='';else{const d=ensureTask(pp.tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+pp.tid)}pp.line=n.id}}
-    else if(b==='hrs')pp.hrs=v;else return;persist('site/'+rid);return}
+    else if(b==='hrs'){siteSplitTotal(t);pp.hrs=v;siteSplitTotal(t)}else return;persist('site/'+rid);return}
   if(kind==='sites'){S.site.settings=S.site.settings||{kind:'settings'};S.site.settings[a]=v;persist('site/settings');return}
   if(kind==='pc'){claimDoc().hdr[a]=v;persist('project/claim');return}
   if(kind==='pcret'){claimDoc().retMax=v;persist('project/claim');return}
@@ -9213,12 +9216,15 @@ document.addEventListener('click',async e=>{
       .catch(e=>{DP.busy='';DP.err=e.message;render()});return}
   if(act==='dp-unlink'){if(!DP.arm){DP.arm=true;render();return}DP.arm=false;dpCall({action:'unlink'}).then(()=>{DP.st[PID]={linked:false};delete DP.ev[PID];DP.edit=false;DP.info=null;DP.msg='Dashpivot unlinked from this project.';render()}).catch(e=>{DP.err=e.message;render()});return}
   if(act==='site-add-time'){const date=UI.siteDate||todayISO();const id=uid('t');const me=siteMe();S.site[id]={kind:'time',date,who:'',cat:'ox',hrs:'',task:'',note:'',by:me.email,created:Date.now()};persist('site/'+id);render();setTimeout(()=>{const el=document.getElementById('sitet_'+id+'_who');if(el){el.focus();el.scrollIntoView({block:'center'})}},50);return}
-  if(act==='site-split'||act==='site-addpart'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const pid=uid('p');t.parts=[...siteParts(t),{id:pid,tid:'',task:'',line:'',hrs:''}];persist('site/'+id);render();
+  if(act==='site-split'||act==='site-addpart'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const pid=uid('p');if(!siteParts(t).length)t.hrs0=t.hrs||'';else siteSplitTotal(t);
+    t.parts=[...siteParts(t),{id:pid,tid:'',task:'',line:'',hrs:''}];siteSplitTotal(t);persist('site/'+id);render();
     setTimeout(()=>{const el=document.getElementById('sitep_'+id+'_'+pid+'_hrs');if(el)el.focus()},40);return}
   if(act==='site-delfirst'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const P=siteParts(t);if(!P.length)return;const f=P[0];
-    t.tid=f.tid||'';t.task=f.task||(f.tid?TASKS[TASK_IDS.indexOf(f.tid)]||'':'');t.line=f.line||'';if(P.length>1)t.parts=P.slice(1);else delete t.parts;persist('site/'+id);render();return}
-  if(act==='site-delpart'){const [id,pid]=String(btn.dataset.v).split('~');const t=S.site[id];if(!t)return;const L=siteParts(t).filter(x=>x.id!==pid);if(L.length)t.parts=L;else delete t.parts;persist('site/'+id);render();return}
-  if(act==='site-copy'){const date=UI.siteDate||todayISO();const me=siteMe();let n=0;for(const [,t] of siteTimes(btn.dataset.v)){const id=uid('t');S.site[id]={kind:'time',date,who:t.who||'',cat:t.cat||'ox',hrs:t.hrs||'',task:t.task||'',tid:siteTid(t),line:t.line||'',...(siteParts(t).length?{parts:siteParts(t).map(x=>({...x,id:uid('p')}))}:{}),note:'',by:me.email,created:Date.now()+n++};persist('site/'+id)}render();return}
+    siteSplitTotal(t);t.tid=f.tid||'';t.task=f.task||(f.tid?TASKS[TASK_IDS.indexOf(f.tid)]||'':'');t.line=f.line||'';t.hrs0=f.hrs||'';
+    if(P.length>1){t.parts=P.slice(1);siteSplitTotal(t)}else{delete t.parts;t.hrs=t.hrs0;delete t.hrs0}persist('site/'+id);render();return}
+  if(act==='site-delpart'){const [id,pid]=String(btn.dataset.v).split('~');const t=S.site[id];if(!t)return;siteSplitTotal(t);const L=siteParts(t).filter(x=>x.id!==pid);
+    if(L.length){t.parts=L;siteSplitTotal(t)}else{delete t.parts;t.hrs=t.hrs0!==undefined?String(t.hrs0):t.hrs;delete t.hrs0}persist('site/'+id);render();return}
+  if(act==='site-copy'){const date=UI.siteDate||todayISO();const me=siteMe();let n=0;for(const [,t] of siteTimes(btn.dataset.v)){const id=uid('t');S.site[id]={kind:'time',date,who:t.who||'',cat:t.cat||'ox',hrs:t.hrs||'',task:t.task||'',tid:siteTid(t),line:t.line||'',...(siteParts(t).length?{parts:siteParts(t).map(x=>({...x,id:uid('p')})),hrs0:String(siteFirstHrs(t))}:{}),note:'',by:me.email,created:Date.now()+n++};persist('site/'+id)}render();return}
   if(act==='site-ph'){sitePhotoView(btn.dataset.v);return}
   if(act==='site-phdel'){const date=UI.siteDate||todayISO();const id=siteDiaryId(date);const d=S.site[id];const i=+btn.dataset.v;if(d&&d.photos&&d.photos[i]){const key='siteph'+id+i;if(UI.armed!==key){UI.armed=key;btn.textContent='Remove?';btn.classList.add('armed');setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},3000);return}UI.armed=null;const [gone]=d.photos.splice(i,1);if(gone&&String(gone.id||'').startsWith('pend-'))offDel('blobs',gone.id);persist('site/'+id);render()}return}
   if(act==='ms-move'){const L=msIds();const i=L.indexOf(UI.ms),j=i+(+btn.dataset.d);if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];msReorder(L);return}
