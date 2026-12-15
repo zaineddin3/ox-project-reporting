@@ -236,6 +236,12 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-time{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 64px minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.3fr);grid-template-areas:"who cat hrs task line nr";gap:6px;align-items:center}
 .site-time>*{min-width:0;width:100%}.site-time select.f{text-overflow:ellipsis}.site-linehint{font-size:12px}
 .site-time>[data-b$="|who"]{grid-area:who}.site-time>[data-b$="|hrs"]{grid-area:hrs}.site-time>[data-b$="|cat"]{grid-area:cat}.site-time>[data-b$="|tid"]{grid-area:task}.site-time>.site-line,.site-time>.site-linehint{grid-area:line}.site-time>.site-nr{grid-area:nr}
+.site-parts{grid-column:1/-1;margin:2px 0 4px 14px;padding-left:10px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.site-split-sum{margin:0;font-size:12.5px;color:var(--muted)}.site-split-sum b{color:var(--ink,inherit)}.site-split-sum.bad{color:var(--bad,#b42318);font-weight:600}
+.site-part{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.site-part>*{min-width:0;width:100%}.site-part .btn{width:auto}
+.site-addpart,.site-split{align-self:flex-start;white-space:nowrap}
+.site-nr:has(.site-sdst,.site-split){flex-wrap:wrap}.site-nr:has(.site-sdst,.site-split) .site-note{flex:1 1 160px}
+@media (max-width:700px){.site-part{grid-template-columns:80px minmax(0,1fr) auto;grid-template-areas:"h t x" "l l l"}.site-part>[data-b$="|hrs"]{grid-area:h}.site-part>[data-b$="|tid"]{grid-area:t}.site-part>.site-line,.site-part>.site-linehint{grid-area:l}.site-part>.btn{grid-area:x}.site-parts{margin-left:4px}}
 .site-nr{display:flex;gap:6px;align-items:center;min-width:0}.site-nr .site-note{flex:1;min-width:0;width:auto}.site-nr .btn{flex:none;white-space:nowrap}
 @container (max-width:980px){.site-time{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 72px;grid-template-areas:"who cat hrs" "task line line" "nr nr nr";padding:8px;border:1px solid var(--line);border-radius:10px}}
 .site-big{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1}
@@ -2964,6 +2970,9 @@ function invDupActs(oid,j){const others=ordTreeRows().filter(([k])=>k!==oid);
 function invMove(oid,j,to){if(String(to).startsWith(ISEC))return invToSec(oid,j,String(to).slice(ISEC.length));const A=S.orders[oid],B=S.orders[to];if(!A||!B||A===B||!A.inv||!A.inv[j])return;try{undoRecord()}catch(e){}
   const x=A.inv.splice(j,1)[0];B.inv=B.inv||[];B.inv.push(x);persist('orders/'+oid);persist('orders/'+to);
   for(const k of Object.keys(EXT))if(k.startsWith(oid+'_'))delete EXT[k];setSave('saved');UI.dupMsg=`Moved invoice ${x.ref||''} to ${B.poNo||'the other PO'}${B.supplier?' · '+B.supplier:''}.`;render();setTimeout(()=>goInvoice(to,B.inv.length-1,-1),0)}
+/* site diary: the split summary ("… gets the rest") follows the hours as they're typed */
+document.addEventListener('input',e=>{const b=e.target&&e.target.dataset&&e.target.dataset.b;if(!b||!/^site[tp]\|/.test(b)||!/\|hrs$/.test(b))return;const rid=b.split('|')[1].split('~')[0];
+  setTimeout(()=>{const el=document.querySelector(`[data-splitsum="${CSS.escape(rid)}"]`);const t=S.site[rid];if(el&&t&&siteParts(t).length)el.outerHTML=siteSplitSum(rid,t)},0)});
 /* Progress: the line that site diary hours with no line go on when they're submitted */
 document.addEventListener('change',e=>{const el=e.target;if(!el||!el.dataset||el.dataset.sdpick===undefined)return;const t=el.dataset.sdpick;const P=UI.sdPick||(UI.sdPick={});
   if(!el.value)delete P[t];else{const d=ensureTask(t);const n=nodeAt(d,el.value);if(!n||(n.subs&&n.subs.length))return;if(!n.id){n.id=uid('q');S.tasks[t]=d;persist('tasks/'+t)}P[t]=n.id}SDWC=null;render()});
@@ -3781,17 +3790,26 @@ const siteTid=t=>t.tid||(t.task?TASK_IDS[TASKS.indexOf(t.task)]||'':'');
    line wait under their task until a line is chosen there (UI.sdPick, the diary entry isn't changed); "Leave for later" (UI.sdSkip)
    holds a line's diary hours back from this submission */
 let SITE_OK='',SDWC=null;
+/* a person's hours split across tasks: the row's own task (and line) gets whatever's left of their total after the extra tasks
+   (t.parts: [{id,tid,task,line,hrs}]). Each part waits on Progress on its own, keyed row~part in S.info.siteSub */
+const siteParts=t=>Array.isArray(t&&t.parts)?t.parts.filter(p=>p&&p.id):[];
+const sitePartsHrs=t=>Math.round(siteParts(t).reduce((a,p)=>a+num(p.hrs),0)*100)/100;
+function siteUnits(k,t){const P=siteParts(t);if(!P.length)return [{key:k,tid:siteTid(t),line:t.line||'',hrs:num(t.hrs),t}];
+  const rest=Math.max(0,Math.round((num(t.hrs)-sitePartsHrs(t))*100)/100);
+  return [{key:k,tid:siteTid(t),line:t.line||'',hrs:rest,t},...P.map(p=>({key:k+'~'+p.id,tid:p.tid||'',line:p.line||'',hrs:num(p.hrs),t,part:p}))]}
 function sdWait(){const sub=S.info.siteSub||{},L={},byLine={},unl={},noTask={h:0,rows:[]},pick=UI.sdPick||{};
   eachLine((o,t,j,kp)=>{if(o.id)L[o.id]={o,t,j,k:kp}});
   const add=(lid,k,d,t)=>{const b=byLine[lid]||(byLine[lid]={h:0,rows:[]});b.h+=d;b.rows.push({k,d,t})};
-  for(const k in S.site){const t=S.site[k];if(!t||t.kind!=='time')continue;const h=num(t.hrs);const m=sub[k]||{};const tid=siteTid(t);
-    let lid=t.line&&L[t.line]?t.line:'';let picked='';
+  const live=new Set();
+  for(const r in S.site){const t=S.site[r];if(!t||t.kind!=='time')continue;for(const U of siteUnits(r,t)){const k=U.key;live.add(k);const h=U.hrs;const m=sub[k]||{};const tid=U.tid;
+    let lid=U.line&&L[U.line]?U.line:'';let picked='';
     if(!lid){const done=Object.keys(m).filter(x=>Math.abs(num(m[x]))>0.004&&L[x]);if(done.length===1&&!(pick[tid]&&L[pick[tid]]))lid=done[0];else if(tid&&pick[tid]&&L[pick[tid]]&&L[pick[tid]].t===tid)lid=picked=pick[tid]}
     if(!lid){const left=h-Object.values(m).reduce((a,v)=>a+num(v),0);if(Math.abs(left)<0.005)continue;
       if(tid){const b=unl[tid]||(unl[tid]={h:0,rows:[],pick:''});b.h+=left;b.rows.push({k,d:left,t})}else{noTask.h+=left;noTask.rows.push({k,d:left,t})}continue}
     for(const x in m)if(x!==lid&&L[x]&&Math.abs(num(m[x]))>0.004)add(x,k,-num(m[x]),t);
-    const d=h-num(m[lid]);if(Math.abs(d)>=0.005){add(lid,k,d,t);if(picked){const b=unl[tid]||(unl[tid]={h:0,rows:[],pick:''});b.pick=picked;b.h+=d;b.rows.push({k,d,t})}}}
-  if(SITE_OK===PID)for(const k in sub)if(!S.site[k])for(const x in sub[k])if(L[x]&&Math.abs(num(sub[k][x]))>0.004)add(x,k,-num(sub[k][x]),null);
+    const d=h-num(m[lid]);if(Math.abs(d)>=0.005){add(lid,k,d,t);if(picked){const b=unl[tid]||(unl[tid]={h:0,rows:[],pick:''});b.pick=picked;b.h+=d;b.rows.push({k,d,t})}}}}
+  /* an entry (or one of its split tasks) removed after its hours were submitted: waits as minus those hours */
+  for(const k in sub)if(!live.has(k)){const base=k.split('~')[0];if(SITE_OK===PID||S.site[base])for(const x in sub[k])if(L[x]&&Math.abs(num(sub[k][x]))>0.004)add(x,k,-num(sub[k][x]),null)}
   for(const x in byLine){byLine[x].h=Math.round(byLine[x].h*100)/100;if(Math.abs(byLine[x].h)<0.005)delete byLine[x]}
   for(const x in unl)unl[x].h=Math.round(unl[x].h*100)/100;noTask.h=Math.round(noTask.h*100)/100;
   return {byLine,unl,noTask,L}}
@@ -3809,20 +3827,30 @@ function sdChip(o,ro){if(!o||!o.id)return '';const w=sdW().byLine[o.id];if(!w)re
 /* site diary hours booked to a task with no line: choose the line they go on when submitted */
 function sdUnlBox(t,ro){const u=sdW().unl[t];if(!u||Math.abs(u.h)<0.005)return '';const ti=TASK_IDS.indexOf(t);const N=taskNodes(t);const cur=u.pick?N.find(x=>x.n.id===u.pick):null;
   return `<div class="pg-sdunl" role="note" title="${esc(sdTip(u.rows))}"><span>${cur?`${fmtH(u.h)} h in the site diary for ${esc(TASKS[ti])} with no line (${esc(sdWhen(u.rows))}) go on <b>${esc(nodeLabel(cur.n))}</b> when you submit. Change the line:`:`${fmtH(u.h)} h in the site diary for ${esc(TASKS[ti])} aren’t on a line (${esc(sdWhen(u.rows))}). Choose a line to include them when you submit:`}</span>
-    ${ro?'':`<select class="f" data-sdpick="${t}" aria-label="Line for ${esc(TASKS[ti])} site diary hours with no line"><option value="">Choose a line</option>${N.map(x=>`<option value="${esc(x.path)}"${x.leaf?'':' disabled'}${cur&&cur.path===x.path?' selected':''}>${'\u00a0\u00a0'.repeat(x.depth)}${x.depth?'↳ ':''}${esc(nodeLabel(x.n))}${x.par?' ('+esc(nodeLabel(x.par))+')':''}${x.leaf?'':' · split, choose a sub-line'}</option>`).join('')}</select>`}</div>`}
+    ${ro?'':`<select class="f" data-sdpick="${t}" aria-label="Line for ${esc(TASKS[ti])} site diary hours with no line"><option value="">Choose a line</option>${lineOpts(t,cur?cur.path:'')}</select>`}</div>`}
 /* site diary hours to submit in one task (on its lines, and with no line yet) */
 function sdTask(t){const W=sdW();let h=0;for(const x in W.byLine)if(W.L[x]&&W.L[x].t===t&&!sdSkip().has(x))h+=W.byLine[x].h;const u=W.unl[t];return {h:Math.round(h*100)/100,unl:u&&!u.pick?u.h:0}}
 /* a diary hours row's state on the Progress tab, shown on the row */
-function sdRowNote(id,t){const h=num(t.hrs);const m=(S.info.siteSub||{})[id]||{};const done=Math.round(Object.values(m).reduce((a,v)=>a+num(v),0)*100)/100;
+function sdRowNote(id,t){const U=siteUnits(id,t);const h=U.reduce((a,u)=>a+u.hrs,0);const SS=S.info.siteSub||{};
+  const done=Math.round(Object.keys(SS).filter(k=>k===id||k.startsWith(id+'~')).reduce((a,k)=>a+Object.values(SS[k]).reduce((b,v)=>b+num(v),0),0)*100)/100;
   if(!h&&!done)return '';if(Math.abs(h-done)<0.005)return '<span class="site-sdst ok">✓ Submitted on Progress</span>';
-  if(!siteTid(t))return '<span class="site-sdst">Pick a task to send these hours to Progress</span>';
+  if(U.some(u=>u.hrs&&!u.tid))return `<span class="site-sdst">Pick a task${U.length>1?' for each part':''} to send these hours to Progress</span>`;
   return `<span class="site-sdst">${done?`${fmtH(done)} h submitted · ${h-done<0?'−':''}${fmtH(Math.abs(h-done))} h waiting on Progress`:'Waiting to be submitted on Progress'}</span>`}
 /* every line in a task with its sub-lines and splits, in order */
 function taskNodes(tid){const out=[];const w=(n,path,depth,par)=>{const leaf=!(n.subs&&n.subs.length);out.push({n,path,depth,leaf,par});if(!leaf)n.subs.forEach((c,i)=>w(c,path+'.'+i,depth+1,n))};taskDoc(tid).items.forEach((it,i)=>w(it,String(i),0));return out}
 const nodeLabel=n=>[n.wbs,n.desc||n.name].filter(Boolean).join(' ').trim()||'Unnamed line';
-function lineSelect(id,t){const tid=siteTid(t);if(!tid)return '<span class="hint site-linehint">Pick a task to choose a line</span>';const N=taskNodes(tid);
-  if(!N.length)return '<span class="hint site-linehint">This task has no lines yet</span>';const cur=t.line||'';const curNode=N.find(x=>x.n.id&&x.n.id===cur);
-  return `<select class="f site-line" id="sitet_${id}_line" data-b="sitet|${id}|lineSel" aria-label="Line or sub-line"><option value=""${cur?'':' selected'}>Whole task (no line)</option>${N.map(x=>`<option value="${esc(x.path)}"${x.leaf?'':' disabled'}${curNode&&curNode.path===x.path?' selected':''}>${'\u00a0\u00a0'.repeat(x.depth)}${x.depth?'↳ ':''}${esc(nodeLabel(x.n))}${x.par?' ('+esc(nodeLabel(x.par))+')':''}${x.leaf?'':' · split, choose a sub-line'}</option>`).join('')}${cur&&!curNode?'<option value="" selected>Line no longer exists</option>':''}</select>`}
+/* a task's lines and sub-lines for a picker, grouped by section (Section › Line › Sub-line); split lines can't be picked themselves */
+function lineOpts(tid,curPath){const d=taskDoc(tid);const N=taskNodes(tid);const S2=(d.sections||[]).filter(x=>x&&x.id);const top=N.filter(x=>!x.depth);
+  const opt=x=>`<option value="${esc(x.path)}"${x.leaf?'':' disabled'}${curPath===x.path?' selected':''}>${'\u00a0\u00a0\u00a0'.repeat(x.depth)}${x.depth&&x.par?esc(nodeLabel(x.par))+' › ':''}${esc(nodeLabel(x.n))}${x.leaf?'':' · split, choose below'}</option>`;
+  const under=root=>N.filter(x=>x.path===root.path||x.path.startsWith(root.path+'.')).map(opt).join('');
+  if(S2.length<2)return top.map(under).join('');
+  const known=new Set(S2.map(x=>x.id));let h=S2.map(sc=>{const T=top.filter(x=>x.n.sec===sc.id);return T.length?`<optgroup label="${esc(sc.name||'Section')}">${T.map(under).join('')}</optgroup>`:''}).join('');
+  const rest=top.filter(x=>!known.has(x.n.sec));if(rest.length)h+=`<optgroup label="Other lines">${rest.map(under).join('')}</optgroup>`;return h}
+/* the line picker for a diary hours row, or for one of the extra tasks its hours are split across */
+function lineSelectFor(domId,bind,tid,cur){if(!tid)return '<span class="hint site-linehint">Pick a task to choose a line</span>';const N=taskNodes(tid);
+  if(!N.length)return '<span class="hint site-linehint">This task has no lines yet</span>';const curNode=cur?N.find(x=>x.n.id&&x.n.id===cur):null;
+  return `<select class="f site-line" id="${domId}" data-b="${bind}" aria-label="Line or sub-line"><option value=""${cur?'':' selected'}>Whole task (no line)</option>${lineOpts(tid,curNode?curNode.path:'')}${cur&&!curNode?'<option value="" selected>Line no longer exists</option>':''}</select>`}
+function lineSelect(id,t){return lineSelectFor('sitet_'+id+'_line','sitet|'+id+'|lineSel',siteTid(t),t.line||'')}
 const SITE_WX=[['fine','☀️ Fine'],['cloudy','☁️ Cloudy'],['rain','🌧️ Rain'],['wind','💨 Windy'],['hot','🔥 Hot'],['storm','⛈️ Storm']];
 const SITE_CAT=[['ox','Oxford / subcontractor'],['hire','Labour hire'],['pm','Project management']];
 const siteMe=()=>({email:(window.__me&&window.__me.email)||'',name:(window.__me&&window.__me.name)||''});
@@ -4412,7 +4440,7 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
       <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="Hours" aria-label="Hours">
       ${sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelect(id,t)}
-      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${sdRowNote(id,t)}${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
+      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${sdRowNote(id,t)}${siteParts(t).length?'':`<button class="btn ghost site-split" data-act="site-split" data-v="${esc(id)}" title="This person worked on more than one task: split their hours">+ Split across tasks</button>`}${delBtn('site',id,'','Remove')}</div>${siteSplitHtml(id,t)}</div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary site-add" data-act="site-add-time">+ Add hours</button>${prev&&!T.length?`<button class="btn" data-act="site-copy" data-v="${esc(prev)}">Copy crew from ${esc(fmtDate(prev))}</button>`:''}</div>
     <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line). The hours then wait on that line in the Progress tab, and are added to hours spent in Labour & tasks when they’re submitted there. Lines that are split need a sub-line.</p>
     <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet&&R.hireSet?'':` (${R.oxSet||R.hireSet?'blank one uses ':''}the current labour rate, ${esc(siteLabRate()[1])}; set your own under Rates)`}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
@@ -4432,9 +4460,23 @@ const SPX={open:false,from:'',to:'',photos:true,err:''};
 const spTxt=s=>String(s??'').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ–—‘’“”•…€]/gu,'').replace(/[ \t]+([.,;:!?])/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/[ \t]+\n/g,'\n').trim();
 const spWx=v=>spTxt((SITE_WX.find(w=>w[0]===v)||['',''])[1]);
 const spCat=v=>(SITE_CAT.find(c=>c[0]===(v||'ox'))||SITE_CAT[0])[1];
-function spLine(t){const tid=siteTid(t);if(!tid)return '';const i=TASK_IDS.indexOf(tid);const task=i>=0?TASKS[i]:'';let line='';
-  if(t.line){const x=taskNodes(tid).find(x=>x.n.id&&x.n.id===t.line);line=x?nodeLabel(x.n)+(x.par?' ('+nodeLabel(x.par)+')':''):'line no longer there'}
+function spTaskLine(tid,ln){if(!tid)return '';const i=TASK_IDS.indexOf(tid);const task=i>=0?TASKS[i]:'';let line='';
+  if(ln){const x=taskNodes(tid).find(x=>x.n.id&&x.n.id===ln);line=x?nodeLabel(x.n)+(x.par?' ('+nodeLabel(x.par)+')':''):'line no longer there'}
   return [task,line].filter(Boolean).join(' · ')}
+function spLine(t){const P=siteParts(t);if(!P.length)return spTaskLine(siteTid(t),t.line);
+  return siteUnits('x',t).map(u=>`${spTaskLine(u.tid,u.line)||'no task'} (${fmtH(u.hrs)} h)`).join('; ')}
+/* a person's hours split across tasks, under their row in the site diary: the row's own task gets the rest */
+function siteSplitSum(id,t){const P=siteParts(t);const tot=num(t.hrs),ex=sitePartsHrs(t),rest=Math.round((tot-ex)*100)/100;const ti=TASK_IDS.indexOf(siteTid(t));
+  const first=ti>=0?TASKS[ti]:'The first task';const over=rest<-0.004;
+  return `<p class="site-split-sum${over?' bad':''}" data-splitsum="${esc(id)}">${over?`The extra tasks add up to ${fmtH(ex)} h, more than the ${fmtH(tot)} h total. Change the total or the hours below.`:`${esc(first)} gets the rest: <b>${fmtH(Math.max(0,rest))} h</b> · split ${[Math.max(0,rest),...P.map(p=>num(p.hrs))].map(fmtH).join(' + ')} = ${fmtH(tot)} h`}</p>`}
+function siteSplitHtml(id,t){const P=siteParts(t);if(!P.length)return '';const ti=TASK_IDS.indexOf(siteTid(t));const first=ti>=0?TASKS[ti]:'the first task';
+  return `<div class="site-parts">${siteSplitSum(id,t)}
+    ${P.map(p=>{const kb='sitep|'+id+'~'+p.id+'|';const dom='sitep_'+id+'_'+p.id;return `<div class="site-part">
+      <input class="f num" id="${dom}_hrs" data-b="${kb}hrs" inputmode="decimal" value="${esc(p.hrs||'')}" placeholder="Hours" aria-label="Hours on this task">
+      ${sel(kb+'tid',p.tid||'',[['','Task'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
+      ${lineSelectFor(dom+'_line',kb+'lineSel',p.tid||'',p.line||'')}
+      <button class="btn ghost site-delpart" data-act="site-delpart" data-v="${esc(id+'~'+p.id)}" aria-label="Remove this task" title="Remove this task (its hours go back to ${esc(first)})">✕</button></div>`}).join('')}
+    <button class="btn ghost site-addpart" data-act="site-addpart" data-v="${esc(id)}">+ Add another task</button></div>`}
 /* what the PDF covers to start with: the day shown, the timesheet's week, or the last 7 days */
 function spDefaults(){const tab=UI.siteTab||'day';const t=todayISO();
   if(tab==='day'){const d=UI.siteDate||t;return [d,d]}
@@ -9030,6 +9072,11 @@ function apply(parts,v){
     if(b==='tid'){t.tid=v;t.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';t.line=''}
     else if(b==='lineSel'){const tid=siteTid(t);if(!v||!tid){t.line=''}else{const d=ensureTask(tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+tid)}t.line=n.id}}
     else t[b]=v;persist('site/'+a);return}
+  if(kind==='sitep'){const [rid,pid]=String(a).split('~');let t=S.site[rid];if(!t&&latest['site/'+rid]&&!deleted.has('site/'+rid))t=S.site[rid]=clone(latest['site/'+rid]);if(!t)return;
+    const pp=siteParts(t).find(x=>x.id===pid);if(!pp)return;
+    if(b==='tid'){pp.tid=v;pp.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';pp.line=''}
+    else if(b==='lineSel'){if(!v||!pp.tid)pp.line='';else{const d=ensureTask(pp.tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+pp.tid)}pp.line=n.id}}
+    else if(b==='hrs')pp.hrs=v;else return;persist('site/'+rid);return}
   if(kind==='sites'){S.site.settings=S.site.settings||{kind:'settings'};S.site.settings[a]=v;persist('site/settings');return}
   if(kind==='pc'){claimDoc().hdr[a]=v;persist('project/claim');return}
   if(kind==='pcret'){claimDoc().retMax=v;persist('project/claim');return}
@@ -9183,7 +9230,10 @@ document.addEventListener('click',async e=>{
       .catch(e=>{DP.busy='';DP.err=e.message;render()});return}
   if(act==='dp-unlink'){if(!DP.arm){DP.arm=true;render();return}DP.arm=false;dpCall({action:'unlink'}).then(()=>{DP.st[PID]={linked:false};delete DP.ev[PID];DP.edit=false;DP.info=null;DP.msg='Dashpivot unlinked from this project.';render()}).catch(e=>{DP.err=e.message;render()});return}
   if(act==='site-add-time'){const date=UI.siteDate||todayISO();const id=uid('t');const me=siteMe();S.site[id]={kind:'time',date,who:'',cat:'ox',hrs:'',task:'',note:'',by:me.email,created:Date.now()};persist('site/'+id);render();setTimeout(()=>{const el=document.getElementById('sitet_'+id+'_who');if(el){el.focus();el.scrollIntoView({block:'center'})}},50);return}
-  if(act==='site-copy'){const date=UI.siteDate||todayISO();const me=siteMe();let n=0;for(const [,t] of siteTimes(btn.dataset.v)){const id=uid('t');S.site[id]={kind:'time',date,who:t.who||'',cat:t.cat||'ox',hrs:t.hrs||'',task:t.task||'',tid:siteTid(t),line:t.line||'',note:'',by:me.email,created:Date.now()+n++};persist('site/'+id)}render();return}
+  if(act==='site-split'||act==='site-addpart'){const id=btn.dataset.v;const t=S.site[id];if(!t)return;const pid=uid('p');t.parts=[...siteParts(t),{id:pid,tid:'',task:'',line:'',hrs:''}];persist('site/'+id);render();
+    setTimeout(()=>{const el=document.getElementById('sitep_'+id+'_'+pid+'_hrs');if(el)el.focus()},40);return}
+  if(act==='site-delpart'){const [id,pid]=String(btn.dataset.v).split('~');const t=S.site[id];if(!t)return;const L=siteParts(t).filter(x=>x.id!==pid);if(L.length)t.parts=L;else delete t.parts;persist('site/'+id);render();return}
+  if(act==='site-copy'){const date=UI.siteDate||todayISO();const me=siteMe();let n=0;for(const [,t] of siteTimes(btn.dataset.v)){const id=uid('t');S.site[id]={kind:'time',date,who:t.who||'',cat:t.cat||'ox',hrs:t.hrs||'',task:t.task||'',tid:siteTid(t),line:t.line||'',...(siteParts(t).length?{parts:siteParts(t).map(x=>({...x,id:uid('p')}))}:{}),note:'',by:me.email,created:Date.now()+n++};persist('site/'+id)}render();return}
   if(act==='site-ph'){sitePhotoView(btn.dataset.v);return}
   if(act==='site-phdel'){const date=UI.siteDate||todayISO();const id=siteDiaryId(date);const d=S.site[id];const i=+btn.dataset.v;if(d&&d.photos&&d.photos[i]){const key='siteph'+id+i;if(UI.armed!==key){UI.armed=key;btn.textContent='Remove?';btn.classList.add('armed');setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},3000);return}UI.armed=null;const [gone]=d.photos.splice(i,1);if(gone&&String(gone.id||'').startsWith('pend-'))offDel('blobs',gone.id);persist('site/'+id);render()}return}
   if(act==='ms-move'){const L=msIds();const i=L.indexOf(UI.ms),j=i+(+btn.dataset.d);if(i<0||j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];msReorder(L);return}
