@@ -1,7 +1,7 @@
 /* Builds a copy of an invoice PDF with the price checks drawn on it: boxes round changed lines and notes in a widened right margin.
    The original pages are kept as they are; only marks are added. Browser: window.MarkPdf. Node: module.exports. */
 (function (root) {
-  async function build(PDFLib, bytes, marks, stamp) {
+  async function build(PDFLib, bytes, marks, stamp, po) {
     const { PDFDocument, rgb, StandardFonts } = PDFLib;
     const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
     const font = await doc.embedFont(StandardFonts.HelveticaBold), thin = await doc.embedFont(StandardFonts.Helvetica);
@@ -41,10 +41,11 @@
         floor = top - 8 - head.length * 12 - sub.length * 10 - 10;
       }
     });
+    if (po && po.po) await poBox(PDFLib, doc, po);
     return doc.save();
   }
   /* Adds a green band above the first page: APPROVED, who, when, and the PM's comment. The page itself is not covered. */
-  async function approve(PDFLib, bytes, line, comment) {
+  async function approve(PDFLib, bytes, line, comment, po) {
     const { PDFDocument, rgb, StandardFonts } = PDFLib;
     const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
     const bold = await doc.embedFont(StandardFonts.HelveticaBold), thin = await doc.embedFont(StandardFonts.Helvetica);
@@ -63,7 +64,22 @@
       if (c.length < clean('Comment: ' + comment).length) c = c.slice(0, -1) + '...';
       page.drawText(c, { x: mb.x + 12, y: top + 10, size: 9, font: thin, color: rgb(0.2, 0.25, 0.3) });
     }
+    if (po && po.po) await poBox(PDFLib, doc, po);
     return doc.save();
+  }
+  /* A blue "Oxford PO" box in the top-right corner of page 1, on top of the invoice. */
+  async function poBox(PDFLib, doc, po) {
+    const { rgb, StandardFonts } = PDFLib;
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold), thin = await doc.embedFont(StandardFonts.Helvetica);
+    const clean = s => String(s || '').replace(/[^\x20-\x7e]/g, '').trim();
+    const page = doc.getPages()[0], mb = page.getCropBox ? page.getCropBox() : page.getMediaBox(), B = rgb(0.11, 0.31, 0.57);
+    const t1 = 'OXFORD PO', t2 = clean(po.po), t3 = po.job ? 'Job ' + clean(po.job) : '';
+    const w = Math.max(bold.widthOfTextAtSize(t2, 15), thin.widthOfTextAtSize(t1, 8), thin.widthOfTextAtSize(t3, 8)) + 20, h = t3 ? 44 : 34;
+    const x = mb.x + mb.width - w - 12, y = mb.y + mb.height - h - 12;
+    page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1), opacity: 0.92, borderColor: B, borderWidth: 1.6 });
+    page.drawText(t1, { x: x + (w - thin.widthOfTextAtSize(t1, 8)) / 2, y: y + h - 11, size: 8, font: thin, color: B });
+    page.drawText(t2, { x: x + (w - bold.widthOfTextAtSize(t2, 15)) / 2, y: y + h - 27, size: 15, font: bold, color: B });
+    if (t3) page.drawText(t3, { x: x + (w - thin.widthOfTextAtSize(t3, 8)) / 2, y: y + 6, size: 8, font: thin, color: B });
   }
   const api = { build, approve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MarkPdf = api;

@@ -1,6 +1,6 @@
 {
- "v": "a4c1782-1ba283",
- "sha": "a4c1782343681da95e6d18b60dcc18cf3a937ef1",
- "date": "2026-12-14T16:22:13+11:00",
- "subject": "Admin: invoices waiting over 48 hours for a PM, with a one-click reminder email per PM"
+ "v": "be35276-1ba283",
+ "sha": "be35276b74f6e3e414f5e906dfefe110b31b61f2",
+ "date": "2026-12-15T16:22:46+11:00",
+ "subject": "One-time check fills in PO numbers from invoices already in the app (approved and archived too)"
 }
