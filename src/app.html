@@ -187,6 +187,9 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-ph figure .tag{position:absolute;left:4px;bottom:4px;font-size:10px}.site-phx{position:absolute;top:2px;right:2px;padding:2px 7px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
 .site-phadd{width:104px;height:104px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-size:12.5px;color:var(--muted)}.site-phadd span{font-size:26px}
 .site-other{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px}.site-other p{margin:4px 0}
+.site-oths{display:contents}.site-oth{box-shadow:inset 3px 0 0 var(--accent)}.site-oth-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.site-oth-h h3{margin:0}.site-oth-m{margin:8px 0 0;font-weight:500}
+.site-oth-t{margin:0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.5}
+.site-by{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}.site-by.blank{color:var(--warn);white-space:normal}
 .site-times{display:flex;flex-direction:column;gap:8px}.site-card{container-type:inline-size}
 .dp-card .dp-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dp-sum{margin:0 0 8px}
 .ts-tbl{width:100%;border-collapse:collapse;font-size:13px}.ts-tbl th,.ts-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ts-tbl th{text-align:left;font-weight:600}
@@ -3724,7 +3727,7 @@ function photoSrc(id){if(PHURL[id])return PHURL[id].url||'';PHURL[id]={};(async(
 async function siteShrink(file){try{const url=URL.createObjectURL(file);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
     const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return b||file}catch(e){return file}}
-function siteDiaryDoc(date){const id=siteDiaryId(date);if(!S.site[id]){const me=siteMe();S.site[id]={kind:'diary',date,by:me.email,byName:me.name,created:Date.now(),weather:'',onsite:'',work:'',issues:'',photos:[]}}return [id,S.site[id]]}
+function siteDiaryDoc(date){const id=siteDiaryId(date);if(!S.site[id]&&latest['site/'+id]&&!deleted.has('site/'+id))S.site[id]=clone(latest['site/'+id]);if(!S.site[id]){const me=siteMe();S.site[id]={kind:'diary',date,by:me.email,byName:me.name,created:Date.now(),weather:'',onsite:'',work:'',issues:'',photos:[]}}return [id,S.site[id]]}
 async function sitePhotos(files){if(!assets&&!HOSTED){UI.siteMsg='Photos can be added from the website or the desktop app.';render();return}const date=UI.siteDate||todayISO();const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!list.length)return;
   const [id,d]=siteDiaryDoc(date);d.photos=d.photos||[];UI.siteMsg='Adding '+list.length+' photo'+(list.length===1?'':'s')+'…';render();let queued=0,bad=0;
   for(const f of list){const b=await siteShrink(f);const name=(f.name||'photo').replace(/\.[^.]+$/,'')+'.jpg';const file=new File([b],name,{type:'image/jpeg'});
@@ -4247,12 +4250,26 @@ async function tsXlsx(){try{const mon=UI.tsWeek||tsLastWeek();const W=tsBuild(mo
   await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
 function dpFill(){const p=document.getElementById('dp_pass');if(p&&DP.form.pass&&!p.value)p.value=DP.form.pass}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.dpf)DP.form[t.dataset.dpf]=t.value},true);
+/* a person's name for a diary entry or an hours row: their saved name, else the team list, else their email */
+function siteWho(o){const e=String(o&&o.by||'').toLowerCase();if(o&&o.byName)return o.byName;if(!e)return 'Someone';const u=((typeof TEAM!=='undefined'&&TEAM)||[]).find(u=>u&&String(u.email||'').toLowerCase()===e);if(u&&u.name)return u.name;
+  const d=Object.values(S.site).find(x=>x&&x.kind==='diary'&&x.byName&&String(x.by||'').toLowerCase()===e);if(d)return d.byName;const me=siteMe();if(me.name&&String(me.email||'').toLowerCase()===e)return me.name;return e.split('@')[0]}
+/* someone else's diary entry for the day, in full and read only (it is theirs: each person keeps their own entry for the day) */
+function siteOthCard([id,o]){const nm=siteWho(o);const wx=o.weather?(SITE_WX.find(w=>w[0]===o.weather)||['',''])[1]:'';const on=String(o.onsite??'').trim();const wk=String(o.work||'').trim(),is=String(o.issues||'').trim();const ph=o.photos||[];
+  const meta=[wx,on?on+' on site':''].filter(Boolean);
+  return `<div class="panel site-card site-oth" data-oth="${esc(id)}"><div class="site-oth-h"><h3>${esc(nm)}’s diary</h3><span class="hint">Written by ${esc(nm)}. Only they can change it.</span></div>
+    ${meta.length?`<p class="site-oth-m">${esc(meta.join(' · '))}</p>`:''}
+    ${wk?`<div class="site-lbl">Work done today</div><p class="site-oth-t">${esc(wk)}</p>`:''}
+    ${is?`<div class="site-lbl">Delays, issues or instructions</div><p class="site-oth-t">${esc(is)}</p>`:''}
+    ${ph.length?`<div class="site-lbl">Photos <span class="hint">(${ph.length})</span></div><div class="site-ph">${ph.map((p,i)=>`<button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}" aria-label="Open ${esc(nm)}’s photo ${i+1}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt="${esc(nm)}’s site photo ${i+1}"></button>`).join('')}</div>`:''}
+    ${!meta.length&&!wk&&!is&&!ph.length?'<p class="hint" style="margin:0">Nothing written yet.</p>':''}</div>`}
 function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return s&&s.linked?(dpEvents(date),dpDay(date)):null}catch(e){return null}})();const me=siteMe();const myId=siteDiaryId(date);const mine=S.site[myId]||{};const others=siteDiaries(date).filter(([id])=>id!==myId);
+  /* entries in the order they were started: someone who wrote before you shows above your own entry, later ones below */
+  const myAt=S.site[myId]&&S.site[myId].created||Infinity;const othA=others.filter(([,o])=>(o.created||0)<myAt),othB=others.filter(([,o])=>(o.created||0)>=myAt);
   const k='sited|'+date+'|';const T=siteTimes(date);const R=siteRates();let dh=0,dc=0;for(const [,t] of T){const h=num(t.hrs);dh+=h;dc+=t.cat==='hire'?h*R.hire:t.cat==='pm'?0:h*R.ox}
   const names=[...new Set([...siteTimes().map(([,t])=>t.who).filter(Boolean),...((typeof TEAM!=='undefined'&&TEAM)||[]).map(u=>u.name).filter(Boolean)])].sort();
   const prev=(()=>{const ds=[...new Set(siteTimes().map(([,t])=>t.date))].filter(x=>x&&x<date).sort();return ds[ds.length-1]||''})();
   const ph=(mine.photos||[]);
-  return `${dpTile(date)}<div class="panel site-card"><h3>Daily diary</h3><p class="hint" style="margin:2px 0 10px">${esc(me.name||me.email||'Your')} entry for ${esc(fmtDate(date))}. Saves as you type.</p>
+  return `${dpTile(date)}<div class="site-oths" data-live="otha">${othA.map(siteOthCard).join('')}</div><div class="panel site-card"><h3>${others.length?'Your diary':'Daily diary'}</h3><p class="hint" style="margin:2px 0 10px">${esc(me.name||me.email||'Your')} entry for ${esc(fmtDate(date))}. Saves as you type.${others.length?` Everyone keeps their own entry for the day: ${esc(others.map(([,o])=>siteWho(o)).join(', '))} ${others.length===1?'has':'have'} one too.`:''}</p>
     <div class="site-lbl">Weather</div><div class="site-wx">${SITE_WX.map(([v,l])=>`<button class="seg-b${mine.weather===v?' on':''}" data-act="site-wx" data-v="${v}" aria-pressed="${mine.weather===v}">${l}</button>`).join('')}</div>
     ${(()=>{const HC=DPD?dpHeadcount(date):null;const typed=String(mine.onsite??'').trim()!=='';
       const note=!HC?'':HC.early?`<p class="hint site-hc">People on site is everyone signed in on Dashpivot by 7:15 am: pull from Dashpivot after 7:15 am to fill it in${HC.all?` (${HC.all} signed in so far)`:''}.</p>`
@@ -4264,17 +4281,17 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
     <div class="site-ph">${ph.map((p,i)=>`<figure><button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}" aria-label="Open photo ${i+1}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt="Site photo ${i+1}"></button>${p.pending?'<span class="tag warn">Waiting to upload</span>':''}<button class="btn ghost site-phx" data-act="site-phdel" data-v="${i}" aria-label="Remove photo ${i+1}">✕</button></figure>`).join('')}
       ${assets||HOSTED?`<label class="site-phadd" for="site_camera"><span>📷</span>Take photo</label><input type="file" id="site_camera" data-sitephoto="1" accept="image/*" capture="environment" hidden><label class="site-phadd" for="site_photo"><span>🖼️</span>Choose photos</label><input type="file" id="site_photo" data-sitephoto="1" accept="image/*" multiple hidden>`:'<p class="hint" style="margin:0">Add photos from the website or desktop app (or the app on your phone).</p>'}</div>
     ${UI.siteMsg?`<p class="hint" style="margin:8px 0 0">${esc(UI.siteMsg)}</p>`:''}
-    ${others.map(([,o])=>`<div class="site-other"><b>${esc(o.byName||o.by||'Someone')}</b>${o.weather?' · '+esc((SITE_WX.find(w=>w[0]===o.weather)||['',''])[1]):''}${o.onsite?' · '+esc(o.onsite)+' on site':''}${o.work?`<p>${esc(o.work)}</p>`:''}${o.issues?`<p class="hint">${esc(o.issues)}</p>`:''}${(o.photos||[]).length?`<div class="site-ph sm">${o.photos.map(p=>`<button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt=""></button>`).join('')}</div>`:''}</div>`).join('')}
-  </div>
-  <div class="panel site-card"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}. They go into the labour cost log and cost to complete.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
+  </div><div class="site-oths" data-live="othb">${othB.map(siteOthCard).join('')}</div>
+  <div class="panel site-card" data-live="hours"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}. They go into the labour cost log and cost to complete.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
     <datalist id="site_names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="site-times">${T.map(([id,t])=>{const kk='sitet|'+id+'|';const nos=DPD&&String(t.who||'').trim()&&DPD.nameOf[id]==='';return `<div class="site-time${nos?' dp-nosign':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
+    <div class="site-times">${T.map(([id,t])=>{const kk='sitet|'+id+'|';const nos=DPD&&String(t.who||'').trim()&&DPD.nameOf[id]==='';const blank=!String(t.who||'').trim()&&!String(t.hrs||'').trim();const byO=t.by&&String(t.by).toLowerCase()!==String(me.email||'').toLowerCase()?siteWho({by:t.by}):'';
+      const byNote=byO||blank?`<span class="site-by${blank?' blank':''}">${blank?(byO?`${esc(byO)} added this row: no name or hours yet`:'No name or hours yet'):`Added by ${esc(byO)}`}</span>`:'';return `<div class="site-time${nos?' dp-nosign':''}${blank?' site-blank':''}"${nos?' title="No Dashpivot sign in for this name on this day"':''}>
       <input class="f" id="sitet_${id}_who" data-b="${kk}who" list="site_names" value="${esc(t.who||'')}" placeholder="Name" aria-label="Name" autocomplete="off">
       ${sel(kk+'cat',t.cat||'ox',SITE_CAT,{label:'Type'})}
       <input class="f num" id="sitet_${id}_hrs" data-b="${kk}hrs" inputmode="decimal" value="${esc(t.hrs||'')}" placeholder="Hours" aria-label="Hours">
       ${sel(kk+'tid',siteTid(t),[['','Task (optional)'],...TASK_IDS.map((x,i)=>[x,String(i+1).padStart(3,'0')+' · '+TASKS[i]])],{label:'Task'})}
       ${lineSelect(id,t)}
-      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
+      <div class="site-nr"><input class="f site-note" id="sitet_${id}_note" data-b="${kk}note" value="${esc(t.note||'')}" placeholder="Note" aria-label="Note">${byNote}${delBtn('site',id,'','Remove')}</div></div>`}).join('')||'<p class="hint" style="margin:0">No hours yet for this day.</p>'}</div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary site-add" data-act="site-add-time">+ Add hours</button>${prev&&!T.length?`<button class="btn" data-act="site-copy" data-v="${esc(prev)}">Copy crew from ${esc(fmtDate(prev))}</button>`:''}</div>
     <p class="hint" style="margin:8px 0 0">Choose a task and line (or sub-line) to add the hours to that line’s spent hours in Labour & tasks and Progress. Lines that are split need a sub-line.</p>
     <p class="hint" style="margin:6px 0 0">Costed at ${money2(R.ox)}/h for Oxford / subcontractor and ${money2(R.hire)}/h for labour hire${R.oxSet&&R.hireSet?'':` (${R.oxSet||R.hireSet?'blank one uses ':''}the current labour rate, ${esc(siteLabRate()[1])}; set your own under Rates)`}. Project management hours are counted but not costed, as in the labour cost log.</p></div>
@@ -4404,6 +4421,11 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.
   if(PDFV){e.preventDefault();if(PDFV.pages&&PDFV.pages.length)pvPrint(PDFV);else PDFV.autoPrint=true;return}
   if(UI.view!=='site')return;e.preventDefault();const [f,t]=SPX.open&&SPX.from&&SPX.to?[SPX.from,SPX.to]:spDefaults();const o={from:f<=t?f:t,to:f<=t?t:f,photos:SPX.photos!==false};
   pdfView((msg,me)=>spPdfBlob(o,msg,me),spPdfName(o),'Couldn’t make the PDF: ',{print:true})});
+/* the Today page while a box is being typed in on a phone: refresh the parts you aren't typing in (other people's entries, the hours) */
+function siteLive(){if(UI.view!=='site'||(UI.siteTab||'day')!=='day'||!viewEl)return;const L=viewEl.querySelectorAll('[data-live]');if(!L.length)return;
+  const tmp=document.createElement('div');tmp.innerHTML=siteDayHtml(UI.siteDate||todayISO());const ro=roView();
+  for(const el of L){if(el.contains(document.activeElement))continue;const nx=tmp.querySelector(`[data-live="${el.dataset.live}"]`);if(!nx||nx.innerHTML===el.innerHTML)continue;el.innerHTML=nx.innerHTML;
+    if(ro)el.querySelectorAll('input[data-b],select[data-b],textarea[data-b]').forEach(x=>x.disabled=true)}}
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours flow into the labour cost log and cost to complete.')}${off}
@@ -7488,7 +7510,7 @@ document.addEventListener('pointerup',()=>{if(viewEl.querySelector('textarea[sty
 function render(){
   if(RD&&RD.on){RD.held=true;return}/* not while a row is being dragged: it redraws when you let go */
   if(isDateBox(document.activeElement)){DATE_HOLD=true;return}
-  if(isTypeBox(document.activeElement)){TYPE_HOLD=true;return}
+  if(isTypeBox(document.activeElement)){TYPE_HOLD=true;try{siteLive()}catch(e){}return}
   TYPE_HOLD=false;
   if(nbIn(document.activeElement)||window.__nbInking){NB_HOLD=true;return}try{nbSaveNow()}catch(e){}
   syncTasks();
@@ -8740,7 +8762,7 @@ function apply(parts,v){
   if(kind==='proc'){if(S.procs[a]){S.procs[a][b]=v;persist('procurement/'+a)}return}
   if(kind==='llog'){const r=S.llog.rows[+a];if(r){r[b]=v;if(b==='date'&&v)r.wend=isoAddDays(v,6);if(b==='wend'&&v&&!r.date)r.date=isoAddDays(v,-6);persist('project/labourlog');if(b==='date'||b==='wend'){UI.llogEdit=+a;render();if(isDateBox(document.activeElement))try{llogLive(+a)}catch(e){}}}return}
   if(kind==='sited'){const [id,d]=siteDiaryDoc(a);d[b]=v;persist('site/'+id);return}
-  if(kind==='sitet'){const t=S.site[a];if(!t)return;
+  if(kind==='sitet'){let t=S.site[a];if(!t&&latest['site/'+a]&&!deleted.has('site/'+a))t=S.site[a]=clone(latest['site/'+a]);if(!t)return;
     if(b==='tid'){t.tid=v;t.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';t.line=''}
     else if(b==='lineSel'){const tid=siteTid(t);if(!v||!tid){t.line=''}else{const d=ensureTask(tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+tid)}t.line=n.id}}
     else t[b]=v;persist('site/'+a);return}
@@ -10318,6 +10340,7 @@ const offPut=(st,k,v)=>offTx(st,'readwrite',o=>o.put(v,k)).catch(()=>{});
 const offDel=(st,k)=>offTx(st,'readwrite',o=>o.delete(k)).catch(()=>{});
 const offVals=st=>offTx(st,'readonly',o=>o.getAll()).catch(()=>[]);
 const offBlobPut=(k,b)=>offPut('blobs',k,b),offBlobGet=k=>offGet('blobs',k);
+function offIsAuth(e){if(!e)return false;const m=String(e.message||e.details||e.msg||e.error_description||'')+' '+String(e.code||'');return e.status===401||/\bPGRST30[0-3]\b|JWT|jwt|token (is )?expired|invalid claim|not authenticated|refresh token/i.test(m)}
 function offIsNet(e){if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;const m=String(e&&(e.message||e.details||e)||'');return e instanceof TypeError||/Failed to fetch|NetworkError|Load failed|network ?error|fetch failed|ERR_INTERNET|ERR_NAME|timed? ?out/i.test(m)}
 async function offOutbox(){return (await offVals('outbox')).filter(x=>x&&x.u===OFF.user).sort((a,b)=>a.t-b.t)}
 async function offCount(){const n=(await offOutbox()).length+((await offVals('blobs')).length?0:0);const was=OFF.n;OFF.n=n;if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean))setSave('saved');if(was!==n&&UI.view==='site')scheduleRender(0)}
@@ -10334,7 +10357,7 @@ function makeSbDb(sb){
   async function queue(p,data,del){await offPut('outbox',U()+p,{u:OFF.user,p,coll:parent(p),data:del?null:data,del:!!del,t:Date.now()});await offCount();bump(parent(p));if(navigator.onLine!==false)setTimeout(drain,400)}
   async function drain(){if(OFF.busy||navigator.onLine===false)return;OFF.busy=true;let sent=0;const colls=new Set();
     try{for(const x of await offOutbox()){try{if(x.del){const {error}=await sb.from(T).delete().eq('path',x.p);if(error)throw error}else{const {error}=await sb.from(T).upsert({path:x.p,coll:x.coll,data:x.data,updated_at:new Date().toISOString()});if(error)throw error}
-        await cacheRow(x.p,x.data,x.del);await offDel('outbox',U()+x.p);sent++;colls.add(x.coll)}catch(e){if(offIsNet(e))break;console.error('offline change not saved',x.p,e);await offDel('outbox',U()+x.p)}}}
+        await cacheRow(x.p,x.data,x.del);await offDel('outbox',U()+x.p);sent++;colls.add(x.coll)}catch(e){if(offIsNet(e))break;if(offIsAuth(e)){try{await sb.auth.refreshSession()}catch(_){}break}console.error('offline change not saved',x.p,e);await offDel('outbox',U()+x.p)}}}
     finally{OFF.busy=false}await offCount();for(const c of colls)bump(c);if(sent)offPhotoDrain()}
   addEventListener('online',()=>{drain();offPhotoDrain()});addEventListener('offline',()=>offCount());setInterval(()=>{if(OFF.n)drain()},30000);setInterval(()=>{if(navigator.onLine!==false)offPhotoDrain()},20000);setTimeout(()=>{offCount();drain();offPhotoDrain()},1500);
   async function emit(c){const L=listeners[c];if(!L||!L.size)return;const at=Date.now();try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false},at};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){for(const f of L)f.err&&f.err(e)}}
@@ -10343,7 +10366,7 @@ function makeSbDb(sb){
   setInterval(()=>{for(const c in listeners)if(listeners[c].size)emit(c)},60000);
   return {
     doc(p){return {
-      async set(data){if(OFF.n||navigator.onLine===false)return queue(p,data);try{const {error}=await sb.from(T).upsert({path:p,coll:parent(p),data,updated_at:new Date().toISOString()});if(error)throw error}catch(e){if(offIsNet(e))return queue(p,data);throw Object.assign(e,{code:'unavailable'})}cacheRow(p,data)},
+      async set(data){if(OFF.n||navigator.onLine===false)return queue(p,data);try{const {error}=await sb.from(T).upsert({path:p,coll:parent(p),data,updated_at:new Date().toISOString()});if(error)throw error}catch(e){if(offIsNet(e)||offIsAuth(e))return queue(p,data);throw Object.assign(e,{code:'unavailable'})}cacheRow(p,data)},
       async update(patch){const local=async()=>{const q=(await offOutbox()).find(x=>x.p===p&&!x.del);let base=q&&q.data;if(!base){const rows=await offGet('colls',U()+parent(p))||[];const r=rows.find(r=>r.path===p);base=r&&r.data}if(!base)throw {code:'invalid_argument',message:'missing'};return queue(p,jsonMerge(base,patch))};
         if(OFF.n||navigator.onLine===false)return local();
         try{const {data:row,error:e1}=await sb.from(T).select('data').eq('path',p).maybeSingle();if(e1)throw e1;if(!row)throw {code:'invalid_argument',message:'missing'};
