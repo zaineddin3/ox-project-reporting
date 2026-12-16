@@ -233,6 +233,7 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-split-sum{margin:0;font-size:12.5px;color:var(--muted)}.site-split-sum b{color:var(--ink,inherit)}.site-split-sum.bad{color:var(--bad,#b42318);font-weight:600}
 .site-part{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.site-part>*{min-width:0;width:100%}.site-part .btn{width:auto}
 .site-addpart,.site-split{align-self:flex-start;white-space:nowrap}
+.ms-rfq-att{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .site-time.is-split{grid-template-areas:"who cat hrs nr nr nr"}.site-time.is-split>[data-b$="|who"]{font-weight:600}
 .site-time>.site-tot{grid-area:hrs;display:flex;align-items:center;justify-content:flex-end;font-weight:700;font-variant-numeric:tabular-nums;background:var(--line);border-radius:8px;min-height:32px;padding:0 8px;cursor:default}.site-split-sum.warn{color:var(--warn)}
 @container (max-width:980px){.site-time.is-split{grid-template-areas:"who cat hrs" "nr nr nr"}}
@@ -441,8 +442,8 @@ tr.grand td.neg{color:var(--bad-soft)}
 .secrow input.f{font-family:var(--f-display);font-weight:600;font-size:15px}
 .itp{display:flex;align-items:center;gap:2px;white-space:nowrap}
 input.llog-fx{background-image:linear-gradient(225deg,var(--good) 5px,transparent 5px);background-repeat:no-repeat}input.fx-bad{outline:2px solid var(--bad);outline-offset:-1px}
-.ms-att .itp,.ms-att .itp.itp-multi{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:4px;max-width:100%}.ms-att .itp-one{display:flex;align-items:center;gap:2px;max-width:100%;min-width:0}.ms-att .itp-file{max-width:min(520px,70vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
-.ms-att.msq-dropping{outline:2px dashed var(--accent);outline-offset:4px}.ms-attn{font-size:11.5px;font-weight:500;opacity:.8;margin-left:2px}
+.ms-att .itp,.ms-att .itp.itp-multi,.ms-rfq .itp,.ms-rfq .itp.itp-multi{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:4px;max-width:100%}.ms-att .itp-one,.ms-rfq .itp-one{display:flex;align-items:center;gap:2px;max-width:100%;min-width:0}.ms-att .itp-file,.ms-rfq .itp-file{max-width:min(520px,70vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.ms-att.msq-dropping,.ms-rfq.msq-dropping{outline:2px dashed var(--accent);outline-offset:4px}.ms-attn{font-size:11.5px;font-weight:500;opacity:.8;margin-left:2px}
 .itp-file{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:5px;background:var(--good-soft);color:var(--good);font-weight:600;font-size:12px;text-decoration:none}
 .itp-file::before{content:"";width:9px;height:11px;border:1.5px solid currentColor;border-radius:1px}
 .itp-file:hover{text-decoration:underline}
@@ -2271,10 +2272,10 @@ function phTake(t){if(!t||!t.files||!t.files.length)return;const fl=[...t.files]
 document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[data-phkey],input[data-sitephoto]')&&!t._phBound){t._phBound=1;t.addEventListener('change',()=>phTake(t))}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t&&t._phBound)return;if(t&&t.dataset&&(t.dataset.phkey||t.dataset.sitephoto))phTake(t)});
 function itpCell(key,f,L='ITP'){
-  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc|msatt)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
+  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
   if(UP[key])return `<span class="hint">Uploading…</span>`;
   const ACCM=ACC.includes('image/')?ACC:ACC+',image/jpeg,.jpg,.jpeg,image/png,.png';/* extra attachments can be PDFs or photos anywhere */
-  const NM=/^msatt\|/.test(key);const lab=(x,d)=>NM&&x&&x.name?x.name:d;
+  const NM=/^ms(att|rfq)\|/.test(key);const lab=(x,d)=>NM&&x&&x.name?x.name:d;
   if(f&&f.id){const armed=UI.armed==='itpf'+key;const MORE=Array.isArray(f.more)?f.more.filter(x=>x&&x.id):[];const lnk=(x,t)=>`<a class="itp-file" draggable="false" href="${HOSTED?"#":"/_blob/"+esc(x.id)}" data-file="${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name||t)}">${esc(t)}</a>`;
     const ORD=assets&&/^vq\|/.test(key)&&MORE.length>0;const n=MORE.length+1;const dg=i=>ORD?` draggable="true" data-ordk="${esc(key)}" data-ordi="${i}" title="Drag to put it in another place"`:'';const gp=ORD?'<span class="att-grip" aria-hidden="true">⠿</span>':'';
     return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one"${dg(0)}>${gp}${lnk(f,lab(f,L+(MORE.length?' 1':'')))}${ORD?ordBtns(key,0,n,(f.name||L+' 1')):''}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
@@ -2282,8 +2283,8 @@ function itpCell(key,f,L='ITP'){
       ${assets?`<label class="btn ghost itp-act itp-more" for="${eid}_m" title="Add more files (PDF or JPG / PNG). You can pick several at once.">+ Add</label><input type="file" accept="${ACCM}" id="${eid}_m" data-itpmore="${esc(key)}" multiple hidden>`:''}</div>`}
   return assets?`<label class="btn itp-up" for="${eid}" title="${/^inv\|/.test(key)?'PDF or a JPG / PNG photo. ':''}You can pick several files at once">Upload ${L.toLowerCase()==='itp'?'ITP':L.toLowerCase()}</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" multiple hidden>`:`<span class="hint">—</span>`;
 }
-function setItp(key,v){const parts=key.split('|');if(parts[0]==='cotc'){const T=COMPANY.terms={...(COMPANY.terms||{})};if(v){T.tcFile=v;T.at=Date.now();T.by=(typeof ME!=='undefined'&&ME&&ME.email)||''}else delete T.tcFile;persist('company/terms');MERGE_TRIED.clear();render();setTimeout(poMergeCheck,300);return}if(parts[0]==='mstc'){const m=S.msods[parts[1]];if(!m)return;if(v)m.tcFile=v;else delete m.tcFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='poatt'){const o=S.orders[parts[1]];if(!o)return;if(v)o.attFile=v;else delete o.attFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='potc'){const o=S.orders[parts[1]];if(!o)return;if(v)o.tcFile=v;else delete o.tcFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='msap'){const m=S.msods[parts[1]];if(!m)return;if(v)m.approval=v;else delete m.approval;persist('msod/'+parts[1]);render();return}if(parts[0]==='msatt'){const m=S.msods[parts[1]];if(!m)return;if(v)m.attFile=v;else delete m.attFile;persist('msod/'+parts[1]);render();return}parts.push(parts[0]==='vq'?'quoteFile':parts[0]==='inv'?'invFile':'itpFile');apply(parts,v)}
-function getItp(key){const [k,a,b,c]=key.split('|');if(k==='cotc')return coTcFile();if(k==='potc')return S.orders[a]?.tcFile||null;if(k==='poatt')return S.orders[a]?.attFile||null;if(k==='mstc')return S.msods[a]?.tcFile||null;if(k==='msap')return S.msods[a]?.approval||null;if(k==='msatt')return S.msods[a]?.attFile||null;if(k==='msqf')return (S.msods[a]?.quotes||[])[+b]||null;if(k==='inv')return S.orders[a]?.inv?.[+b]?.invFile;if(k==='vq')return S.vars[a]?.bu?.quoteFile;if(k==='tline')return aptDoc(a).sections[+b]?.lines[+c]?.itpFile;if(k==='tsub')return aptDoc(a).sections[+b]?.lines[+c]?.subs?.[+key.split('|')[4]]?.itpFile;if(k==='isub')return subAt(taskDoc(a).items[+b],c)?.itpFile;if(k==='item')return taskDoc(a).items[+b]?.itpFile}
+function setItp(key,v){const parts=key.split('|');if(parts[0]==='cotc'){const T=COMPANY.terms={...(COMPANY.terms||{})};if(v){T.tcFile=v;T.at=Date.now();T.by=(typeof ME!=='undefined'&&ME&&ME.email)||''}else delete T.tcFile;persist('company/terms');MERGE_TRIED.clear();render();setTimeout(poMergeCheck,300);return}if(parts[0]==='mstc'){const m=S.msods[parts[1]];if(!m)return;if(v)m.tcFile=v;else delete m.tcFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='poatt'){const o=S.orders[parts[1]];if(!o)return;if(v)o.attFile=v;else delete o.attFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='potc'){const o=S.orders[parts[1]];if(!o)return;if(v)o.tcFile=v;else delete o.tcFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='msap'){const m=S.msods[parts[1]];if(!m)return;if(v)m.approval=v;else delete m.approval;persist('msod/'+parts[1]);render();return}if(parts[0]==='msatt'){const m=S.msods[parts[1]];if(!m)return;if(v)m.attFile=v;else delete m.attFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='msrfq'){const m=S.msods[parts[1]];if(!m)return;m.rfq=m.rfq||{};if(v)m.rfq.file=v;else delete m.rfq.file;persist('msod/'+parts[1]);render();return}parts.push(parts[0]==='vq'?'quoteFile':parts[0]==='inv'?'invFile':'itpFile');apply(parts,v)}
+function getItp(key){const [k,a,b,c]=key.split('|');if(k==='cotc')return coTcFile();if(k==='potc')return S.orders[a]?.tcFile||null;if(k==='poatt')return S.orders[a]?.attFile||null;if(k==='mstc')return S.msods[a]?.tcFile||null;if(k==='msap')return S.msods[a]?.approval||null;if(k==='msatt')return S.msods[a]?.attFile||null;if(k==='msrfq')return S.msods[a]?.rfq?.file||null;if(k==='msqf')return (S.msods[a]?.quotes||[])[+b]||null;if(k==='inv')return S.orders[a]?.inv?.[+b]?.invFile;if(k==='vq')return S.vars[a]?.bu?.quoteFile;if(k==='tline')return aptDoc(a).sections[+b]?.lines[+c]?.itpFile;if(k==='tsub')return aptDoc(a).sections[+b]?.lines[+c]?.subs?.[+key.split('|')[4]]?.itpFile;if(k==='isub')return subAt(taskDoc(a).items[+b],c)?.itpFile;if(k==='item')return taskDoc(a).items[+b]?.itpFile}
 let sampleFn=null;const EXT={};
 function loadScript(src){return new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('load '+src));document.head.appendChild(t)})}
 /* pdf.js reads PDFs in a background worker, so a heavy PDF can't freeze the page. (Loading its worker script into the page itself
@@ -2813,7 +2814,7 @@ ${images.length?'The invoice is attached as page images (it has no readable text
 }
 async function uploadItp(key,file){
   if(!assets)return;
-  const photoOk=/^(inv|poatt|mstc|msatt)\|/.test(key)&&isImgFile(file);
+  const photoOk=/^(inv|poatt|mstc|msatt|msrfq)\|/.test(key)&&isImgFile(file);
   if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)||photoOk)){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'File must be a PDF');return}
   if(file.size>50*1024*1024){setSave('error','File is over 50 MB');return}
   UP[key]=true;render();
@@ -2821,12 +2822,12 @@ async function uploadItp(key,file){
   const kp=key.split('|');if(kp[0]==='inv'){const x=S.orders[kp[1]]?.inv?.[+kp[2]];if(x)x.readTried=READER_V;setTimeout(()=>extractInvoice(kp[1],+kp[2],file,!invLines(x||{}).length),0)}
   try{const old=getItp(key);const ftype=photoOk?(file.type||(/\.png$/i.test(file.name)?'image/png':'image/jpeg')):'application/pdf';const r=await assets.upload(file,{type:ftype,...(kp[0]==='cotc'?{pid:'main'}:{})});const cur=getItp(key);const more=cur&&Array.isArray(cur.more)&&cur.more.length?{more:cur.more}:{};setItp(key,{id:r.id,name:file.name,...(photoOk?{type:ftype}:{}),...more});
     if(old&&old.id&&old.id!==r.id)assets.delete(old.id).catch(()=>{})}
-  catch(e){console.error(e);setSave('error',e&&e.code==='too_large'?(/^msatt\|/.test(key)?'File':'ITP')+' is over 50 MB':e&&e.code==='quota_or_state'?'File storage is full':/^msatt\|/.test(key)?'Attachment upload failed':'ITP upload failed')}
+  catch(e){console.error(e);setSave('error',e&&e.code==='too_large'?(/^ms(att|rfq)\|/.test(key)?'File':'ITP')+' is over 50 MB':e&&e.code==='quota_or_state'?'File storage is full':/^ms(att|rfq)\|/.test(key)?'Attachment upload failed':'ITP upload failed')}
   delete UP[key];render();
 }
 /* several files at once: the first is the main file (the one read, merged or counted, as before); the rest are extra attachments kept with it */
 async function uploadItpFiles(key,files,extraOnly){files=[...(files||[])];if(!files.length||!assets)return;
-  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc|msatt)(\||$)/.test(key)&&isImgFile(f));
+  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)&&isImgFile(f));
   if(!extraOnly&&!(getItp(key)&&getItp(key).id)){const i=files.findIndex(okMain);if(i<0){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'The first file must be a PDF');return}const [m]=files.splice(i,1);await uploadItp(key,m)}
   if(files.length)await uploadItpMore(key,files)}
 async function uploadItpMore(key,files){if(!assets)return;const base=getItp(key);if(!base||!base.id){return uploadItpFiles(key,files)}
@@ -5429,6 +5430,62 @@ V.msod=()=>{
 /* attachments kept with an MOSD for reference (drawings, specs, quotes): stored only, never read and never added to a delivery request PDF or a PO */
 function msAttPanel(id,m){const A=fileList(m.attFile);
   return `<div class="panel ms-att" data-msatt="${id}"><div class="sec-head" style="margin-bottom:8px"><div><h3>Attachments${A.length?` (${A.length})`:''}</h3><p class="hint">For reference only, e.g. drawings, a spec or the supplier’s quote. They’re kept with this MOSD and aren’t added to delivery request PDFs or the purchase order. Upload or drop PDFs here.</p></div></div>${itpCell('msatt|'+id,m.attFile,'Attachment')}</div>`}
+/* Request for quotation: the item schedule for suppliers to price. Items and quantities only: no supplier names, rates, prices
+   or budget. Laid out like the schedule (with its headings) or as one total per item with the headings combined */
+/* the columns printed: for submains in totals, the cable itself (so every run of the same cable adds up to one length) */
+const MS_RFQ_CABLE=[['config','Config'],['size','Cable size'],['cond','Conductor type'],['ins','Insulation']];
+const msRfqCols=(m,r)=>m.type==='submain'&&r&&r.layout==='totals'?MS_RFQ_CABLE:(MS_COLS[m.type]||MS_COLS.general);
+function msRfqRows(m,r){r=r||{};const cols=msRfqCols(m,r);const skip=(r.skip||'out')==='out';const C=msCalc(m);
+  if(r.layout==='totals'){const map=new Map();for(const x of C.rows){if(x.it.head)continue;if(skip&&!(x.q>0))continue;
+      const key=cols.map(c=>String(x.it[c[0]]??'').trim().toLowerCase().replace(/\s+/g,'')).join('|');const o=map.get(key);if(o)o.q+=x.q;else map.set(key,{it:x.it,q:x.q})}
+    const out=[...map.values()];
+    /* cable: grouped by conductor, then cores, then size */
+    if(m.type==='submain'){const sz=x=>parseFloat(String(x.it.size||'').replace(/[^\d.]/g,''))||0;const t=(x,k)=>String(x.it[k]||'').toLowerCase();out.sort((a,b)=>t(a,'cond').localeCompare(t(b,'cond'))||t(a,'config').localeCompare(t(b,'config'))||sz(a)-sz(b))}
+    return out}
+  const out=[];for(const x of C.rows){if(x.it.head){out.push({it:x.it,head:1,lvl:x.it.sub?1:0});continue}if(skip&&!(x.q>0))continue;if(!x.it.head&&!cols.some(c=>String(x.it[c[0]]??'').trim())&&!(x.q>0))continue;out.push({it:x.it,q:x.q})}
+  /* headings with nothing under them are left out */
+  const keep=[];for(let i=0;i<out.length;i++){const x=out[i];if(!x.head){keep.push(x);continue}let has=false;for(let j=i+1;j<out.length;j++){const y=out[j];if(y.head&&y.lvl<=x.lvl)break;if(!y.head){has=true;break}}if(has)keep.push(x)}
+  return keep}
+function msRfqPanel(id,m){const r=m.rfq||{};const k='msr|'+id+'|';const R=msRfqRows(m,r);const n=R.filter(x=>!x.head).length;const A=fileList(r.file);
+  return `<div class="panel ms-rfq" data-msrfq="${id}"><div class="sec-head" style="margin-bottom:8px"><div><h3>Request for quotation</h3><p class="hint">Print the item schedule to send to suppliers for pricing. It shows the items and quantities only: no supplier names, rates, prices or budget.</p></div><button class="btn primary" data-act="ms-rfqpdf" ${n?'':'disabled'}>Print request for quotation</button></div>
+    <div class="form">
+      <label>Layout${sel(k+'layout',r.layout||'levels',[['levels','As the item schedule, with its headings'],['totals',m.type==='submain'?'One total length per cable type':'One total per item (headings combined)']],{label:'Layout'})}</label>
+      <label>Lines with no quantity${sel(k+'skip',r.skip||'out',[['out','Leave them out'],['in','Include them']],{label:'Lines with no quantity'})}</label>
+      <label>Quotes due by${inp(k+'due',r.due||'',{type:'date',label:'Quotes due by'})}</label>
+      <label class="wide">Notes to suppliers<textarea class="f" id="msr_${id}_notes" data-b="${k}notes" rows="2" placeholder="Printed under the schedule, e.g. please include delivery to site in 2 drops">${esc(r.notes||'')}</textarea></label></div>
+    <div class="ms-rfq-att"><b>Attachments${A.length?` (${A.length})`:''}</b> <span class="hint">PDFs or photos (e.g. drawings or a spec) added to the end of the printout, in this order. Upload or drop them here.</span>${itpCell('msrfq|'+id,r.file,'Attachment')}</div>
+    <p class="hint" style="margin:8px 0 0">${n} line${n===1?'':'s'}${A.length?` and ${A.length} attachment${A.length===1?'':'s'}`:''} will be printed${r.layout==='totals'?(m.type==='submain'?' (each cable type once, with its total length)':' (each item once, with its total quantity)'):''}.</p></div>`}
+async function msRfqPdf(id){const m=S.msods[id];if(!m)return;
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  const r=m.rfq||{};const R=msRfqRows(m,r);const h=m.hdr||{};const me=siteMe();const sub=m.type==='submain';
+  /* a column left blank on every printed line isn't printed */
+  const cols=msRfqCols(m,r).filter(c=>R.some(x=>!x.head&&String(x.it[c[0]]??'').trim()));
+  const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'mm',format:'a4',orientation:'landscape'}));const W=297,PH=210;
+  pdfHeader(doc,'Request for quotation');const fq=n=>Number(n||0).toLocaleString('en-AU',{maximumFractionDigits:2});
+  doc.setFontSize(9.5);
+  const info=[['Project',PROJ[PID]?.name||S.info.name||''],['Job no.',S.info.job||h.jobNo||''],['Schedule',msName(m)],['For',m.title||''],['Deliver to',h.address||''],['Site contact',[h.contact,h.contactPhone].filter(Boolean).join(', ')],['Issued',fmtDate(todayISO())],['Quotes due by',r.due?fmtDate(r.due):'']].filter(x=>String(x[1]||'').trim());
+  let y=55,yI=y;info.forEach(([k,v])=>{doc.setFont('helvetica','bold');doc.text(k+':',14,yI);doc.setFont('helvetica','normal');const t=doc.splitTextToSize(String(v),105);doc.text(t,44,yI);yI+=Math.max(1,t.length)*4.2+1});
+  /* for the supplier to fill in */
+  const fill=['Supplier','Quote no.','Valid until','Lead time'];fill.forEach((k,i)=>{const yy=y+i*7;doc.setFont('helvetica','bold');doc.text(k+':',170,yy);doc.setDrawColor(150);doc.setLineWidth(.2);doc.line(197,yy+.8,W-14,yy+.8)});
+  y=Math.max(yI,y+fill.length*7)+2;
+  const NC=cols.length+4;let ln=0;
+  const body=R.map(x=>x.head?[{content:(x.lvl?'   ':'')+String(x.it.desc||''),colSpan:NC,styles:{fontStyle:'bold',fillColor:x.lvl?[251,249,246]:[245,240,235],halign:'left'}}]:[String(++ln),...cols.map(c=>String(x.it[c[0]]??'')),x.q>0?fq(x.q):'','','']);
+  const head=[['#',...cols.map(c=>c[1]),sub?'Total (m)':'Qty',sub?'Rate per m (ex GST)':'Unit rate (ex GST)','Total (ex GST)']];
+  const foot=[[{content:'Total (ex GST)',colSpan:cols.length+3,styles:{halign:'right'}},'']];
+  const firstNum=cols.length+1;
+  doc.autoTable({startY:y,head,body,foot,theme:'grid',styles:{fontSize:7.5,cellPadding:1.4,overflow:'linebreak'},headStyles:{fillColor:[51,51,51],textColor:255,valign:'middle'},footStyles:{fillColor:[238,238,238],textColor:20,fontStyle:'bold',minCellHeight:8},
+    margin:{left:12,right:12},showFoot:'lastPage',columnStyles:{[firstNum+1]:{cellWidth:28},[firstNum+2]:{cellWidth:28}},
+    didParseCell:dt=>{const i=dt.column.index;if(i>=firstNum&&dt.section!=='head')dt.cell.styles.halign='right';if(dt.section==='body'&&i>firstNum&&!(dt.row.raw&&dt.row.raw.length===1))dt.cell.styles.minCellHeight=6}});
+  y=doc.lastAutoTable.finalY+7;const need=hh=>{if(y+hh>PH-12){doc.addPage();y=18}};
+  const notes=[r.notes,'Please quote ex GST against each line, and tell us about any alternates, minimum order quantities or freight.',me.name||me.email?`Please send your quote to ${[me.name,me.email].filter(Boolean).join(', ')}.`:''].filter(x=>String(x||'').trim());
+  if(notes.length){doc.setFont('helvetica','bold');doc.setFontSize(9.5);need(8);doc.text('Notes',14,y);y+=4.6;doc.setFont('helvetica','normal');for(const t of notes){const L=doc.splitTextToSize(String(t),W-28);need(L.length*4.4+2);doc.text(L,14,y);y+=L.length*4.4+1.5}}
+  const pages=doc.internal.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text(`${msName(m)} · Request for quotation · page ${p} of ${pages}`,W-14,PH-7,{align:'right'});doc.setTextColor(0)}
+  const name=`${(S.info.job||'MOSD').replace(/[^\w.-]+/g,'_')} ${msName(m).replace(/[^\w.-]+/g,'_')} - request for quotation.pdf`;
+  if(!downloads){setSave('error','Downloads are not available in this view');return}
+  let blob=doc.output('blob');const ATT=fileList(r.file);
+  if(ATT.length){try{const r2=await pdfAppend(blob,ATT);blob=r2.blob;if(r2.skipped.length)setSave('error','Couldn’t add '+r2.skipped.join(', ')+' to the PDF')}catch(e){console.error(e);setSave('error','Couldn’t add the attachments to the PDF')}}
+  try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
+}
 function msDetails(id,m){
   const h=m.hdr||{};const k='msh|'+id+'|';
   const F=(f,l,o={})=>`<label${o.wide?' class="wide"':''}>${l}${inp(k+f,h[f]||'',{label:l,type:o.type})}</label>`;
@@ -5436,6 +5493,7 @@ function msDetails(id,m){
     <label>Name${inp('ms|'+id+'|name',m.name||'',{label:'MOSD name',ph:msName(m)})}</label>
     <label class="wide">Project and what this MOSD is used for${inp('ms|'+id+'|title',m.title||'',{label:'What this MOSD is for',ph:'e.g. Arncliffe apartments submains'})}</label></div></div>
   ${msAttPanel(id,m)}
+  ${msRfqPanel(id,m)}
   <div class="panel"><h3>Delivery request header</h3><p class="hint" style="margin:-6px 0 12px">Printed at the top of every delivery request for this MOSD.</p><div class="form">
     ${F('supplier','Supplier')}${F('attention','Attention')}${F('phone','Phone no.')}${F('supplierRef','Supplier ref')}${F('orderNo','Order no.')}
     ${F('jobName','Job name')}${F('jobNo','Job no.')}${F('contact','Site contact')}${F('contactPhone','Site contact phone no.')}${F('address','Delivery address',{wide:1})}</div></div>`;
@@ -8402,6 +8460,11 @@ viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closes
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-msatt]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-msatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
   const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));if(!fl.length){setSave('error','Attachments must be PDFs or JPG / PNG photos');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('msatt|'+t.dataset.msatt,fl)},true);
+/* request for quotation: drop PDFs or photos on the tile to add them to the end of the printout */
+viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-msrfq]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
+viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-msrfq]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
+viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-msrfq]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
+  const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));if(!fl.length){setSave('error','Attachments must be PDFs or JPG / PNG photos');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('msrfq|'+t.dataset.msrfq,fl)},true);
 viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
@@ -9105,7 +9168,7 @@ function apply(parts,v){
   if(kind==='invl'){const o=S.orders[a];const x=o&&o.inv[+b];const l=x&&invLines(x)[+c];if(l){const f=parts[4];const before=invAddSum(x);l[f]=v;if(invAddOn(l)&&(f==='qty'||f==='rate'))invAddSync(x,before);persist('orders/'+a)}return}
   if(kind==='inv'){const iv=S.orders[a]?.inv?.[+b];if(iv&&((c==='amount'&&iv.amountFromPdf)||(c==='ref'&&iv.refFromPdf)))return;const o=S.orders[a];if(o&&o.inv[+b]){o.inv[+b][c]=v;persist('orders/'+a)}return}
   if(kind.startsWith('ms')){const m=S.msods[a];if(!m)return;
-    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0)}else if(kind==='msh'){m.hdr=m.hdr||{};m.hdr[b]=v}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}
+    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0)}else if(kind==='msh'){m.hdr=m.hdr||{};m.hdr[b]=v}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msr'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
     else if(kind==='msi'){const it=m.items[+b];if(!it)return;it[c]=v}
     else if(kind==='msq'){const it=m.items[+b];if(!it)return;it.q=it.q||{};it.q[c]=v}
     else if(kind==='msr'){const it=m.items[+b];if(!it)return;it.r=it.r||[];while(it.r.length<m.suppliers.length)it.r.push('');it.r[+c]=v}
@@ -9313,6 +9376,7 @@ document.addEventListener('click',async e=>{
     if(act==='ms-po-budget'){msPoBudget(id);return}
     if(act==='ms-pdf'){msPdf(id,UI.msd);return}
     if(act==='ms-apprpdf'){msApprPdf(id);return}
+    if(act==='ms-rfqpdf'){msRfqPdf(id);return}
     if(act==='ms-sel-copy'){const t=msCopySel(id,false);if(t&&navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});render();return}
     if(act==='ms-sel-cut'){const t=msCopySel(id,true);if(t&&navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});render();return}
     if(act==='ms-sel-paste'){msPasteClip(id);render();return}
