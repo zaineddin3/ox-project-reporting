@@ -4095,7 +4095,21 @@ const DP_APPS={OX57:{signin:'6a5854dd6f23cbdec074c250',timesheet:'6a9dfbe1f98a67
   OX60:{signin:'6a5854dd6f23cbdec074c279',timesheet:'6a9dfbe1f98a67c631f03a1e'},OX63:{signin:'6a45c23a2960ee895a8b17a0',timesheet:'6a9db87682d56b11b8f77c65'},
   OX64:{signin:'6a4709f6ad6e4ad5fd350668',timesheet:'6a9dfbe1f98a67c631f03a6c'},OX65:{signin:'6a47044c4baebf43209b8345',timesheet:'6a9dfbf67c5572fa05d411ec'}};
 const DP_INSTALL='https://zaineddin3.github.io/ox-project-reporting/install.html';
-const DP_WINEXE='https://zaineddin3.github.io/ox-project-reporting/downloads/OX-Project-Reporting-Setup-1.2.0.exe';
+const DP_WINEXE='https://zaineddin3.github.io/ox-project-reporting/downloads/OX-Project-Reporting-Setup-1.3.0.exe';
+/* the Windows desktop app: when a newer version is out, a note at the top says what it adds and links to the installer (shown until
+   it's installed, or for a week after "Not now"). 1.3.0: right-click a word underlined in red to fix its spelling. Apps before 1.3.0
+   don't say their version. */
+const DESK_LATEST='1.3.0',DESK_NEW='Right-click a word underlined in red to fix its spelling.';
+const verLt=(a,b)=>{const x=String(a||'0').split('.').map(n=>+n||0),y=String(b||'0').split('.').map(n=>+n||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);return false};
+function deskUpdNote(){try{const D=window.oxDesktop;if(!D||!/Win/i.test(navigator.platform||navigator.userAgent||''))return;if(!verLt(D.appVersion||'1.2.0',DESK_LATEST))return;
+  let off=0;try{off=+localStorage.getItem('ox_deskupd_'+DESK_LATEST)||0}catch(e){}if(off>Date.now())return;
+  const b=document.getElementById('banner');if(!b||document.getElementById('deskupd'))return;
+  const el=document.createElement('div');el.id='deskupd';el.className='banner';el.setAttribute('role','status');
+  el.innerHTML=`<b>A new version of the desktop app is ready (${DESK_LATEST}).</b> ${esc(DESK_NEW)} <a href="${DP_WINEXE}" data-deskupd="get"><b>Download the update</b></a>, run it, then reopen the app. · <a href="#" data-deskupd="later">Not now</a>`;
+  b.parentNode.insertBefore(el,b);
+  el.addEventListener('click',e=>{const a=e.target.closest('[data-deskupd]');if(!a)return;e.preventDefault();
+    if(a.dataset.deskupd==='get'){try{D.openExternal(DP_WINEXE)}catch(x){window.open(DP_WINEXE,'_blank')}}else{try{localStorage.setItem('ox_deskupd_'+DESK_LATEST,String(Date.now()+7*864e5))}catch(x){}el.remove()}})}catch(e){}}
+setTimeout(deskUpdNote,3000);
 const dpBridge=()=>{const d=window.oxDesktop&&window.oxDesktop.dashpivot;if(d&&typeof d.pull==='function')return d;if(window.__mcpMode)return window.__dpMcp&&window.__dpSql?DPC_BRIDGE:null;return dpOk()&&DP.api&&DP.api.configured?DPW_BRIDGE:null};
 const dpJob=()=>String((S.info&&S.info.job)||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function dpAppIds(pid){pid=pid||PID;const s=DP.st[pid]||{},c=DP.ev[pid]||{};return Object.assign({},pid===PID?DP_APPS[dpJob()]||{}:{},c.apps||{},s.apps||{},DP.appSet[pid]||{})}
