@@ -124,6 +124,14 @@ export function preHit(no, pre) {
 }
 // tender issues (status "For Tender", "Tender", "Issued for Tender"…) aren't the latest drawings to build from, so they're left out
 export const TENDER = /tender/i;
+// only drawings issued to build from are kept: "For Construction" (also "Issued for Construction", "IFC") and "Final". Others (For
+// Information, For Co-ordination, For Review, For Approval, Preliminary, As-Built…) are left out. A drawing with no status at all is kept.
+export const BUILD = (s) => { s = String(s || '').trim(); return !s || (!/pre[-\s]?construction/i.test(s) && /\bconstruction\b|\bfinal\b|\bIFC\b/i.test(s)); };
+// only PDFs: DWG and other CAD/model files (dwg, dxf, rvt, ifc, zip…) are left out; a drawing whose file type isn't known is kept
+export const pdfDoc = (d) => /\.pdf$/i.test(d.fname || '') || /pdf/i.test(d.ftype || '');
+export const notPdf = (d) => !pdfDoc(d) && !!(d.fname || d.ftype);
+// bumped when what's kept changes, so the next sync may take away many drawings at once
+export const RULE_V = 2;
 export const keepType = (d, rule) => rule.types === 'all' || !d.type || DRAW_TYPE.test(d.type) || rule.dtsL.includes(lc(d.type));
 export function isElec(d, rule) {
   const disc = lc(d.disc);
@@ -211,14 +219,18 @@ export async function findDrawings(deps, prj, schema, rule, deadline) {
     const t = qs.find((x) => x.kind === 'type') || qs.find((x) => x.kind === 'all');
     try { const r2 = await searchAll(deps, prj, t.q, fields, deadline); res.docs.push(...r2.docs.filter((d) => preHit(d.no, rule.pre))); res.part = res.part || r2.part; } catch (e) { if (e.status !== 400) throw e; }
   }
-  const seen = new Set(); const keep = [];
-  let tender = 0;
-  for (const d of res.docs) { if (seen.has(d.axid)) continue; seen.add(d.axid); if (TENDER.test(d.status || '')) { tender++; continue; } if (!keepType(d, rule)) continue; const el = isElec(d, rule); if (el || rule.scope === 'all') keep.push({ ...d, el: el ? 1 : 0 }); }
-  const pdf = (d) => /\.pdf$/i.test(d.fname || '') || /pdf/i.test(d.ftype || '');
-  const nos = new Set(keep.filter(pdf).map((d) => lc(d.no))); const tr = new Set(keep.filter(pdf).map((d) => lc(d.title) + '|' + lc(d.rev)));
-  const cad = (d) => !pdf(d) && !!d.fname && (nos.has(lc(d.no).replace(/[-_.\s]*(dwg|cad|dxf|rvt|native)$/i, '')) || (!!d.title && tr.has(lc(d.title) + '|' + lc(d.rev))));
-  const out = keep.filter((d) => !cad(d));
-  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind, cad: keep.length - out.length, tender };
+  // the latest revision of each (Aconex's search only returns current revisions), For Construction or Final, PDFs only, no tender issues
+  const seen = new Set(); const out = [];
+  let tender = 0, other = 0, cad = 0;
+  for (const d of res.docs) {
+    if (seen.has(d.axid)) continue; seen.add(d.axid);
+    if (TENDER.test(d.status || '')) { tender++; continue; }
+    if (!keepType(d, rule)) continue;
+    if (!BUILD(d.status)) { other++; continue; }
+    if (notPdf(d)) { cad++; continue; }
+    const el = isElec(d, rule); if (el || rule.scope === 'all') out.push({ ...d, el: el ? 1 : 0 });
+  }
+  return { docs: out, scanned: res.docs.length, total: res.total, part: res.part, used: used.kind, cad, tender, other };
 }
 
 /* ---------- keeping the job's drawings ---------- */
@@ -299,10 +311,10 @@ export async function syncJob(deps, job, o = {}) {
     const gone = mine.filter(([id, d]) => !found.has(id) || d.axp !== P.ax.id);
     const other = gone.filter(([, d]) => d.axp !== P.ax.id);
     // (a change of settings since the last sync, e.g. electrical only, is allowed to take many away)
-    const changed = (st0.scope || 'elec') !== rule.scope || !!(set.at && st0.ok && set.at > st0.ok);
+    const changed = (st0.scope || 'elec') !== rule.scope || !!(set.at && st0.ok && set.at > st0.ok) || (st0.ok && (st0.rv || 1) !== RULE_V);
     const safe = !F.part && (found.size >= mine.length * 0.5 || mine.length <= 10 || changed);
     for (const [id, d] of (safe ? gone : other)) { if (d.file && d.file.id) delFiles.push(d.file.id); if (!found.has(id)) drop.push(id); }
-    st.n = found.size; st.nel = F.docs.filter((d) => d.el).length; st.scope = rule.scope; st.cad = F.cad || 0; st.tender = F.tender || 0; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
+    st.n = found.size; st.nel = F.docs.filter((d) => d.el).length; st.scope = rule.scope; st.cad = F.cad || 0; st.tender = F.tender || 0; st.other = F.other || 0; st.rv = RULE_V; st.scanned = F.scanned; st.total = F.total; st.part = !!F.part; st.q = F.used; st.ok = iso(deps);
     st.discs = rule.allDisc.slice(0, 60); st.picked = rule.discs; st.auto = !Array.isArray(set.discs);
     st.kept = !safe && gone.length > other.length ? gone.length - other.length : 0;
     st.added = added; st.revised = revised; st.removed = drop.length;
