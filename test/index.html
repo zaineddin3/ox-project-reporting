@@ -2071,7 +2071,7 @@ function buPanel(id,v,ri){
   const html=`<div class="bupanel">
     ${ro?`<div class="banner" style="margin:0 0 6px">Viewing <b>Rev ${num(v.rev)}</b>, superseded ${fmtDate(v.supersededOn)}. This is a read-only copy; the current revision is Rev ${num(S.vars[id].rev)}.</div>`:''}
     <div class="sec-head"><div><h3>Variation build-up · ${esc(v.ref||'')} Rev ${num(v.rev)}${v.desc?' · '+esc(v.desc):''}</h3><p class="hint">Price it like the variation sheet: quantity × material and quantity × labour hours. Labour, supervision and project management each have their own cost and sell rates.</p></div>
-      <div class="toolbar"><label class="toolbar hint" style="gap:6px;cursor:pointer"><input type="checkbox" data-ui-check="pdfHideLab" ${UI.pdfHideLab?'checked':''}> Hide labour hrs column on PDF</label><label class="toolbar hint" style="gap:6px;cursor:pointer"><input type="checkbox" data-ui-check="pdfHideRate" ${UI.pdfHideRate?'checked':''}> Hide labour rates on PDF</label>${ro?`<button class="btn primary" data-act="vpdf" data-v="${id}" data-r="${ri}">Download Rev ${num(v.rev)} PDF</button><button class="btn" data-act="vpdf-scope" data-v="${id}" data-r="${ri}" title="Items, quantities and notes only — no hours or prices">Scope PDF (no prices)</button><button class="btn" data-act="vpdf-sum" data-v="${id}" data-r="${ri}" title="Description, totals and exclusions only — no line items">Summary PDF</button><button class="btn" data-act="vrevview" data-v="${id}" data-r="">Back to current</button>`:`${(v.status||'Draft')==='Draft'?`<button class="btn" data-act="vsubmit" data-v="${id}">Submit</button>`:''}<button class="btn primary" data-act="vpdf" data-v="${id}">Download sell PDF</button><button class="btn" data-act="vpdf-scope" data-v="${id}" title="Items, quantities and notes only — no hours or prices">Scope PDF (no prices)</button><button class="btn" data-act="vpdf-sum" data-v="${id}" title="Description, totals and exclusions only — no line items">Summary PDF</button>`}<button class="btn" data-act="vopen" data-v="${id}">Close</button></div></div>
+      <div class="toolbar"><label class="toolbar hint" style="gap:6px;cursor:pointer"><input type="checkbox" data-ui-check="pdfHideLab" ${UI.pdfHideLab?'checked':''}> Hide labour hrs column on PDF</label><label class="toolbar hint" style="gap:6px;cursor:pointer"><input type="checkbox" data-ui-check="pdfHideRate" ${UI.pdfHideRate?'checked':''}> Hide labour rates on PDF</label>${ro?`<button class="btn primary" data-act="vpdf" data-v="${id}" data-r="${ri}">Download Rev ${num(v.rev)} PDF</button><button class="btn" data-act="vpdf-scope" data-v="${id}" data-r="${ri}" title="Items, quantities and notes only — no hours or prices">Scope PDF (no prices)</button><button class="btn" data-act="vpdf-sum" data-v="${id}" data-r="${ri}" title="Description, totals and exclusions only — no line items">Summary PDF</button><button class="btn" data-act="vpdf-cost" data-v="${id}" data-r="${ri}" title="Internal: labour and material cost, line by line">Cost PDF</button><button class="btn" data-act="vrevview" data-v="${id}" data-r="">Back to current</button>`:`${(v.status||'Draft')==='Draft'?`<button class="btn" data-act="vsubmit" data-v="${id}">Submit</button>`:''}<button class="btn primary" data-act="vpdf" data-v="${id}">Download sell PDF</button><button class="btn" data-act="vpdf-scope" data-v="${id}" title="Items, quantities and notes only — no hours or prices">Scope PDF (no prices)</button><button class="btn" data-act="vpdf-sum" data-v="${id}" title="Description, totals and exclusions only — no line items">Summary PDF</button><button class="btn" data-act="vpdf-cost" data-v="${id}" title="Internal: labour and material cost, line by line">Cost PDF</button>`}<button class="btn" data-act="vopen" data-v="${id}">Close</button></div></div>
     <div class="form">
       <label>HCV #${inp(k+'hcv',bu.hcv,{label:'HCV number'})}</label><label>Ref${inp(k+'refTxt',bu.refTxt,{label:'Reference'})}</label><label class="vq-drop" ${ro?'':`data-vqdrop="${id}" title="Drag quote PDFs here"`}>Quotes (PDF)<div style="padding-top:4px;text-transform:none;letter-spacing:0;font-weight:400">${itpCell('vq|'+id,bu.quoteFile,'Quotes')}${ro||UP['vq|'+id]?'':`<div class="hint vq-hint">${bu.quoteFile&&bu.quoteFile.id?'Drag more quotes here to add them':'or drag quote PDFs here'}</div>`}</div></label>
       ${varAttPanel(id,S.vars[id],ro)}
@@ -2156,6 +2156,47 @@ async function claimPdf(lbl){
   const blob=doc.output('blob');const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Progress claim ${lbl||no}.pdf`;
   if(!downloads){setSave('error','Downloads are not available in this view');return}
   try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
+}
+/* Cost PDF (internal): what the variation costs us: material at cost (no mark-up) and labour hours at the cost rates (labour,
+   supervision and project management each at their own), the total cost against the sell and the margin, then line by line */
+async function costPdf(id,ri){const cur=S.vars[id];if(!cur)return;const v=(ri!=null&&ri!==''&&cur.revs?.[+ri])||cur;const bu=v.bu||VBU_DEF();const X=vbuCalc(bu);const r=bu.rates||{};
+  if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
+  const {jsPDF}=window.jspdf;const doc=pdfNegRed(pdfSafe(new jsPDF({unit:'mm',format:'a4'})));const W=210;
+  pdfHeader(doc,'Variation – cost breakdown');doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(176,84,28);doc.text('Internal: not for the client',W-14,47,{align:'right'});doc.setTextColor(0);
+  doc.setFontSize(9.5);const proj=[S.info.job,PROJ[PID]?.name||S.info.name].filter(Boolean).join(' ');
+  const meta=[['Project',proj||'—'],['Date',fmtDate(v.date)||fmtDate(todayISO())],['VQ #',(v.ref||'—')+' Rev '+num(v.rev)],['Status',v.status||'Draft'],['HCV #',bu.hcv||'—'],['Ref',bu.refTxt||v.clientRef||'—']];
+  let y=55;meta.forEach(([a,b],i)=>{const x=i%2?112:14;if(i%2===0&&i)y+=6;doc.setFont('helvetica','bold');doc.text(a+':',x,y);doc.setFont('helvetica','normal');doc.text(String(b),x+18,y)});y+=8;
+  doc.setFont('helvetica','bold');doc.text('Description:',14,y);doc.setFont('helvetica','normal');const dl=doc.splitTextToSize(bu.longDesc||v.desc||'—',W-28-24);doc.text(dl,38,y);y+=Math.max(6,dl.length*4.6)+3;
+  const f2=n=>n?Number(n).toLocaleString('en-AU',{maximumFractionDigits:2}):'';const m2=n=>n?(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+  const rateK=k=>k==='S'?num(r.cs):k==='P'?num(rateOf(r,'cp')):num(r.cl);
+  const VN=vbNums(bu.lines||[]);const hRow=l=>[{content:(VN[(bu.lines||[]).indexOf(l)]?VN[(bu.lines||[]).indexOf(l)]+'  ':'')+(l.item||''),colSpan:8,styles:{fontStyle:'bold',fillColor:vbHead(l)===1?[236,232,224]:[246,243,238],textColor:20,cellPadding:{top:2.2,bottom:2.2,left:vbHead(l)===2?6:2,right:2}}}];
+  const kTag=(k,t)=>k==='S'&&!/supervis/i.test(t||'')?' (supervision)':k==='P'&&!/project|manag/i.test(t||'')?' (project management)':'';
+  const body=(bu.lines||[]).filter(l=>vbHead(l)?l.item:(l.item||num(l.qty))).flatMap(l=>{if(vbHead(l))return [hRow(l)];const q=num(l.qty),k=kindOf(l),SB=hasSubs(l);
+    const ov=l.hrsOv!==undefined&&l.hrsOv!==null&&l.hrsOv!=='';const mat=SB?l.subs.reduce((a,x)=>a+q*num(x.qty)*num(x.mat),0):q*matOf(l);
+    const hrs=SB&&!ov?l.subs.reduce((a,x)=>a+q*num(x.qty)*effH(x),0):q*effH(l);const lab=hrs*rateK(k);
+    const row=[(l.item||'')+kTag(k,l.item),f2(q),SB?'':m2(matOf(l)),m2(mat),SB&&!ov?'':f2(effH(l)),f2(hrs),m2(lab),m2(mat+lab)];
+    return [row,...(SB?l.subs.filter(x=>x.item||num(x.qty)).map(x=>{const sq=num(x.qty);const sm=q*sq*num(x.mat),sh=q*sq*effH(x);return ['    - '+(x.item||''),f2(sq),m2(num(x.mat)),m2(sm),f2(effH(x)),ov?'':f2(sh),ov?'':m2(sh*rateK(k)),ov?m2(sm):m2(sm+sh*rateK(k))]}):[])]});
+  /* the totals first, then line by line */
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Cost summary',14,y);y+=2;doc.setFontSize(9.5);
+  const at=(h,rate)=>`${f2(h)||'0'} hrs @ ${m2(rate)||'$0.00'}`;
+  const tot=[...(X.matN?[['Material',' ',m2(X.mat-X.matN)],['Material credits',' ',m2(X.matN)]]:[['Material',' ',m2(X.mat)||'$0.00']]),
+    ['Labour',at(X.lh,num(r.cl)),m2(X.cost.lab)||'$0.00'],...(X.sh?[['Supervision',at(X.sh,num(r.cs)),m2(X.cost.sup)]]:[]),...(X.ph?[['Project management',at(X.ph,num(rateOf(r,'cp'))),m2(X.cost.pm)]]:[])];
+  const foot=[['Total cost (ex GST)','',m2(X.cost.total)||'$0.00']];
+  {const mg=X.sell.total-X.cost.total;foot.push(['Sell (ex GST)','',m2(X.sell.total)||'$0.00'],['Margin',X.sell.total?((mg/X.sell.total*100).toFixed(1)+'% of sell'):'',m2(mg)||'$0.00'])}
+  doc.autoTable({startY:y,body:tot,foot,theme:'plain',styles:{fontSize:9.5,cellPadding:1.6},
+    columnStyles:{0:{cellWidth:55,fontStyle:'bold'},1:{cellWidth:55,textColor:[90,100,110]},2:{halign:'right',cellWidth:40}},footStyles:{fontStyle:'bold',fontSize:10.5,textColor:[28,39,50],lineColor:[28,39,50],lineWidth:{top:.5}},
+    didParseCell:dt=>{if(dt.column.index===2)dt.cell.styles.halign='right';if(dt.section==='foot'&&dt.row.index>0){dt.cell.styles.lineWidth=0;dt.cell.styles.fontSize=9.5;dt.cell.styles.textColor=[90,100,110]}},margin:{left:14}});
+  y=doc.lastAutoTable.finalY+8;if(y>250){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Line by line',14,y);y+=2;
+  doc.autoTable({startY:y,head:[['Item','Qty','Mat. each','Material','Hrs each','Hours','Labour','Cost']],body:body.length?body:[['—','','','','','','','']],theme:'grid',
+    styles:{fontSize:8.2,cellPadding:1.7,lineColor:[210,214,208],lineWidth:.2},headStyles:{fillColor:[28,39,50],textColor:255,fontStyle:'bold'},
+    columnStyles:{0:{cellWidth:'auto'},1:{halign:'right',cellWidth:13},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:22},4:{halign:'right',cellWidth:14},5:{halign:'right',cellWidth:14},6:{halign:'right',cellWidth:22},7:{halign:'right',cellWidth:23}},
+    didParseCell:dt=>{if(dt.section==='head'&&dt.column.index>0)dt.cell.styles.halign='right'},margin:{left:14,right:14}});
+  y=doc.lastAutoTable.finalY+6;doc.setFontSize(8);doc.setTextColor(90);if(y>287){doc.addPage();y=20}
+  doc.text('Material at cost (no mark-up). Labour at the cost rates in the build-up. All amounts exclude GST.',14,Math.min(y,287));doc.setTextColor(0);
+  const pages=doc.internal.getNumberOfPages();for(let pg=1;pg<=pages;pg++){doc.setPage(pg);doc.setFontSize(7.5);doc.setTextColor(120);doc.text(`${v.ref||'Variation'} Rev ${num(v.rev)} · cost breakdown (internal) · page ${pg} of ${pages}`,W-14,292,{align:'right'});doc.setTextColor(0)}
+  const name=varPdfName(v,'Cost');
+  if(!downloads){setSave('error','Downloads are not available in this view');return}
+  try{await downloads.save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
 }
 async function sellPdf(id,ri,scope){const summ=scope==='summary';if(summ)scope=false;
   const cur=S.vars[id];if(!cur)return;const v=(ri!=null&&ri!==''&&cur.revs?.[+ri])||cur;const bu=v.bu||VBU_DEF();const X=vbuCalc(bu);const r=bu.rates||{};
@@ -9585,6 +9626,7 @@ document.addEventListener('click',async e=>{
   if(act==='vsumm-all'){(async()=>{for(const [kid] of varKids(btn.dataset.v))await sellPdf(kid)})();return}
   if(act==='vpdf-scope'){sellPdf(btn.dataset.v,btn.dataset.r,true);return}
   if(act==='vpdf-sum'){sellPdf(btn.dataset.v,btn.dataset.r,'summary');return}
+  if(act==='vpdf-cost'){costPdf(btn.dataset.v,btn.dataset.r);return}
   if(act==='vsubmit'){const id=btn.dataset.v;const v=S.vars[id];if(!v)return;v.date=todayISO();apply(['var',id,'status'],'Submitted');render();return}
   if(act==='vresubmit'){const id=btn.dataset.v;const key='vres'+id;if(UI.armed!==key){UI.armed=key;render();setTimeout(()=>{if(UI.armed===key){UI.armed=null;render()}},5000);return}
     UI.armed=null;const v=S.vars[id];if(!v)return;const snap=clone(v);delete snap.revs;snap.rev=num(v.rev);snap.supersededOn=todayISO();
