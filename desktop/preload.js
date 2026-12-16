@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const cfg = ipcRenderer.sendSync('get-config');
 if (cfg) contextBridge.exposeInMainWorld('OX_CONFIG', cfg);
 contextBridge.exposeInMainWorld('oxDesktop', {
+  // this desktop app's version (from 1.3.0; the page tells older ones an update is ready)
+  appVersion: (() => { try { return ipcRenderer.sendSync('get-version'); } catch { return ''; } })(),
   openExternal: url => ipcRenderer.invoke('open-external', url),
   openSettings: () => ipcRenderer.invoke('open-settings'),
   getSettings: () => ipcRenderer.sendSync('get-settings'),
