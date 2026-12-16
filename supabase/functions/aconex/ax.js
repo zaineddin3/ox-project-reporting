@@ -364,7 +364,8 @@ export async function fetchPdfs(deps, pid, prj, all, by) {
 export async function runAuto(deps, budgetMs = 100000) {
   if (!(await deps.ax.configured())) return { skipped: 'not connected' };
   const t0 = deps.now(); const jobs = await deps.projects(); const out = []; const done = [];
-  const order = await Promise.all(jobs.map(async (j) => { const D = await deps.docs.list(j.id, ['_aconex']).catch(() => ({})); return { j, at: (D._aconex && D._aconex.ok) || '' }; }));
+  // the jobs synced longest ago go first; a job whose last list came back short (out of time) goes first of all, so it gets the most time
+  const order = await Promise.all(jobs.map(async (j) => { const D = await deps.docs.list(j.id, ['_aconex']).catch(() => ({})); const a = D._aconex || {}; return { j, at: (!a.part && a.ok) || '' }; }));
   order.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   // 1. every job's list of drawings (up to a minute each), so new revisions show everywhere first
   for (let i = 0; i < order.length; i++) {
