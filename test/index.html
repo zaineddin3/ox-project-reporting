@@ -1036,6 +1036,9 @@ tr.sel td{background:var(--accent-soft)}
 .mic-th{grid-column:1;grid-row:1/span 6;display:block;width:52px;height:68px;border:1px solid var(--line);border-radius:4px;background:#fff;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 2px rgba(0,0,0,.06)}.mic-th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
 .mic-th.empty{display:flex;align-items:center;justify-content:center;background:var(--soft,#f3f3f1)}.mic-th-load{width:60%;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--line),transparent,var(--line));background-size:200% 100%;animation:micth 1.2s linear infinite}@keyframes micth{to{background-position:-200% 0}}
 .mic-th-x{font-size:10px;color:var(--muted);text-align:center;line-height:1.2;padding:2px}.mic-sup{font-size:12.5px;margin-top:1px}.mic-pohint{display:block;font-size:11.5px;min-height:0;margin-top:2px}.mic-pohint:empty{display:none}.mic-pohint.bad{color:var(--warn)}
+.file-peek{flex-direction:column}.file-peek img{flex:1 1 auto;min-height:0;width:100%;height:auto;object-fit:contain;display:block}
+.file-peek-cap{flex:0 0 26px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);border-top:1px solid var(--line);background:var(--surface)}
+.file-peek-msg{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font-size:13px;color:var(--muted)}
 .mic-peek{position:fixed;z-index:1000;display:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 14px 44px rgba(0,0,0,.28);overflow:hidden;pointer-events:none}.mic-peek img{width:100%;height:100%;object-fit:contain;display:block}.mic-f{display:flex;flex-direction:column;gap:2px}.mic-f .f{border:1px solid var(--line-2,var(--line));background:var(--surface);height:30px;padding:3px 6px}
 .mic-act{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.mic-why{grid-column:1/-1;font-size:12.5px;color:var(--bad);display:flex;flex-direction:column;gap:2px}.mic-maybe .mic-why{color:var(--warn)}
 .mic-mini{padding:1px 8px;font-size:12px}.mic-pick{display:inline-flex;gap:6px;flex-wrap:wrap}.mic-from{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}.mic-note{grid-column:1/-1;font-size:12.5px}.inv-move{width:auto;max-width:140px;height:28px;padding:2px 6px;font-size:12px;margin-left:4px;border:1px solid var(--line-2,var(--line))}
@@ -8067,11 +8070,11 @@ function invSupplier(text){const all=String(text||'');const scan=/\(scan\)/.test
 /* a picture of page 1 of each invoice in the check, made on this device from its file (nothing extra is saved); hover it for a big preview */
 const MIC_TH=new Map();let MIC_TH_RUN=false;
 async function micThumbSrc(it){return MIC_FILES.get(it.id)||(it.file&&it.file.id?await fileBlob(it.file):null)}
-async function micThumbMake(f){const W=900;const c=document.createElement('canvas');const x=c.getContext('2d');
+async function micThumbMake(f){const W=900;const c=document.createElement('canvas');const x=c.getContext('2d');let pages=1;
   if(await blobImgType(f)){const bm=await createImageBitmap(f);const k=Math.min(1,W/bm.width);c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close()}
   else{const lib=await pdfLib();const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
-    try{const pg=await doc.getPage(1);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(2.5,W/v1.width)});c.width=Math.round(vp.width);c.height=Math.round(vp.height);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;pg.cleanup&&pg.cleanup()}finally{try{doc.destroy&&doc.destroy()}catch(e){}}}
-  const w=c.width,h=c.height;const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));c.width=c.height=0;if(!b)throw new Error('no picture');return {url:URL.createObjectURL(b),w,h}}
+    try{pages=doc.numPages||1;const pg=await doc.getPage(1);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(2.5,W/v1.width)});c.width=Math.round(vp.width);c.height=Math.round(vp.height);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;pg.cleanup&&pg.cleanup()}finally{try{doc.destroy&&doc.destroy()}catch(e){}}}
+  const w=c.width,h=c.height;const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));c.width=c.height=0;if(!b)throw new Error('no picture');return {url:URL.createObjectURL(b),w,h,pages}}
 function micThumbHtml(it){const T=MIC_TH.get(it.id);const ok=T&&T.url;const fid=it.file&&it.file.id;
   return `<a class="mic-th${ok?'':' empty'}" data-micth="${esc(it.id)}"${fid?` href="${HOSTED?'#':'/_blob/'+esc(fid)}" data-file="${esc(fid)}" target="_blank" rel="noopener"`:''} aria-label="View ${esc(it.name)}">${ok?`<img src="${T.url}" alt="">`:T==='err'?'<span class="mic-th-x">No preview</span>':'<span class="mic-th-load"></span>'}</a>`}
 function micThumbShow(id){document.querySelectorAll(`[data-micth="${CSS.escape(id)}"]`).forEach(a=>{const it=micDoc().items.find(x=>x.id===id);if(it)a.outerHTML=micThumbHtml(it)})}
@@ -8091,6 +8094,30 @@ document.addEventListener('mouseover',e=>{const a=e.target.closest&&e.target.clo
 document.addEventListener('mouseout',e=>{const a=e.target.closest&&e.target.closest('.mic-th');if(a&&!(e.relatedTarget&&a.contains(e.relatedTarget)))micPeekHide()});
 document.addEventListener('focusin',e=>{const a=e.target.closest&&e.target.closest('.mic-th');if(a)micPeekShow(a);else micPeekHide()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')micPeekHide()});window.addEventListener('scroll',micPeekHide,true);
+/* Orders & invoices: resting the mouse on a PO or invoice file shows its first page beside it, without clicking. The picture is
+   made once per file and kept for the session (the most recent 40). Not on touch screens, where a tap opens the file as before */
+const FILE_TH=new Map();const FPEEK={a:null,t:0};
+const filePeekOn=()=>UI.view==='orders'&&!TOUCH();
+async function fileThumb(id){const T=FILE_TH.get(id);if(T&&T.url){FILE_TH.delete(id);FILE_TH.set(id,T);return T}if(T&&T.p)return T.p;
+  const p=(async()=>{const b=await micLimit(fetchFile(id),FILE_T,'Getting the file');return await micLimit(micThumbMake(b),60000,'Making the picture')})();
+  FILE_TH.set(id,{p});
+  try{const r=await p;FILE_TH.set(id,r);while(FILE_TH.size>40){const k=FILE_TH.keys().next().value;const o=FILE_TH.get(k);if(o&&o.url)URL.revokeObjectURL(o.url);FILE_TH.delete(k)}return r}
+  catch(e){FILE_TH.delete(id);throw e}}
+function filePeekEl(){let d=document.getElementById('file_peek');if(!d){d=document.createElement('div');d.id='file_peek';d.className='mic-peek file-peek';d.setAttribute('aria-hidden','true');document.body.appendChild(d)}return d}
+function filePeekPlace(a,T,cap){if(!a.isConnected){filePeekHide();return}const d=filePeekEl();const r=a.getBoundingClientRect();const vw=innerWidth,vh=innerHeight;const capH=cap?26:0;
+  let w,h;if(T){const ar=T.h/T.w;w=Math.min(640,vw*0.5);h=w*ar+capH;if(h>vh-24){h=vh-24;w=(h-capH)/ar}}else{w=260;h=90}
+  let left=r.right+14;if(left+w>vw-8)left=Math.max(8,r.left-14-w);const top=Math.min(Math.max(8,r.top+r.height/2-h/2),vh-h-8);
+  d.innerHTML=T?`<img src="${T.url}" alt="">${cap?`<div class="file-peek-cap">${esc(cap)}</div>`:''}`:`<div class="file-peek-msg">${esc(cap||'Loading preview…')}</div>`;
+  Object.assign(d.style,{left:left+'px',top:top+'px',width:w+'px',height:h+'px',display:'flex'})}
+function filePeekHide(){clearTimeout(FPEEK.t);FPEEK.a=null;const d=document.getElementById('file_peek');if(d)d.style.display='none'}
+function filePeekStart(a){filePeekHide();const id=a.dataset.file;if(!id||/^(local-|pend-)/.test(id))return;FPEEK.a=a;
+  FPEEK.t=setTimeout(async()=>{if(FPEEK.a!==a)return;const T0=FILE_TH.get(id);if(!(T0&&T0.url))filePeekPlace(a,null,'Loading preview…');
+    try{const T=await fileThumb(id);if(FPEEK.a!==a)return;filePeekPlace(a,T,(T.pages>1?`Page 1 of ${T.pages} · `:'')+'Click to open')}
+    catch(e){console.error(e);if(FPEEK.a===a)filePeekPlace(a,null,'No preview. Click to open the file.')}},250)}
+document.addEventListener('mouseover',e=>{if(!filePeekOn())return;const a=e.target.closest&&e.target.closest('a.itp-file[data-file]');if(!a||a===FPEEK.a)return;filePeekStart(a)});
+document.addEventListener('mouseout',e=>{const a=e.target.closest&&e.target.closest('a.itp-file[data-file]');if(a&&a===FPEEK.a&&!(e.relatedTarget&&a.contains(e.relatedTarget)))filePeekHide()});
+document.addEventListener('mousedown',()=>{if(FPEEK.a)filePeekHide()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')filePeekHide()});window.addEventListener('scroll',()=>{if(FPEEK.a)filePeekHide()},true);
 /* fast reading for Mass Invoice Check: text PDFs straight from their text; scans page by page with two OCR workers, stopping once the invoice number, date and total are found */
 let MIC_OCR=null;const MIC_T={read:120000,upload:120000,ocr:75000};const MIC_LIVE=new Set();const MIC_FILES=new Map();
 function micLimit(p,ms,what){let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>{const e=new Error(what+' took too long');e.code='timeout';rej(e)},ms)})]).finally(()=>clearTimeout(t))}
