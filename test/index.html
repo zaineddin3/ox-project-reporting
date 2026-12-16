@@ -370,7 +370,8 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 .att-grip{cursor:grab;color:var(--muted);margin-right:3px;font-size:12px}[data-ordk]{cursor:grab}[data-ordk] a{-webkit-user-drag:none}.att-ord{display:inline-flex;margin:0 2px}
 .att-dragging{opacity:.45}.att-over{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .site-hc{margin:4px 0 8px}input.site-hcv::placeholder{color:var(--text);opacity:1;font-weight:600}
-.vsell-note{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:13px}.vsell-note.bad{background:rgba(220,53,69,.1)}.vmk-t .vmk-tp{font-weight:600}
+.vsell-note{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:13px}.vsell-note.bad{background:rgba(220,53,69,.1)}
+.rates label.vb-aside input{opacity:.55;text-decoration:line-through}.vb-aside-h{display:block;font-size:11px;margin-top:2px;text-transform:none;letter-spacing:0;font-weight:400}.vmk-t .vmk-tp{font-weight:600}
 .vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
 .vb-inc{display:inline-block;width:20px;margin-right:4px;text-align:center;color:var(--accent);font-size:12px}
 .vb-ck.on{background:var(--accent);border-color:var(--accent)}.vb-drag{cursor:grab;color:var(--muted);padding:0 5px;font-size:15px;vertical-align:middle;user-select:none}.vb-drag:active{cursor:grabbing}
@@ -2088,21 +2089,24 @@ function buPanel(id,v,ri){
     </tbody><tfoot><tr><td colspan="6">Totals</td><td class="n money">${money2(X.mat)}</td><td class="n money" title="${esc(vbMarkLbl(bu,X))}">${money2(X.sell.extra)}<div class="hint" style="font-size:11px">${X.markMixed?'mark-up, lines vary':'mark-up '+num(bu.mark)+'%'}</div></td><td></td><td></td><td class="n money vb-labtot" title="Labour hours for new work. Credits, supervision and project management are counted on their own lines.">${f2c(X.lh-X.lhN)||0} hrs${X.lhN?`<div class="hint" style="font-size:11px">${f2c(X.lhN)} credit hrs</div>`:''}</td><td class="hint">Labour ${f2c(X.lh-X.lhN)||0} hrs${X.lhN?` · credits ${f2c(X.lhN)} hrs`:''} · supervision ${f2c(X.sh)||0} hrs · PM ${f2c(X.ph)||0} hrs <span style="white-space:nowrap">(each counted on its own)</span></td></tr></tfoot></table></div>
     <div class="grid2" style="margin-top:16px">
       <div><h3 style="font-size:15px;margin-bottom:8px">Rates</h3><div class="form rates">
-        <label>Cost labour $/hr${inp(k+'r_cl',r.cl,{num:1,label:'Cost labour rate'})}</label><label>Cost supervision $/hr${inp(k+'r_cs',r.cs,{num:1,label:'Cost supervision rate'})}</label>
-        <label>Cost project management $/hr${inp(k+'r_cp',rateOf(r,'cp'),{num:1,label:'Cost project management rate'})}</label>
+        ${(()=>{const CT=vbHasCostTo(bu);const cls=CT?' class="vb-aside" title="Set aside: the overall cost rate is used instead"':'';const nb=CT?`<span class="hint vb-aside-h">set aside · ${money2(num(bu.costTo))}/hr used</span>`:'';
+          return `<label${cls}>Cost labour $/hr${inp(k+'r_cl',r.cl,{num:1,label:'Cost labour rate'})}${nb}</label><label${cls}>Cost supervision $/hr${inp(k+'r_cs',r.cs,{num:1,label:'Cost supervision rate'})}${nb}</label>
+        <label${cls}>Cost project management $/hr${inp(k+'r_cp',rateOf(r,'cp'),{num:1,label:'Cost project management rate'})}${nb}</label>`})()}
         <label>Sell labour $/hr${inp(k+'r_sl',r.sl,{num:1,label:'Sell labour rate'})}</label><label>Sell supervision $/hr${inp(k+'r_ss',r.ss,{num:1,label:'Sell supervision rate'})}</label><label>Sell project management $/hr${inp(k+'r_sp',rateOf(r,'sp'),{num:1,label:'Sell project management rate'})}</label>
         <label title="Every line uses it unless the line, or its section, has a mark-up of its own (Mark-up % column)">Material mark-up on sell % (universal)${inp(k+'mark',bu.mark,{num:1,label:'Universal mark-up %'})}</label>
         <label class="vsellto" title="Type the total sell you want (ex GST). The material mark-up is set to the same % on every material line so the sell comes to this. Clear it to use your own mark-ups again">Overall sell $ (ex GST)${inp(k+'sellTo',bu.sellTo??'',{num:1,label:'Overall sell, ex GST',ph:String(Math.round(X.sell.total*100)/100)})}</label>
+        <label class="vsellto vcostto" title="One rate for the cost of labour, supervision and project management (not the sell). The three cost rates are set aside while it’s filled in. Clear it to use them again">Overall cost rate $/hr (labour, supervision &amp; PM)${inp(k+'costTo',bu.costTo??'',{num:1,label:'Overall cost rate per hour, for labour, supervision and project management'})}</label>
       </div>
       ${(()=>{const T=vbTargetInfo(bu);if(!T)return '';const f=n=>(Math.round(n*100)/100).toLocaleString('en-AU',{maximumFractionDigits:2});
         if(T.pct==null)return `<p class="vsell-note bad" role="status">There’s no material to spread an overall sell over: add material to a line, or clear the overall sell.</p>`;
         return `<p class="vsell-note${T.pct<0?' bad':''}" role="status"><b>Overall sell ${money2(T.target)}:</b> labour, supervision and project management come to ${money2(T.rest)}, so ${money2(T.target-T.rest)} is spread over ${money2(T.pos)} of material, a mark-up of <b>${f(T.pct)}%</b> on every material line.${T.pct<0?' That’s <b>below cost</b>: the material sells for less than it costs.':''} The universal mark-up${(bu.lines||[]).some(l=>vbMkHas(l.mk))?' and the mark-ups on sections and lines are':' is'} set aside while this is filled in. <button class="rowlink" data-act="vsell-clear" data-v="${id}">Clear the overall sell</button></p>`})()}
+      ${vbHasCostTo(bu)?`<p class="vsell-note vcost-note" role="status"><b>Overall cost rate ${money2(num(bu.costTo))}/hr:</b> labour ${f2c(X.lh)||0} hrs, supervision ${f2c(X.sh)||0} hrs and project management ${f2c(X.ph)||0} hrs are all costed at this rate, <b>${money2(X.cost.lab+X.cost.sup+X.cost.pm)}</b> in all. The cost rates for each are set aside while this is filled in. The sell isn’t changed. ${ro?'':`<button class="rowlink" data-act="vcost-clear" data-v="${id}">Clear the overall cost rate</button>`}</p>`:''}
       ${X.lhN||X.shN||X.phN||['xl','xs','xp'].some(z=>String(r[z]??'').trim()!=='')?`<div class="vcredit"><div class="vcredit-h">Credit rates <span class="hint">· for negative (credit) hours, usually less than the rate for new work. Left blank, a credit is priced at the cost rate.</span></div>
         <div class="form rates"><label>Credit labour $/hr${inp(k+'r_xl',r.xl??'',{num:1,label:'Credit labour rate',ph:String(num(r.cl))})}${X.lhN?`<span class="hint">${f2c(-X.lhN)} credit hrs</span>`:''}</label>
         <label>Credit supervision $/hr${inp(k+'r_xs',r.xs??'',{num:1,label:'Credit supervision rate',ph:String(num(r.cs))})}${X.shN?`<span class="hint">${f2c(-X.shN)} credit hrs</span>`:''}</label>
         <label>Credit project management $/hr${inp(k+'r_xp',r.xp??'',{num:1,label:'Credit project management rate',ph:String(num(rateOf(r,'cp')))})}${X.phN?`<span class="hint">${f2c(-X.phN)} credit hrs</span>`:''}</label></div></div>`:''}</div>
       <div><h3 style="font-size:15px;margin-bottom:8px">Summary</h3><table class="ledger bu-sum"><thead><tr><td></td><td class="hint">Cost</td><td class="hint">Sell</td></tr></thead><tbody>
-        ${X.matN?L('Material',X.cost.mat-X.matN,X.sell.mat-X.matN)+L(vbMarkLbl(bu,X),0,X.sell.extra,'sub')+L('Material credits',X.matN,X.matN):L('Material total',X.cost.mat,X.sell.mat)+L(vbMarkLbl(bu,X),0,X.sell.extra,'sub')}${X.lhN?L(`Labour (${f2c(X.lh-X.lhN)} hrs)`,(X.lh-X.lhN)*num(r.cl),X.sell.labNew)+L(`Labour credits (${f2c(-X.lhN)} hrs @ ${money2(num(crRate(r,'l')))})`,X.lhN*num(r.cl),X.sell.labCr):L(`Labour (${f2c(X.lh)} hrs)`,X.cost.lab,X.sell.lab)}${L(`Supervision (${f2c(X.sh)} hrs${X.shN?`, incl. ${f2c(-X.shN)} credit hrs @ ${money2(num(crRate(r,'s')))}`:''})`,X.cost.sup,X.sell.sup)}${L(`Project management (${f2c(X.ph)} hrs${X.phN?`, incl. ${f2c(-X.phN)} credit hrs @ ${money2(num(crRate(r,'p')))}`:''})`,X.cost.pm,X.sell.pm)}
+        ${X.matN?L('Material',X.cost.mat-X.matN,X.sell.mat-X.matN)+L(vbMarkLbl(bu,X),0,X.sell.extra,'sub')+L('Material credits',X.matN,X.matN):L('Material total',X.cost.mat,X.sell.mat)+L(vbMarkLbl(bu,X),0,X.sell.extra,'sub')}${X.lhN?L(`Labour (${f2c(X.lh-X.lhN)} hrs)`,(X.lh-X.lhN)*vbCostR(bu,'l'),X.sell.labNew)+L(`Labour credits (${f2c(-X.lhN)} hrs @ ${money2(num(crRate(r,'l')))})`,X.lhN*vbCostR(bu,'l'),X.sell.labCr):L(`Labour (${f2c(X.lh)} hrs)`,X.cost.lab,X.sell.lab)}${L(`Supervision (${f2c(X.sh)} hrs${X.shN?`, incl. ${f2c(-X.shN)} credit hrs @ ${money2(num(crRate(r,'s')))}`:''})`,X.cost.sup,X.sell.sup)}${L(`Project management (${f2c(X.ph)} hrs${X.phN?`, incl. ${f2c(-X.phN)} credit hrs @ ${money2(num(crRate(r,'p')))}`:''})`,X.cost.pm,X.sell.pm)}
         ${L('Total variation',X.cost.total,X.sell.total,'total')}
         <tr class="total"><td>Margin</td><td></td><td class="money ${X.margin<0?'neg':''}">${money2(X.margin)} · ${X.sell.total?pct(X.margin/X.sell.total,1):'—'}</td></tr>
       </tbody></table></div>
@@ -2168,7 +2172,7 @@ async function costPdf(id,ri){const cur=S.vars[id];if(!cur)return;const v=(ri!=n
   let y=55;meta.forEach(([a,b],i)=>{const x=i%2?112:14;if(i%2===0&&i)y+=6;doc.setFont('helvetica','bold');doc.text(a+':',x,y);doc.setFont('helvetica','normal');doc.text(String(b),x+18,y)});y+=8;
   doc.setFont('helvetica','bold');doc.text('Description:',14,y);doc.setFont('helvetica','normal');const dl=doc.splitTextToSize(bu.longDesc||v.desc||'—',W-28-24);doc.text(dl,38,y);y+=Math.max(6,dl.length*4.6)+3;
   const f2=n=>n?Number(n).toLocaleString('en-AU',{maximumFractionDigits:2}):'';const m2=n=>n?(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
-  const rateK=k=>k==='S'?num(r.cs):k==='P'?num(rateOf(r,'cp')):num(r.cl);
+  const rateK=k=>vbCostR(bu,k==='S'?'s':k==='P'?'p':'l');
   /* the same "Hide labour hrs column on PDF" tick box as the sell PDF: drops Hrs each and Hours (labour $ stays) */
   const hideH=!!UI.pdfHideLab;const KEEP=hideH?[0,1,2,3,6,7]:[0,1,2,3,4,5,6,7];
   const VN=vbNums(bu.lines||[]);const hRow=l=>[{content:(VN[(bu.lines||[]).indexOf(l)]?VN[(bu.lines||[]).indexOf(l)]+'  ':'')+(l.item||''),colSpan:KEEP.length,styles:{fontStyle:'bold',fillColor:vbHead(l)===1?[236,232,224]:[246,243,238],textColor:20,cellPadding:{top:2.2,bottom:2.2,left:vbHead(l)===2?6:2,right:2}}}];
@@ -2182,7 +2186,7 @@ async function costPdf(id,ri){const cur=S.vars[id];if(!cur)return;const v=(ri!=n
   doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Cost summary',14,y);y+=2;doc.setFontSize(9.5);
   const at=(h,rate)=>hideH?' ':`${f2(h)||'0'} hrs @ ${m2(rate)||'$0.00'}`;
   const tot=[...(X.matN?[['Material',' ',m2(X.mat-X.matN)],['Material credits',' ',m2(X.matN)]]:[['Material',' ',m2(X.mat)||'$0.00']]),
-    ['Labour',at(X.lh,num(r.cl)),m2(X.cost.lab)||'$0.00'],...(X.sh?[['Supervision',at(X.sh,num(r.cs)),m2(X.cost.sup)]]:[]),...(X.ph?[['Project management',at(X.ph,num(rateOf(r,'cp'))),m2(X.cost.pm)]]:[])];
+    ['Labour',at(X.lh,vbCostR(bu,'l')),m2(X.cost.lab)||'$0.00'],...(X.sh?[['Supervision',at(X.sh,vbCostR(bu,'s')),m2(X.cost.sup)]]:[]),...(X.ph?[['Project management',at(X.ph,vbCostR(bu,'p')),m2(X.cost.pm)]]:[])];
   const foot=[['Total cost (ex GST)','',m2(X.cost.total)||'$0.00']];
   {const mg=X.sell.total-X.cost.total;foot.push(['Sell (ex GST)','',m2(X.sell.total)||'$0.00'],['Margin',X.sell.total?((mg/X.sell.total*100).toFixed(1)+'% of sell'):'',m2(mg)||'$0.00'])}
   doc.autoTable({startY:y,body:tot,foot,theme:'plain',styles:{fontSize:9.5,cellPadding:1.6},
@@ -2907,6 +2911,10 @@ const kindOf=l=>(l.kind==='S'&&/project\s*manag/i.test(l.item||''))?'P':(l.kind|
 const rateOf=(r,k)=>{const v=r[k];return v===undefined||v===''?(k==='cp'?(r.cs??'65'):k==='sp'?(r.ss??'185'):v):v};
 /* negative (credit) hours are priced at the credit rate typed in at the bottom of the build-up (it's usually less than the rate for new
    work); left blank, at the cost rate as before. k: 'l' labour, 's' supervision, 'p' project management */
+/* Overall cost rate: one $/hr for the cost of labour, supervision and project management together (the sell isn't changed). While it's
+   filled in, the cost rates for each are set aside; clear it to use them again. k: 'l' labour, 's' supervision, 'p' project management */
+const vbHasCostTo=bu=>!!bu&&String(bu.costTo??'').trim()!=='';
+const vbCostR=(bu,k)=>{const r=(bu&&bu.rates)||{};return vbHasCostTo(bu)?num(bu.costTo):num(k==='l'?r.cl:k==='s'?r.cs:rateOf(r,'cp'))};
 const crRate=(r,k)=>{const v=r['x'+k];return v===undefined||v===null||String(v).trim()===''?(k==='l'?r.cl:k==='s'?r.cs:rateOf(r,'cp')):v};
 /* each build-up row's material mark-up %: the row's own if one's typed in, otherwise its sub-heading's, its heading's, and then the
    variation's (universal) mark-up. A heading's own applies to the lines under it; supervision and PM lines are outside headings.
@@ -2941,7 +2949,7 @@ function vbuCalc(bu){
     for(const m of mp){mat+=m;if(m<0)matN+=m;else if(m>0){mark+=m*MK[i].pct/100;if(MK[i].pct!==base)mixed=true}}
     const ov=l.hrsOv!==undefined&&l.hrsOv!==null&&l.hrsOv!=='';const hp=SB&&!ov?l.subs.map(x=>q*num(x.qty)*effH(x)):[q*effH(l)];
     const k=kindOf(l);for(const h of hp){if(k==='S'){sh+=h;if(h<0)shN+=h}else if(k==='P'){ph+=h;if(h<0)phN+=h}else{lh+=h;if(h<0)lhN+=h}}});
-  const cost={mat,extra:0,lab:lh*num(r.cl),sup:sh*num(r.cs),pm:ph*num(rateOf(r,'cp'))};cost.total=cost.mat+cost.lab+cost.sup+cost.pm;
+  const cost={mat,extra:0,lab:lh*vbCostR(bu,'l'),sup:sh*vbCostR(bu,'s'),pm:ph*vbCostR(bu,'p')};cost.total=cost.mat+cost.lab+cost.sup+cost.pm;
   const sell={mat,extra:mark,lab:(lh-lhN)*num(r.sl)+lhN*num(crRate(r,'l')),sup:(sh-shN)*num(r.ss)+shN*num(crRate(r,'s')),pm:(ph-phN)*num(rateOf(r,'sp'))+phN*num(crRate(r,'p'))};sell.total=sell.mat+sell.extra+sell.lab+sell.sup+sell.pm;
   /* the labour split for the quote: new work, and credits (both without supervision and project management) */
   sell.labNew=(lh-lhN)*num(r.sl);sell.labCr=lhN*num(crRate(r,'l'));
@@ -9609,6 +9617,7 @@ document.addEventListener('click',async e=>{
     setTimeout(()=>{const el=document.getElementById(focus);if(el){el.focus();el.select&&el.select();el.scrollIntoView({block:'center'})}},60);return}
   if(act==='att-ord'){const i=+btn.dataset.x,j=i+(+btn.dataset.d);if(attMove(btn.dataset.id,i,j)){render();setTimeout(()=>{const b=document.querySelector(`[data-act="att-ord"][data-id="${CSS.escape(btn.dataset.id)}"][data-x="${j}"][data-d="${btn.dataset.d}"]`);if(b&&!b.disabled)b.focus()},30)}return}
   if(act==='site-hc-use'){const date=btn.dataset.v;const x=S.site[siteDiaryId(date)];if(x){x.onsite='';persist('site/'+siteDiaryId(date))}render();return}
+  if(act==='vcost-clear'){const x=S.vars[btn.dataset.v];if(x&&x.bu){undoRecord();x.bu.costTo='';persist('variations/'+btn.dataset.v)}render();return}
   if(act==='vsell-clear'){const x=S.vars[btn.dataset.v];if(x&&x.bu){x.bu.sellTo='';persist('variations/'+btn.dataset.v)}render();return}
   if(act==='vb-pick'){const vid=btn.dataset.v,lid=btn.dataset.x;const L=(S.vars[vid]&&S.vars[vid].bu&&S.vars[vid].bu.lines)||[];if(!UI.vbSel||UI.vbSel.vid!==vid)UI.vbSel={vid,ids:[]};
     const ids=new Set(UI.vbSel.ids);const i=L.findIndex(l=>l.id===lid);const on=!ids.has(lid);
