@@ -5471,13 +5471,13 @@ function msRfqRows(m,r){r=r||{};const cols=msRfqCols(m,r);const skip=(r.skip||'o
   /* headings with nothing under them are left out */
   const keep=[];for(let i=0;i<out.length;i++){const x=out[i];if(!x.head){keep.push(x);continue}let has=false;for(let j=i+1;j<out.length;j++){const y=out[j];if(y.head&&y.lvl<=x.lvl)break;if(!y.head){has=true;break}}if(has)keep.push(x)}
   return keep}
-function msRfqPanel(id,m){const r=m.rfq||{};const k='msr|'+id+'|';const R=msRfqRows(m,r);const n=R.filter(x=>!x.head).length;const A=fileList(r.file);
+function msRfqPanel(id,m){const r=m.rfq||{};const k='msrq|'+id+'|';/* not 'msr': that's a line's supplier rate */const R=msRfqRows(m,r);const n=R.filter(x=>!x.head).length;const A=fileList(r.file);
   return `<div class="panel ms-rfq" data-msrfq="${id}"><div class="sec-head" style="margin-bottom:8px"><div><h3>Request for quotation</h3><p class="hint">Print the item schedule to send to suppliers for pricing. It shows the items and quantities only: no supplier names, rates, prices or budget.</p></div><button class="btn primary" data-act="ms-rfqpdf" ${n?'':'disabled'}>Print request for quotation</button></div>
     <div class="form">
       <label>Layout${sel(k+'layout',r.layout||'levels',[['levels','As the item schedule, with its headings'],['totals',m.type==='submain'?'One total length per cable type':'One total per item (headings combined)']],{label:'Layout'})}</label>
       <label>Lines with no quantity${sel(k+'skip',r.skip||'out',[['out','Leave them out'],['in','Include them']],{label:'Lines with no quantity'})}</label>
       <label>Quotes due by${inp(k+'due',r.due||'',{type:'date',label:'Quotes due by'})}</label>
-      <label class="wide">Notes to suppliers<textarea class="f" id="msr_${id}_notes" data-b="${k}notes" rows="2" placeholder="Printed under the schedule, e.g. please include delivery to site in 2 drops">${esc(r.notes||'')}</textarea></label></div>
+      <label class="wide">Notes to suppliers<textarea class="f" id="msrq_${id}_notes" data-b="${k}notes" rows="2" placeholder="Printed under the schedule, e.g. please include delivery to site in 2 drops">${esc(r.notes||'')}</textarea></label></div>
     <div class="ms-rfq-att"><b>Attachments${A.length?` (${A.length})`:''}</b> <span class="hint">PDFs or photos (e.g. drawings or a spec) added to the end of the printout, in this order. Upload or drop them here.</span>${itpCell('msrfq|'+id,r.file,'Attachment')}</div>
     <p class="hint" style="margin:8px 0 0">${n} line${n===1?'':'s'}${A.length?` and ${A.length} attachment${A.length===1?'':'s'}`:''} will be printed${r.layout==='totals'?(m.type==='submain'?' (each cable type once, with its total length)':' (each item once, with its total quantity)'):''}.</p></div>`}
 async function msRfqPdf(id){const m=S.msods[id];if(!m)return;
@@ -9193,7 +9193,7 @@ function apply(parts,v){
   if(kind==='invl'){const o=S.orders[a];const x=o&&o.inv[+b];const l=x&&invLines(x)[+c];if(l){const f=parts[4];const before=invAddSum(x);l[f]=v;if(invAddOn(l)&&(f==='qty'||f==='rate'))invAddSync(x,before);persist('orders/'+a)}return}
   if(kind==='inv'){const iv=S.orders[a]?.inv?.[+b];if(iv&&((c==='amount'&&iv.amountFromPdf)||(c==='ref'&&iv.refFromPdf)))return;const o=S.orders[a];if(o&&o.inv[+b]){o.inv[+b][c]=v;persist('orders/'+a)}return}
   if(kind.startsWith('ms')){const m=S.msods[a];if(!m)return;
-    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0)}else if(kind==='msh'){m.hdr=m.hdr||{};m.hdr[b]=v}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msr'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
+    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0)}else if(kind==='msh'){m.hdr=m.hdr||{};m.hdr[b]=v}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msrq'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
     else if(kind==='msi'){const it=m.items[+b];if(!it)return;it[c]=v}
     else if(kind==='msq'){const it=m.items[+b];if(!it)return;it.q=it.q||{};it.q[c]=v}
     else if(kind==='msr'){const it=m.items[+b];if(!it)return;it.r=it.r||[];while(it.r.length<m.suppliers.length)it.r.push('');it.r[+c]=v}
