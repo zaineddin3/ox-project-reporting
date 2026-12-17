@@ -3077,43 +3077,71 @@ function priceFlag(c){if(!c||c.same)return '';const t=`${c.up?'▲':'▼'} ${c.u
 function invPriceSum(ix,oid,j,iv){let up=0,dn=0;invLines(iv).forEach((l,li)=>{const c=priceCheck(ix,oid,j,li,l,iv.date||'');if(c&&!c.same){if(c.up)up++;else dn++}});return {up,dn}}
 const priceTags=P=>(P.up?`<span class="tag bad" title="Unit prices higher than the PO or last purchase">▲ ${P.up} dearer</span>`:'')+(P.dn?`<span class="tag good" title="Unit prices lower than the PO or last purchase">▼ ${P.dn} cheaper</span>`:'');
 /* ---------- purchase orders raised from Orders & invoices ---------- */
-function ordNextPoNo(){const job=(S.info.job||'').trim();const pre=(job?job+'-':'')+'PO-';let n=0;
-  for(const o of Object.values(S.orders)){const p=String(o&&o.poNo||'');if(p.startsWith(pre)){const v=parseInt(p.slice(pre.length),10);if(v>n)n=v}}
-  return pre+String(n+1).padStart(3,'0')}
+/* the next PO number for the job: one more than its highest plain PO number (20029 → 20030) when it numbers them that way, otherwise
+   JOB-PO-001, -002… Numbers on orders and on MOSDs (typed or already raised) all count. */
+function ordNextPoNo(){const job=(S.info.job||'').trim();const pre=(job?job+'-':'')+'PO-';let n=0,plain=0;
+  const nos=[...Object.values(S.orders).map(o=>o&&o.poNo),...Object.values(S.msods||{}).flatMap(m=>m?[m.po&&m.po.no,m.hdr&&m.hdr.orderNo,...(m.poLog||[]).map(r=>r&&r.no)]:[])];
+  for(const x of nos){const p=String(x||'').trim();if(p.startsWith(pre)){const v=parseInt(p.slice(pre.length),10);if(v>n)n=v}else if(/^\d{4,7}$/.test(p)){const v=+p;if(v>plain)plain=v}}
+  return plain?String(plain+1):pre+String(n+1).padStart(3,'0')}
+/* what a PO is for, printed under its number: the MOSD's name when it was raised from an MOSD, otherwise the order's Item description
+   (Orders & invoices). A trailing "- PO 22027" (its own number) is left off. */
+const poForClean=(t,no)=>{let x=String(t||'').replace(/\s+/g,' ').trim();const n=String(no||'').trim();
+  if(n){const e=n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');x=x.replace(new RegExp('\\s*[-–—:(]?\\s*PO\\s*(?:no\\.?|number|#)?\\s*'+e+'\\s*\\)?\\s*$','i'),'')}
+  return x.replace(/\s*[-–—:]\s*$/,'').trim()};
+const msPoFor=(m,no)=>poForClean(msName(m)+(m.title?' ('+m.title+')':''),no);
+function ordPoFor(o){if(!o)return '';const ms=o.fromMsod&&S.msods[o.fromMsod];return ms?msPoFor(ms,o.poNo):poForClean(o.itemDesc,o.poNo)}
 const ordPoLines=o=>(o.lines||[]).filter(l=>String(l.desc||'').trim()||num(l.qty)).map(l=>({desc:String(l.desc||'').trim(),unit:String(l.unit||'').trim(),qty:num(l.qty),rate:num(l.rate)}));
 function ordPoSum(o){const L=ordPoLines(o);const sub=L.reduce((a,x)=>a+x.qty*x.rate,0);const fr=num(o.poMeta&&o.poMeta.freight);return {L,sub,fr,ex:sub+fr}}
 /* a notes box shows all its lines (3 to 14) */
 const taRows=t=>Math.min(14,Math.max(3,String(t||'').split('\n').length+1));
 /* what a raised PO prints, by part (short fingerprints), so the PO can say what has changed since its PDF was made */
-const PO_PARTS={lines:'the lines',freight:'the freight',notes:'the notes',addr:'the site address',supplier:'the supplier',sub:'sub contract',no:'the PO number',date:'the PO date',job:'the job number'};
+const PO_PARTS={for:'what the PO is for',lines:'the lines',freight:'the freight',notes:'the notes',addr:'the site address',supplier:'the supplier',sub:'sub contract',no:'the PO number',date:'the PO date',job:'the job number'};
 function ordPoPrinted(o){const pm=o.poMeta||{};const T=ordPoSum(o);
   const v={lines:T.L.map(L=>[L.desc,L.qty,L.unit,L.rate].join('|')).join('\n'),freight:String(T.fr),notes:String(pm.notes||'').trim(),addr:poAddr(pm),
-    supplier:String(pm.supplier||o.supplier||'').trim()||'Supplier',sub:pm.sub?'1':'',no:String(o.poNo||'').trim(),date:o.date||'',job:String(S.info.job||'')};
+    supplier:String(pm.supplier||o.supplier||'').trim()||'Supplier',sub:pm.sub?'1':'',no:String(o.poNo||'').trim(),date:o.date||'',job:String(S.info.job||''),for:ordPoFor(o)};
   const out={};for(const k in v)out[k]=msKH(v[k]);return out}
-function ordPoStale(o){const pf=o&&o.poFile;if(!pf||!pf.id||!pf.printed)return [];const now=ordPoPrinted(o);return Object.keys(PO_PARTS).filter(k=>k in pf.printed&&pf.printed[k]!==now[k])}
+/* a PO raised from an MOSD prints the MOSD's lines, supplier, notes…; one raised in Orders & invoices prints the order's */
+const poMs=o=>o&&o.fromMsod&&S.msods[o.fromMsod]?S.msods[o.fromMsod]:null;
+function msPoD(m,o){const ch=msChosen(m);const po=m.po||{};const pf=(o&&o.poFile)||{};const no=String((o&&o.poNo)||po.no||(m.hdr&&m.hdr.orderNo)||'').trim();
+  return {supplier:(po.supplier||m.hdr?.supplier||(ch>=0?msSupName(m,ch):'')||'Supplier'),date:pf.date||po.date||todayISO(),sub:!!po.sub,jobNo:m.hdr?.jobNo||S.info.job||'',project:m.hdr?.jobName||PROJ[PID]?.name||S.info.name||'',
+    siteAddr:poAddr(po),poNo:no,forWhat:msPoFor(m,no),lines:poLines(m),freight:num(po.freight),raisedBy:pf.by||(o&&o.raisedBy)||'',rev:num(pf.rev),notes:String(po.notes||'').trim()}}
+function msPoPrinted(o){const d=msPoD(poMs(o),o);
+  const v={lines:d.lines.map(L=>[L.desc,L.qty,L.unit,L.rate].join('|')).join('\n'),freight:String(d.freight),notes:d.notes,addr:d.siteAddr,supplier:d.supplier,sub:d.sub?'1':'',no:d.poNo,date:d.date,job:String(d.jobNo||''),for:d.forWhat};
+  const out={};for(const k in v)out[k]=msKH(v[k]);return out}
+const poPrintedNow=o=>poMs(o)?msPoPrinted(o):ordPoPrinted(o);
+function ordPoStale(o){const pf=o&&o.poFile;if(!pf||!pf.id||!pf.printed)return [];const now=poPrintedNow(o);return Object.keys(PO_PARTS).filter(k=>k in pf.printed&&pf.printed[k]!==now[k])}
+/* changes that go on a raised PO's PDF by themselves, in the same revision: the notes, the PO number and what it's for. Anything else
+   (lines, prices, supplier…) needs Amend PO. */
+const PO_LIGHT=['notes','no','for'];
+const poFileName=(no,rev,sup)=>`${(String(no||'').trim()||'PO').replace(/[^\w.-]+/g,'_')} Rev ${rev} - ${String(sup||'Supplier').replace(/[^\w.-]+/g,'_')}.pdf`;
+/* a PO raised from an MOSD before its details were kept with it: updated in place only while its lines, total and supplier are as raised */
+function msPoLegacyOk(o){const m=poMs(o);const pf=o&&o.poFile;if(!m||!pf)return false;const R=(m.poLog||[]).filter(r=>r&&r.orderId&&S.orders[r.orderId]===o).pop();if(!R)return false;
+  const d=msPoD(m,o);const tot=d.lines.reduce((a,x)=>a+x.qty*x.rate,0)+d.freight;
+  return Math.abs(tot-num(pf.total))<0.005&&d.lines.length===num(R.lines)&&String(d.supplier)===String(R.supplier||d.supplier)}
+const poLightLbl=st=>{const L=[st.includes('no')&&'the PO number',st.includes('for')&&'what it’s for',st.includes('notes')&&'your notes'].filter(Boolean);return L.length>1?L.slice(0,-1).join(', ')+' and '+L[L.length-1]:L[0]||'your changes'};
 /* Notes are printed on the PO but don't change the order, so changing them updates the current revision's PDF by itself
    (no new revision): when you stop typing or leave the box. Only when the notes are the only change since the PDF was made;
    if lines, prices or other details changed too, it still needs Amend PO. */
 const OPO_NT={};
-const opoNotesCan=o=>{const pf=o&&o.poFile;if(!pf||!pf.id||!pf.printed)return false;const st=ordPoStale(o);return st.length===1&&st[0]==='notes'};
+const opoNotesCan=o=>{const pf=o&&o.poFile;if(!pf||!pf.id)return false;if(!pf.printed)return !!poMs(o)&&msPoLegacyOk(o);const st=ordPoStale(o);return st.length>0&&st.every(k=>PO_LIGHT.includes(k))};
 function opoNotesShow(id){const o=S.orders[id];const el=document.getElementById('opo_stale_'+id);if(o&&el)el.innerHTML=ordPoStaleHtml(id,o)}
-function opoNotesSoon(id,ms){const o=S.orders[id];if(!o||!o.poFile||!o.poFile.printed)return;const s=OPO_NT[id]=OPO_NT[id]||{};clearTimeout(s.t);
+function opoNotesSoon(id,ms){const o=S.orders[id];if(!o||!o.poFile||!o.poFile.id||!(o.poFile.printed||poMs(o)))return;const s=OPO_NT[id]=OPO_NT[id]||{};clearTimeout(s.t);
   if(!opoNotesCan(o)){if(s.st!=='busy')s.st='';opoNotesShow(id);return}if(s.st!=='busy')s.st='wait';s.t=setTimeout(()=>opoNotesUpdate(id),ms==null?2500:ms);opoNotesShow(id)}
 async function opoNotesUpdate(id){const s=OPO_NT[id]=OPO_NT[id]||{};clearTimeout(s.t);if(s.busy){s.again=true;return}
   const o=S.orders[id];if(UI.opoBusy===id||!opoNotesCan(o)){s.st='';opoNotesShow(id);return}s.cancel=false;
   if(!assets||!window.jspdf||!window.jspdf.jsPDF||(HOSTED&&navigator.onLine===false)){s.st='fail';opoNotesShow(id);return}
   s.busy=true;s.st='busy';opoNotesShow(id);
-  try{const pm=o.poMeta||{};const pf=o.poFile;const T=ordPoSum(o);const printed=ordPoPrinted(o);
-    const d={supplier:String(pm.supplier||o.supplier||'').trim()||'Supplier',date:pf.date||o.date||todayISO(),sub:!!pm.sub,jobNo:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(pm),
-      poNo:String(o.poNo||'').trim(),lines:T.L,freight:T.fr,raisedBy:pf.by||o.raisedBy||'',rev:num(pf.rev),notes:String(pm.notes||'').trim()};
-    const base0=o.poBase&&(pf.tc||pf.att)?o.poBase:pf;
-    const r=await assets.upload(new File([poPdf(d)],base0.name||pf.name||'PO.pdf',{type:'application/pdf'}),{type:'application/pdf'});
+  try{const pm=o.poMeta||{};const pf=o.poFile;const T=ordPoSum(o);const printed=poPrintedNow(o);const parts=pf.printed?ordPoStale(o):[];const M=poMs(o);
+    const d=M?msPoD(M,o):{supplier:String(pm.supplier||o.supplier||'').trim()||'Supplier',date:pf.date||o.date||todayISO(),sub:!!pm.sub,jobNo:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(pm),
+      poNo:String(o.poNo||'').trim(),forWhat:ordPoFor(o),lines:T.L,freight:T.fr,raisedBy:pf.by||o.raisedBy||'',rev:num(pf.rev),notes:String(pm.notes||'').trim()};
+    const fname=poFileName(d.poNo,num(pf.rev),d.supplier);
+    const r=await assets.upload(new File([poPdf(d)],fname,{type:'application/pdf'}),{type:'application/pdf'});
     /* the order may have changed while the PDF was being made: only swap it in if it's still the same revision with the same details */
-    const o2=S.orders[id];const ok=!s.cancel&&UI.opoBusy!==id&&o2&&o2.poFile&&o2.poFile.id===pf.id&&o2.poFile.rev===pf.rev&&opoNotesCan(o2)&&JSON.stringify(ordPoPrinted(o2))===JSON.stringify(printed);
+    const o2=S.orders[id];const ok=!s.cancel&&UI.opoBusy!==id&&o2&&o2.poFile&&o2.poFile.id===pf.id&&o2.poFile.rev===pf.rev&&opoNotesCan(o2)&&JSON.stringify(poPrintedNow(o2))===JSON.stringify(printed);
     if(!ok){assets.delete(r.id).catch(()=>{});s.busy=false;s.st='';if(!s.cancel&&opoNotesCan(o2))opoNotesSoon(id,300);else opoNotesShow(id);return}
     const merged=!!(o2.poBase&&(o2.poFile.tc||o2.poFile.att));const keep={...(merged?o2.poBase:o2.poFile)};delete keep.tc;delete keep.att;
     const gone=[o2.poFile.id,merged&&o2.poBase.id].filter(x=>x&&x!==r.id);
-    o2.poFile={...keep,id:r.id,printed,notesAt:Date.now(),notesBy:(window.__me&&(window.__me.name||window.__me.email))||''};delete o2.poBase;
+    o2.poFile={...keep,id:r.id,name:fname,printed,notesAt:Date.now(),notesBy:(window.__me&&(window.__me.name||window.__me.email))||'',updParts:parts};if(M)o2.poFile.src='msod';delete o2.poBase;
     persist('orders/'+id);for(const g of gone)assets.delete(g).catch(()=>{});
     /* T&Cs and attachments go back on */
     if(poTcs(o2).length||poAtts(o2).length){MERGE_TRIED.delete(id);setTimeout(()=>poMergeTc(id),0)}
@@ -3121,11 +3149,14 @@ async function opoNotesUpdate(id){const s=OPO_NT[id]=OPO_NT[id]||{};clearTimeout
   catch(e){console.error(e);s.st='fail'}
   s.busy=false;if(s.again){s.again=false;opoNotesSoon(id,300)}else opoNotesShow(id);if(UI.view==='orders')scheduleRender()}
 function ordPoStaleHtml(id,o){const st=ordPoStale(o);const ns=OPO_NT[id]&&OPO_NT[id].st;const pf=o.poFile;
-  if(st.length===1&&st[0]==='notes'){const R='Rev '+num(pf.rev);
+  if(st.length&&st.every(k=>PO_LIGHT.includes(k))){const R='Rev '+num(pf.rev);const W=poLightLbl(st);const only=st.length===1&&st[0]==='notes';
     /* changed on another device, or before the app was reopened: put them on now */
     if(!ns||ns==='done')setTimeout(()=>{const z=OPO_NT[id];if(!z||!z.st||z.st==='done')opoNotesSoon(id)},0);
-    return `<div class="hint po-notesupd" role="status">${ns==='busy'?`Updating the PO PDF (${R}) with your notes…`:ns==='fail'?`Couldn’t update the PO PDF (${R}) with your notes${HOSTED&&navigator.onLine===false?' (no signal)':''}. <button class="rowlink" data-act="opo-notes-upd" data-id="${id}" style="color:var(--accent)">Try again</button>`:`Your notes go on the PO PDF (${R}) when you stop typing.`}</div>`}
-  if(!st.length)return ns==='done'&&pf&&pf.notesAt?`<div class="hint po-notesupd" role="status">✓ The PO PDF (Rev ${num(pf.rev)}) has your latest notes.</div>`:'';
+    return `<div class="hint po-notesupd" role="status">${ns==='busy'?`Updating the PO PDF (${R}) with ${W}…`:ns==='fail'?`Couldn’t update the PO PDF (${R}) with ${W}${HOSTED&&navigator.onLine===false?' (no signal)':''}. <button class="rowlink" data-act="opo-notes-upd" data-id="${id}" style="color:var(--accent)">Try again</button>`:only?`Your notes go on the PO PDF (${R}) when you stop typing.`:`${W[0].toUpperCase()+W.slice(1)} go${st.length===1&&st[0]!=='notes'?'es':''} on the PO PDF (${R}) by itself, no new revision.`}</div>`}
+  /* a PO raised from an MOSD before its details were kept: its update in place, while it's going */
+  if(pf&&!pf.printed&&(ns==='wait'||ns==='busy'||ns==='fail')){const R='Rev '+num(pf.rev);return `<div class="hint po-notesupd" role="status">${ns==='busy'?`Updating the PO PDF (${R}) with your changes…`:ns==='fail'?`Couldn’t update the PO PDF (${R})${HOSTED&&navigator.onLine===false?' (no signal)':''}. <button class="rowlink" data-act="opo-notes-upd" data-id="${id}" style="color:var(--accent)">Try again</button>`:`Your changes go on the PO PDF (${R}) by itself, no new revision.`}</div>`}
+  if(!st.length){if(!(ns==='done'&&pf&&pf.notesAt))return '';const P=pf.updParts||['notes'];const N=[P.includes('no')&&'PO number',P.includes('for')&&'description',P.includes('notes')&&'notes'].filter(Boolean);
+    return `<div class="hint po-notesupd" role="status">✓ The PO PDF (Rev ${num(pf.rev)}) has ${!P.length?'your latest changes':N.length===1&&N[0]==='notes'?'your latest notes':'the new '+(N.length>1?N.slice(0,-1).join(', ')+' and '+N[N.length-1]:N[0])}.</div>`}
   const L=st.map(k=>PO_PARTS[k]);const list=L.length>1?L.slice(0,-1).join(', ')+' and '+L[L.length-1]:L[0];
   return `<div class="banner po-stale" role="status">You’ve changed ${esc(list)} since Rev ${num(pf.rev)} was raised, so the PO PDF doesn’t show ${st.length===1?'that':'those changes'} yet. Click <b>Amend PO</b> to raise Rev ${num(pf.rev)+1} with ${st.length===1?'it':'them'}.</div>`}
 function ordPoTotals(id){const o=S.orders[id];const sb=document.getElementById('opo_stale_'+id);if(o&&sb)sb.innerHTML=ordPoStaleHtml(id,o);const el=document.getElementById('opo_tot_'+id);if(!o||!el)return;const T=ordPoSum(o);
@@ -3188,7 +3219,7 @@ function poAddrField(k,pm,act,id){const own=poAddrOwn(pm);const proj=String(S.in
     <label class="wide">Site address${inp(k+'siteAddr',poAddr(pm),{label:'Site address on this PO',ph:'e.g. 12 Smith St, Parramatta NSW 2150'})}<span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">Printed on the PO. ${own?`Changed for this PO only${proj?` · <button class="rowlink" data-act="${act}" data-id="${id}" style="color:var(--accent)">Use the project address</button>`:''}`:proj?'From Project details; change it here for this PO only.':`Not set in <button class="rowlink" data-act="nav" data-v="details" style="color:var(--accent)">Project details</button> yet: add it there for every PO, or type it here for this PO.`}</span></label>`}
 function ordPoPanel(id,o){
   const ms=o.fromMsod&&S.msods[o.fromMsod];const pf=o.poFile&&o.poFile.id?o.poFile:null;
-  if(ms)return `<div class="opo"><div class="opo-h"><b>Purchase order</b><span class="hint">This PO is raised from the MOSD <b>${esc(msName(ms))}</b>. Change its lines there and use <b>Amend PO</b> to raise the next revision.</span><button class="btn" data-act="opo-msod" data-id="${id}">Open MOSD</button></div></div>${pf?`<div class="po-tiles">${poTcTile(id)}${poAttTile(id)}</div>`:''}`;
+  if(ms)return `<div class="opo"><div class="opo-h"><b>Purchase order</b><span class="hint">This PO is raised from the MOSD <b>${esc(msName(ms))}</b>. Change its lines there and use <b>Amend PO</b> to raise the next revision. A new PO number or notes go on the PDF by themselves.</span><button class="btn" data-act="opo-msod" data-id="${id}">Open MOSD</button></div></div>${pf?`<div class="po-tiles">${poTcTile(id)}${poAttTile(id)}</div>`:''}`;
   const pm=o.poMeta||{};const k='opm|'+id+'|';const T=ordPoSum(o);const lines=o.lines||[];
   const raiser=pm.printName??(window.__me?(window.__me.name||window.__me.email):'');
   return `<div class="po-tiles">${poTcNote(id)}${poAttTile(id)}</div><div class="opo opo-drop" data-opo="${id}"><div class="opo-h"><b>Purchase order${pf?` · <span class="tag">Rev ${num(pf.rev)}</span>`:''}</b><span class="hint">Type the line items, or drop an Excel sheet (.xlsx or .csv) here with description, qty, unit and rate columns. The PO number and date are in the row above; leave the PO number blank to number it automatically.</span></div>
@@ -3202,6 +3233,7 @@ function ordPoPanel(id,o){
       <label>Supplier on PO${inp(k+'supplier',pm.supplier??'',{label:'Supplier on PO',ph:o.supplier||'Supplier name'})}</label>
       ${poAddrField(k,pm,'opo-addr-reset',id)}
       <label class="po-notes" style="grid-column:1/-1">Notes on the PO <span class="hint" style="font-weight:400">— printed on the purchase order, e.g. site contact, delivery times or special instructions. Once it’s raised, changing them updates the PDF by itself</span><textarea class="f" rows="${taRows(pm.notes)}" data-grow="1" id="opo_notes_${id}" data-b="${k}notes" aria-label="Notes on the PO" placeholder="e.g. Deliver to Gate 2, 7am–2pm. Call site manager on arrival.">${esc(pm.notes||'')}</textarea></label></div>
+    <p class="hint opo-for" style="margin:8px 0 0">${(()=>{const f=ordPoFor(o);return f?`What it’s for, on the PO: <b>${esc(f)}</b> (from the Item description).`:'Type an <b>Item description</b> for this PO (the column beside the PO number) to print what it’s for on the PO.'})()}</p>
     <p class="hint" id="opo_tot_${id}" style="margin:8px 0">Materials <b class="money">${money2(T.sub)}</b> · Freight <b class="money">${money2(T.fr)}</b> · Total ex GST <b class="money">${money2(T.ex)}</b> · inc GST <b class="money">${money2(T.ex*1.1)}</b></p>
     <div id="opo_stale_${id}">${ordPoStaleHtml(id,o)}</div>
     <div class="to-row"><button class="btn primary" data-act="opo-raise" data-id="${id}" ${T.L.length&&!UI.opoBusy?'':'disabled'}>${UI.opoBusy===id?'Raising…':pf?'Amend PO · raise Rev '+(num(pf.rev)+1)+' (PDF)':'Raise purchase order (PDF)'}</button>
@@ -3215,7 +3247,7 @@ async function ordPoRaise(id){const o=S.orders[id];if(!o)return;const pm=o.poMet
   {const ns=OPO_NT[id];if(ns){clearTimeout(ns.t);ns.again=false;ns.st='';if(ns.busy)ns.cancel=true}}/* amending: any notes-only update of the old revision is dropped */
   undoRecord();let no=String(o.poNo||'').trim();if(!no){no=ordNextPoNo();o.poNo=no}const date=o.date||todayISO();if(!o.date)o.date=date;
   const prev=o.poFile&&o.poFile.id?o.poFile:null;const rev=prev?num(prev.rev)+1:0;const supplier=String(pm.supplier||o.supplier||'').trim()||'Supplier';const printed=ordPoPrinted(o);
-  const d={supplier,date,sub:!!pm.sub,jobNo:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(pm),poNo:no,lines:T.L,freight:T.fr,raisedBy,rev,notes:String(pm.notes||'').trim()};
+  const d={supplier,date,sub:!!pm.sub,jobNo:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(pm),poNo:no,forWhat:ordPoFor(o),lines:T.L,freight:T.fr,raisedBy,rev,notes:String(pm.notes||'').trim()};
   let blob;try{blob=poPdf(d)}catch(e){console.error(e);setSave('error','Could not build the purchase order');return}
   const fname=`${no.replace(/[^\w.-]+/g,'_')} Rev ${rev} - ${supplier.replace(/[^\w.-]+/g,'_')}.pdf`;const amt=Math.round(T.ex*100)/100;
   UI.opoBusy=id;UI.opoMsg=null;render();o.po=String(amt);o.raisedBy=raisedBy;let saved=false;
@@ -5361,7 +5393,7 @@ function msPoPanel(id,m,C){
       ${UI.msPoMsg?`<div class="banner" style="margin:0 0 10px">${esc(UI.msPoMsg)}</div>`:''}
       ${B?`<p class="hint" style="margin:0 0 10px">Budget PO <b>${esc(B.o.poNo||'(no number)')}</b> is in Orders & invoices at <b class="money">${money2(num(B.o.po))}</b>${num(B.o.anticipated)?` + <b class="money">${money2(num(B.o.anticipated))}</b> extra outside PO`:''}. Changing the budget or extra here updates it. <button class="rowlink" data-act="nav" data-v="orders" style="font-weight:600;color:var(--accent)">Open in Orders & invoices</button></p>`:''}
       <div class="form">
-        <label>PO #${inp(kb+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'e.g. '+(S.info.job||'OX63')+'-PO-001'})}</label>
+        <label>PO #${inp(kb+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'Blank: '+ordNextPoNo()})}</label>
         <label>Date${inp(kb+'date',po.date||todayISO(),{type:'date',label:'PO date'})}</label>
         <label>Budget (ex GST)<div class="cur"><input class="f num" id="ms_${id}_budgetpo" data-b="ms|${id}|budget" inputmode="decimal" value="${esc(m.budget??'')}" placeholder="0" aria-label="Budget"></div></label>
         <label>Extra outside PO<div class="cur">${inp('ms|'+id+'|poExtra',m.poExtra??'',{num:1,label:'Extra outside PO',ph:'0'})}</div></label>
@@ -5375,9 +5407,9 @@ function msPoPanel(id,m,C){
     ${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no);const pf=oid&&S.orders[oid].poFile;return pf&&pf.id?`<p class="hint" style="margin:0 0 10px">PO ${esc(no)} is raised at Rev ${num(pf.rev)}. Change the lines, rates or details above, then amend: a new revision PDF is made and the earlier ones are kept in the order’s history. To raise a separate PO instead, change the PO #.</p>`:''})()}
     ${UI.msPoMsg?`<div class="banner" style="margin:0 0 10px">${esc(UI.msPoMsg)}</div>`:''}
     ${(()=>{const B=msBudgetOrder(m);return B&&B.o.budgetPo?`<div class="banner" style="margin:0 0 10px">Budget PO <b>${esc(B.o.poNo||'')}</b> is in Orders & invoices at ${money2(num(B.o.po))}. Raising the PO now turns it into ${esc(msSupName(m,ch))}’s PO at their prices; the extra outside PO is kept.</div>`:''})()}
-    ${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no);return oid?poTcNote(oid):''})()}
+    ${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no)||msPoOrder(m,no);return oid?poTcNote(oid)+`<div id="opo_stale_${oid}">${ordPoStaleHtml(oid,S.orders[oid])}</div>`:''})()}
     <div class="form">
-      <label>PO #${inp(k+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'e.g. '+(S.info.job||'OX63')+'-PO-001'})}</label>
+      <label title="Left blank, the PO gets the job’s next number">PO #${inp(k+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'Blank: '+ordNextPoNo()})}</label>
       <label>Date${inp(k+'date',po.date||todayISO(),{type:'date',label:'PO date'})}</label>
       <label>Sub contract${sel(k+'sub',po.sub?'1':'',[['','No'],['1','Yes']],{label:'Sub contract'})}</label>
       <label>Freight (ex GST)<div class="cur">${inp(k+'freight',po.freight??'',{num:1,label:'Freight',ph:'0'})}</div></label>
@@ -5406,8 +5438,10 @@ function poPdf(d){const {jsPDF}=window.jspdf;const doc=pdfSafe(new jsPDF({unit:'
   doc.setDrawColor(176,84,28);doc.setLineWidth(.6);doc.line(14,38,W-14,38);
   doc.setFontSize(16);doc.setFont('helvetica','bold');doc.text(d.sub?'SUBCONTRACT ORDER':'PURCHASE ORDER',14,47);
   doc.setFontSize(11);doc.text('PO # '+(d.poNo||'—')+'   Rev '+num(d.rev),W-14,47,{align:'right'});
-  doc.setFontSize(9.5);const meta=[['Supplier',d.supplier||'—'],['Date',fmtDate(d.date)||'—'],['Job no.',d.jobNo||'—'],['Project',d.project||'—'],['Order type',d.sub?'Sub contract':'Materials'],['Raised by',d.raisedBy||'—'],['Revision','Rev '+num(d.rev)+(num(d.rev)?'':' (original)')],['Revision date',fmtDate(d.date)||'—']];
+  doc.setFontSize(9.5);const meta=[['PO number',d.poNo||'—'],['Date',fmtDate(d.date)||'—'],['Supplier',d.supplier||'—'],['Revision','Rev '+num(d.rev)+(num(d.rev)?'':' (original)')],['Job no.',d.jobNo||'—'],['Project',d.project||'—'],['Order type',d.sub?'Sub contract':'Materials'],['Raised by',d.raisedBy||'—']];
   let y=55;meta.forEach(([k,v],i)=>{const x=i%2?112:14;if(i%2===0&&i)y+=6;doc.setFont('helvetica','bold');doc.text(k+':',x,y);doc.setFont('helvetica','normal');doc.text(doc.splitTextToSize(String(v),64)[0],x+28,y)});
+  /* what the PO is for: the MOSD's name, or the order's Item description */
+  if(String(d.forWhat||'').trim()){const F=doc.splitTextToSize(String(d.forWhat).replace(/[−–—]/g,'-'),W-14-42).slice(0,3);y+=6;doc.setFont('helvetica','bold');doc.text('For:',14,y);doc.text(F,42,y);doc.setFont('helvetica','normal');y+=(F.length-1)*4.2}
   if(d.siteAddr){const A=doc.splitTextToSize(String(d.siteAddr).replace(/\s*\n\s*/g,', ').replace(/[−–—]/g,'-'),W-14-42).slice(0,3);y+=6;doc.setFont('helvetica','bold');doc.text('Site address:',14,y);doc.setFont('helvetica','normal');doc.text(A,42,y);y+=(A.length-1)*4.2}
   y+=9;const m2=n=>'$'+Number(n||0).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
   const hu=d.lines.some(L=>L.unit);const body=d.lines.map((L,i)=>{const r=[String(i+1),L.desc||'',Number(L.qty).toLocaleString('en-AU',{maximumFractionDigits:2})];if(hu)r.push(L.unit||'');r.push(L.rate?m2(L.rate):'—',m2(L.qty*L.rate));return r});
@@ -5436,23 +5470,38 @@ function msSupOrders(id,m,ch){if(ch<0)return [];const nm=msSupName(m,ch).trim().
 function msSupPoHtml(id,m,ch){const L=msSupOrders(id,m,ch);if(ch<0)return '';
   if(!L.length)return `<div class="hint ms-poatt">No PO for ${esc(msSupName(m,ch))} in Orders & invoices yet.</div>`;
   return `<div class="ms-poatt">${L.map(({oid,o})=>`<div class="ms-poatt-r"><b>PO ${esc(o.poNo||'(no number)')}</b>${o.poFile&&o.poFile.id?` <span class="tag">Rev ${num(o.poFile.rev)}</span> ${poFileLinks(o.poFile)}`:' <span class="hint">no PDF attached</span>'} <button class="rowlink" data-act="ms-openord" data-id="${oid}" style="color:var(--accent);font-weight:600">Open in Orders & invoices</button></div>`).join('')}</div>`}
+/* a raised MOSD PO's order: the one raised with that number, else the latest one raised */
+function msPoOrder(m,no){const L=(m.poLog||[]).filter(r=>r&&r.orderId&&S.orders[r.orderId]&&S.orders[r.orderId].poFile&&S.orders[r.orderId].poFile.id);const by=L.filter(r=>r.no===no);return ((by.length?by:L).pop()||{}).orderId||null}
+/* a new PO number or notes typed on the MOSD after its PO is raised: the order takes the number, and the PDF is updated in place */
+function msPoLight(msid,b,old){const m=S.msods[msid];if(!m||!(m.poLog||[]).length)return;const po=m.po||{};
+  const was=b==='no'?String(old??(m.hdr&&m.hdr.orderNo)??'').trim():String(po.no??(m.hdr&&m.hdr.orderNo)??'').trim();
+  const oid=msPoOrder(m,was);if(!oid)return;const o=S.orders[oid];
+  if(b==='no'){const v=String(po.no??(m.hdr&&m.hdr.orderNo)??'').trim();if(v&&v!==String(o.poNo||'').trim()){o.poNo=v;for(const r of m.poLog)if(r.orderId===oid)r.no=v;m.hdr=m.hdr||{};m.hdr.orderNo=v;persist('orders/'+oid);persist('msod/'+msid)}}
+  opoNotesSoon(oid)}
+/* the PO number changed in Orders & invoices on a PO raised from an MOSD: the MOSD follows */
+function msPoNoSync(oid){const o=S.orders[oid];const m=poMs(o);if(!m)return;const v=String(o.poNo||'').trim();let ch=false;
+  for(const r of m.poLog||[])if(r.orderId===oid&&r.no!==v){r.no=v;ch=true}
+  if(msPoOrder(m,v)===oid){m.po=m.po||{};if(String(m.po.no??'')!==v){m.po.no=v;ch=true}m.hdr=m.hdr||{};if(m.hdr.orderNo!==v){m.hdr.orderNo=v;ch=true}}
+  if(ch)persist('msod/'+o.fromMsod)}
 function msPoOrderId(m,no){return (m.poLog||[]).filter(r=>r.no===no&&r.orderId&&S.orders[r.orderId]).map(r=>r.orderId).pop()||null}
 async function msPo(id){
   const m=S.msods[id];if(!m)return;const ch=msChosen(m);if(ch<0)return;const po=m.po=m.po||{};
   const raisedBy=poRaiser(po);if(!raisedBy){UI.msPoMsg='Enter who is raising this order under “Raised by”.';render();setTimeout(()=>document.getElementById(('mspo|'+id+'|printName').replace(/\|/g,'_'))?.focus?.(),30);return}
   if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
-  const L=poLines(m);const no=String(po.no??(m.hdr?.orderNo||'')).trim();const date=po.date||todayISO();
-  let oid=msPoOrderId(m,no);{const B=msBudgetOrder(m);if(!oid&&B&&B.o.budgetPo)oid=B.oid}const prev=oid&&S.orders[oid].poFile;const rev=prev&&prev.id?(num(prev.rev)+1):0;
-  const d={supplier:(po.supplier||m.hdr?.supplier||msSupName(m,ch)),date,sub:!!po.sub,jobNo:m.hdr?.jobNo||S.info.job||'',project:m.hdr?.jobName||PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(po),poNo:no,lines:L,freight:num(po.freight),raisedBy,rev,notes:String(po.notes||'').trim()};
+  const L=poLines(m);const no0=String(po.no??(m.hdr?.orderNo||'')).trim();const date=po.date||todayISO();
+  let oid=msPoOrderId(m,no0);{const B=msBudgetOrder(m);if(!oid&&B&&B.o.budgetPo)oid=B.oid}const prev=oid&&S.orders[oid].poFile;const rev=prev&&prev.id?(num(prev.rev)+1):0;
+  /* a PO always has a number: none typed here → the one its order has in Orders & invoices, or the job's next one */
+  const no=no0||String(oid&&S.orders[oid].poNo||'').trim()||ordNextPoNo();if(!no0)po.no=no;
+  const d={supplier:(po.supplier||m.hdr?.supplier||msSupName(m,ch)),date,sub:!!po.sub,jobNo:m.hdr?.jobNo||S.info.job||'',project:m.hdr?.jobName||PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(po),poNo:no,forWhat:msPoFor(m,no),lines:L,freight:num(po.freight),raisedBy,rev,notes:String(po.notes||'').trim()};
   let blob;try{blob=poPdf(d)}catch(e){console.error(e);setSave('error','Could not build the purchase order');return}
   const fname=`${(no||'PO').replace(/[^\w.-]+/g,'_')} Rev ${rev} - ${d.supplier.replace(/[^\w.-]+/g,'_')}.pdf`;
   UI.msPoMsg='';UI.msPoBusy=true;render();undoRecord();
   const total=L.reduce((a,x)=>a+x.qty*x.rate,0)+d.freight;
   const amt=Math.round(total*100)/100;const desc=d.supplier+' – '+msName(m)+(m.title?' ('+m.title+')':'');
   if(oid){Object.assign(S.orders[oid],{poNo:no,supplier:desc,po:String(amt),date});delete S.orders[oid].budgetPo}else{oid=uid('o');S.orders[oid]={created:Date.now(),inv:[],retention:false,date,poNo:no,supplier:desc,po:String(amt),fromMsod:id}}
-  const o=S.orders[oid];o.raisedBy=raisedBy;let saved=false;
+  const o=S.orders[oid];o.raisedBy=raisedBy;if(!String(o.itemDesc||'').trim()&&d.forWhat)o.itemDesc=d.forWhat;let saved=false;
   if(assets){try{const old=o.poFile;const r=await assets.upload(new File([blob],fname,{type:'application/pdf'}),{type:'application/pdf'});
-    if(old&&old.id&&old.id!==r.id)o.poHist=[...(o.poHist||[]),old];o.poFile={id:r.id,name:fname,by:raisedBy,at:Date.now(),rev,total:amt,date};delete o.poBase;saved=true;if(poTcs(o).length||poAtts(o).length)setTimeout(()=>poMergeTc(oid),0)}catch(e){console.error(e);setSave('error','The PO was added to Orders & invoices, but the PDF could not be saved with it')}}
+    if(old&&old.id&&old.id!==r.id)o.poHist=[...(o.poHist||[]),old];o.poFile={id:r.id,name:fname,by:raisedBy,at:Date.now(),rev,total:amt,date,src:'msod'};o.poFile.printed=msPoPrinted(o);delete o.poBase;saved=true;if(poTcs(o).length||poAtts(o).length)setTimeout(()=>poMergeTc(oid),0)}catch(e){console.error(e);setSave('error','The PO was added to Orders & invoices, but the PDF could not be saved with it')}}
   persist('orders/'+oid);
   m.poLog=[...(m.poLog||[]),{no,date,supplier:d.supplier,total:amt,lines:L.length,orderId:oid,by:raisedBy,pdf:saved,rev}];if(no){m.hdr=m.hdr||{};m.hdr.orderNo=no}persist('msod/'+id);
   UI.msPoBusy=false;UI.msPoDone=oid;render();
@@ -5678,7 +5727,7 @@ function msTFillRow(id,m,nS){const cols=MS_COLS[m.type]||MS_COLS.general;const T
 function msItems(id,m,C){
   const cols=MS_COLS[m.type]||MS_COLS.general;const ns=m.suppliers.length;const ch=C.ch;
   const supOpts=[['','Choose a supplier'],...m.suppliers.map((s,i)=>[String(i),msSupName(m,i)])];
-  const tool=`<div class="toolbar"><button class="btn primary" data-act="ms-add-line">+ Add line</button><button class="btn" data-act="ms-add-head" title="Add a heading row to group the lines below it">+ Add heading</button><button class="btn" data-act="ms-add-head" data-v="sub" title="Add a sub-heading inside the heading above it">+ Add sub-heading</button>${msCollBtns(id,m)}<button class="btn" data-act="ms-paste" aria-expanded="${!!UI.msPaste}">Paste from Excel</button><label class="btn" for="ms_xl_${id}" title="Or drag an Excel file onto the item schedule">Import Excel</label><button class="btn" data-act="ms-sup-add" title="Add another supplier column">+ Add supplier</button><input type="file" id="ms_xl_${id}" data-msxlf="${id}" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><span class="hint">or drop an Excel file on the table</span><span style="flex:1"></span>
+  const tool=`<div class="toolbar"><button class="btn primary" data-act="ms-add-line">+ Add line</button><button class="btn" data-act="ms-add-head" title="Add a heading row to group the lines below it">+ Add heading</button><button class="btn" data-act="ms-add-head" data-v="sub" title="Add a sub-heading inside the heading above it">+ Add sub-heading</button>${msCollBtns(id,m)}<button class="btn" data-act="ms-paste" aria-expanded="${!!UI.msPaste}">Paste from Excel</button><label class="btn" for="ms_xl_${id}" title="Or drag an Excel file onto the item schedule">Import Excel</label><button class="btn" data-act="ms-csv" title="The whole item schedule (every line, headings included) with each supplier’s rates and prices, to open in Excel">Download CSV</button><button class="btn" data-act="ms-sup-add" title="Add another supplier column">+ Add supplier</button><input type="file" id="ms_xl_${id}" data-msxlf="${id}" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><span class="hint">or drop an Excel file on the table</span><span style="flex:1"></span>
     <label class="hint">Chosen supplier ${sel('ms|'+id+'|chosen',ch<0?'':String(ch),supOpts,{label:'Chosen supplier'})}</label>${ch>=0?msSupPoHtml(id,m,ch):''}</div>`;
   const xlMsg=UI.msXlMsg?`<div class="panel" role="status" style="padding:9px 14px;${UI.msXlMsg.err?'border-color:var(--neg,#c0392b)':''}">${esc(UI.msXlMsg.t)}</div>`:'';
   const paste=UI.msPaste?`<div class="panel" style="padding:12px 14px"><p class="hint" style="margin:0 0 8px">Copy rows from Excel and paste below. Columns in order: <b>${cols.map(c=>c[1]).join(', ')}${m.type==='submain'?'':', Qty'}</b>.</p>
@@ -5847,6 +5896,23 @@ async function msApprPdf(id){
   if(!downloads){setSave('error','Downloads are not available in this view');return}
   try{await downloads.save({filename:name,data:doc.output('blob')})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
 }
+/* the item schedule as a CSV for Excel: the same columns as on screen (the item columns, Qty, each supplier's rate and price, the lowest
+   rate), every line whatever the filters, headings as their own rows, and each supplier's total at the bottom. Plain numbers, so
+   Excel can add them up; UTF-8 with a BOM so Excel keeps symbols like ² and – */
+async function msCsv(id){const m=S.msods[id];if(!m)return;const cols=MS_COLS[m.type]||MS_COLS.general;const C=msCalc(m);const ns=m.suppliers.length;const ch=C.ch;
+  const q=v=>{const t=String(v??'');return /[",\r\n]/.test(t)||/^\s|\s$/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};const n2=v=>v?String(Math.round(v*100)/100):'';const nr=v=>v?String(Math.round(v*10000)/10000):'';
+  const sup=i=>msSupName(m,i)+(i===ch?' (chosen)':'');
+  const out=[['#',...cols.map(c=>c[1]),'Qty',...m.suppliers.flatMap((_,i)=>[sup(i)+' rate',sup(i)+' price']),'Lowest rate']];
+  const di=cols.findIndex(c=>c[0]==='desc');const hc=1+(di<0?0:di);let k=0;
+  for(const x of C.rows){const it=x.it;
+    if(it.head){const t=String(it.desc||'').trim();if(!t)continue;const r=Array(out[0].length).fill('');r[0]=it.sub?'Sub-heading':'Heading';r[hc]=t;out.push(r);continue}
+    if(!(x.q||msDesc(m,it)||(it.r||[]).some(v=>num(v))))continue;k++;
+    out.push([String(k),...cols.map(([f])=>String(it[f]??'')),x.q?String(Math.round(x.q*100)/100):'',...m.suppliers.flatMap((_,i)=>{const r=num((it.r||[])[i]);return [nr(r),n2(r*x.q)]}),nr(x.lo)])}
+  {const r=Array(out[0].length).fill('');r[1]='Total';C.sup.forEach((v,i)=>{r[cols.length+3+i*2]=n2(v)});out.push(r)}
+  const fn=t=>String(t||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim();
+  const name=`${fn(m.hdr?.jobNo||S.info.job||'MOSD')} ${fn(msName(m))} - Item schedule.csv`;
+  if(!downloads){setSave('error','Downloads are not available in this view');return}
+  try{await downloads.save({filename:name,data:new Blob(['\ufeff'+out.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n'],{type:'text/csv'})})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the CSV')}}
 async function msPdf(id,di){
   const m=S.msods[id];const d=m&&m.dockets[di];if(!d)return;
   if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
@@ -9201,20 +9267,20 @@ function apply(parts,v){
     /* it stays in its PO's section, and keeps that section if it's taken out from under it */
     if(v){o.sec=ordSecOf(P);o.parent=v;if(o.sec){COLL.delete('ordsec:'+o.sec);saveColl()}}else{const ps=was&&S.orders[was]?ordSecOf(S.orders[was]):'';delete o.parent;if(ps)o.sec=ps}
     persist('orders/'+a);scheduleRender(0);return}
-  if(kind==='ord'){if(S.orders[a]){S.orders[a][b]=v;persist('orders/'+a);if(b==='poNo'||b==='date'||b==='supplier')ordPoTotals(a);if(b==='sec'||b==='parent'||b==='msLink'){if(b==='parent'&&!v)delete S.orders[a].parent;scheduleRender(0)}}return}
+  if(kind==='ord'){if(S.orders[a]){S.orders[a][b]=v;persist('orders/'+a);if(b==='poNo'||b==='date'||b==='supplier')ordPoTotals(a);if(b==='poNo'&&poMs(S.orders[a]))msPoNoSync(a);if((b==='poNo'||b==='itemDesc')&&S.orders[a].poFile&&S.orders[a].poFile.id)opoNotesSoon(a);if(b==='sec'||b==='parent'||b==='msLink'){if(b==='parent'&&!v)delete S.orders[a].parent;scheduleRender(0)}}return}
   if(kind==='opl'){const o=S.orders[a];const l=o&&o.lines&&o.lines[+b];if(l){l[c]=v;persist('orders/'+a);ordPoTotals(a)}return}
   if(kind==='opm'){const o=S.orders[a];if(o){o.poMeta=o.poMeta||{};o.poMeta[b]=v;persist('orders/'+a);if(b==='notes')opoNotesSoon(a);ordPoTotals(a)}return}
   if(kind==='invl'){const o=S.orders[a];const x=o&&o.inv[+b];const l=x&&invLines(x)[+c];if(l){const f=parts[4];const before=invAddSum(x);l[f]=v;if(invAddOn(l)&&(f==='qty'||f==='rate'))invAddSync(x,before);persist('orders/'+a)}return}
   if(kind==='inv'){const iv=S.orders[a]?.inv?.[+b];if(iv&&((c==='amount'&&iv.amountFromPdf)||(c==='ref'&&iv.refFromPdf)))return;const o=S.orders[a];if(o&&o.inv[+b]){o.inv[+b][c]=v;persist('orders/'+a)}return}
   if(kind.startsWith('ms')){const m=S.msods[a];if(!m)return;
-    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0)}else if(kind==='msh'){m.hdr=m.hdr||{};m.hdr[b]=v}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msrq'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
+    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0);if(b==='name'||b==='title')setTimeout(()=>{for(const [oid,o] of Object.entries(S.orders))if(o&&o.fromMsod===a&&o.poFile&&o.poFile.id)opoNotesSoon(oid)},0)}else if(kind==='msh'){m.hdr=m.hdr||{};const old=m.hdr[b];m.hdr[b]=v;if(b==='orderNo'&&(!m.po||m.po.no===undefined))setTimeout(()=>msPoLight(a,'no',old),0)}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msrq'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
     else if(kind==='msi'){const it=m.items[+b];if(!it)return;it[c]=v}
     else if(kind==='msq'){const it=m.items[+b];if(!it)return;it.q=it.q||{};it.q[c]=v}
     else if(kind==='msr'){const it=m.items[+b];if(!it)return;it.r=it.r||[];while(it.r.length<m.suppliers.length)it.r.push('');it.r[+c]=v}
     else if(kind==='mssup')m.suppliers[+b]=v;else if(kind==='msloc'){if(m.locs[+b])m.locs[+b].name=v}
     else if(kind==='msdk'){const d=m.dockets[+b];if(d)d[c]=v}
     else if(kind==='msnt'){const d=m.dockets[+b];const n=d&&msNotes(d)[+c];if(!n)return;n[parts[4]]=v;if(d.notes!==undefined)delete d.notes}
-    else if(kind==='mspo'){m.po=m.po||{};m.po[b]=kind==='mspo'&&b==='sub'?v==='1':v}
+    else if(kind==='mspo'){m.po=m.po||{};const old=m.po[b];m.po[b]=kind==='mspo'&&b==='sub'?v==='1':v;if(b==='no'||b==='notes')setTimeout(()=>msPoLight(a,b,old),0)}
     else if(kind==='msqf'){m.quotes=m.quotes||[];while(m.quotes.length<m.suppliers.length)m.quotes.push(null);m.quotes[+b]=v}
     else if(kind==='msdq'){const d=m.dockets[+b];if(!d)return;d.q=d.q||{};d.q[c]=v}
     else if(kind==='msdn'){const d=m.dockets[+b];if(!d)return;d.ln=d.ln||{};if(String(v).trim())d.ln[c]=v;else delete d.ln[c]}
@@ -9418,6 +9484,7 @@ document.addEventListener('click',async e=>{
     if(act==='ms-po'){msPo(id);return}
     if(act==='ms-po-budget'){msPoBudget(id);return}
     if(act==='ms-pdf'){msPdf(id,UI.msd);return}
+    if(act==='ms-csv'){msCsv(id);return}
     if(act==='ms-apprpdf'){msApprPdf(id);return}
     if(act==='ms-rfqpdf'){msRfqPdf(id);return}
     if(act==='ms-sel-copy'){const t=msCopySel(id,false);if(t&&navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});render();return}
