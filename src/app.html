@@ -345,6 +345,7 @@ tr.p-up td{background:color-mix(in srgb,var(--bad) 7%,transparent)}tr.p-dn td{ba
 .att-dragging{opacity:.45}.att-over{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .site-hc{margin:4px 0 8px}input.site-hcv::placeholder{color:var(--text);opacity:1;font-weight:600}
 .vsell-note{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:13px}.vsell-note.bad{background:rgba(220,53,69,.1)}
+.ms-podup{display:block;margin-top:3px;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500}
 .rates label.vb-aside input{opacity:.55;text-decoration:line-through}.vb-aside-h{display:block;font-size:11px;margin-top:2px;text-transform:none;letter-spacing:0;font-weight:400}.vmk-t .vmk-tp{font-weight:600}
 .vb-ck{width:20px;height:20px;border:1.5px solid var(--line-strong,#999);border-radius:5px;background:var(--surface);color:#fff;font-size:13px;line-height:16px;padding:0;margin-right:4px;vertical-align:middle;cursor:pointer}
 .vb-inc{display:inline-block;width:20px;margin-right:4px;text-align:center;color:var(--accent);font-size:12px}
@@ -5409,7 +5410,7 @@ function msPoPanel(id,m,C){
     ${(()=>{const B=msBudgetOrder(m);return B&&B.o.budgetPo?`<div class="banner" style="margin:0 0 10px">Budget PO <b>${esc(B.o.poNo||'')}</b> is in Orders & invoices at ${money2(num(B.o.po))}. Raising the PO now turns it into ${esc(msSupName(m,ch))}’s PO at their prices; the extra outside PO is kept.</div>`:''})()}
     ${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no)||msPoOrder(m,no);return oid?poTcNote(oid)+`<div id="opo_stale_${oid}">${ordPoStaleHtml(oid,S.orders[oid])}</div>`:''})()}
     <div class="form">
-      <label title="Left blank, the PO gets the job’s next number">PO #${inp(k+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'Blank: '+ordNextPoNo()})}</label>
+      <label title="Left blank, the PO gets the job’s next number">PO #${inp(k+'no',po.no??(m.hdr?.orderNo||''),{label:'PO number',ph:'Blank: '+ordNextPoNo()})}${(()=>{const no=String(po.no||(m.hdr&&m.hdr.orderNo)||'').trim();if(!no)return '';const other=Object.values(S.orders).find(o=>o&&String(o.poNo||'').trim()===no&&o.fromMsod!==id);return other?`<span class="hint neg ms-podup" role="status">PO ${esc(no)} is already on ${esc(String(other.supplier||'another order').slice(0,60))} in Orders & invoices.</span>`:''})()}</label>
       <label>Date${inp(k+'date',po.date||todayISO(),{type:'date',label:'PO date'})}</label>
       <label>Sub contract${sel(k+'sub',po.sub?'1':'',[['','No'],['1','Yes']],{label:'Sub contract'})}</label>
       <label>Freight (ex GST)<div class="cur">${inp(k+'freight',po.freight??'',{num:1,label:'Freight',ph:'0'})}</div></label>
@@ -5473,10 +5474,10 @@ function msSupPoHtml(id,m,ch){const L=msSupOrders(id,m,ch);if(ch<0)return '';
 /* a raised MOSD PO's order: the one raised with that number, else the latest one raised */
 function msPoOrder(m,no){const L=(m.poLog||[]).filter(r=>r&&r.orderId&&S.orders[r.orderId]&&S.orders[r.orderId].poFile&&S.orders[r.orderId].poFile.id);const by=L.filter(r=>r.no===no);return ((by.length?by:L).pop()||{}).orderId||null}
 /* a new PO number or notes typed on the MOSD after its PO is raised: the order takes the number, and the PDF is updated in place */
-function msPoLight(msid,b,old){const m=S.msods[msid];if(!m||!(m.poLog||[]).length)return;const po=m.po||{};
-  const was=b==='no'?String(old??(m.hdr&&m.hdr.orderNo)??'').trim():String(po.no??(m.hdr&&m.hdr.orderNo)??'').trim();
+function msPoLight(msid,b,wasNo){const m=S.msods[msid];if(!m||!(m.poLog||[]).length)return;const po=m.po||{};
+  const was=b==='no'?String(wasNo??'').trim():String(po.no||(m.hdr&&m.hdr.orderNo)||'').trim();
   const oid=msPoOrder(m,was);if(!oid)return;const o=S.orders[oid];
-  if(b==='no'){const v=String(po.no??(m.hdr&&m.hdr.orderNo)??'').trim();if(v&&v!==String(o.poNo||'').trim()){o.poNo=v;for(const r of m.poLog)if(r.orderId===oid)r.no=v;m.hdr=m.hdr||{};m.hdr.orderNo=v;persist('orders/'+oid);persist('msod/'+msid)}}
+  if(b==='no'){const v=String(po.no||(m.hdr&&m.hdr.orderNo)||'').trim();if(v&&v!==String(o.poNo||'').trim()){o.poNo=v;for(const r of m.poLog)if(r.orderId===oid)r.no=v;m.hdr=m.hdr||{};m.hdr.orderNo=v;persist('orders/'+oid);persist('msod/'+msid)}}
   opoNotesSoon(oid)}
 /* the PO number changed in Orders & invoices on a PO raised from an MOSD: the MOSD follows */
 function msPoNoSync(oid){const o=S.orders[oid];const m=poMs(o);if(!m)return;const v=String(o.poNo||'').trim();let ch=false;
@@ -5489,7 +5490,9 @@ async function msPo(id){
   const raisedBy=poRaiser(po);if(!raisedBy){UI.msPoMsg='Enter who is raising this order under “Raised by”.';render();setTimeout(()=>document.getElementById(('mspo|'+id+'|printName').replace(/\|/g,'_'))?.focus?.(),30);return}
   if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
   const L=poLines(m);const no0=String(po.no??(m.hdr?.orderNo||'')).trim();const date=po.date||todayISO();
-  let oid=msPoOrderId(m,no0);{const B=msBudgetOrder(m);if(!oid&&B&&B.o.budgetPo)oid=B.oid}const prev=oid&&S.orders[oid].poFile;const rev=prev&&prev.id?(num(prev.rev)+1):0;
+  let oid=msPoOrderId(m,no0);
+  if(!oid){const L=(m.poLog||[]).filter(r=>r&&r.orderId&&S.orders[r.orderId]);const bl=L.filter(r=>!String(S.orders[r.orderId].poNo||'').trim()).pop();if(bl)oid=bl.orderId}
+  {const B=msBudgetOrder(m);if(!oid&&B&&B.o.budgetPo)oid=B.oid}const prev=oid&&S.orders[oid].poFile;const rev=prev&&prev.id?(num(prev.rev)+1):0;
   /* a PO always has a number: none typed here → the one its order has in Orders & invoices, or the job's next one */
   const no=no0||String(oid&&S.orders[oid].poNo||'').trim()||ordNextPoNo();if(!no0)po.no=no;
   const d={supplier:(po.supplier||m.hdr?.supplier||msSupName(m,ch)),date,sub:!!po.sub,jobNo:m.hdr?.jobNo||S.info.job||'',project:m.hdr?.jobName||PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(po),poNo:no,forWhat:msPoFor(m,no),lines:L,freight:num(po.freight),raisedBy,rev,notes:String(po.notes||'').trim()};
@@ -9273,14 +9276,14 @@ function apply(parts,v){
   if(kind==='invl'){const o=S.orders[a];const x=o&&o.inv[+b];const l=x&&invLines(x)[+c];if(l){const f=parts[4];const before=invAddSum(x);l[f]=v;if(invAddOn(l)&&(f==='qty'||f==='rate'))invAddSync(x,before);persist('orders/'+a)}return}
   if(kind==='inv'){const iv=S.orders[a]?.inv?.[+b];if(iv&&((c==='amount'&&iv.amountFromPdf)||(c==='ref'&&iv.refFromPdf)))return;const o=S.orders[a];if(o&&o.inv[+b]){o.inv[+b][c]=v;persist('orders/'+a)}return}
   if(kind.startsWith('ms')){const m=S.msods[a];if(!m)return;
-    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0);if(b==='name'||b==='title')setTimeout(()=>{for(const [oid,o] of Object.entries(S.orders))if(o&&o.fromMsod===a&&o.poFile&&o.poFile.id)opoNotesSoon(oid)},0)}else if(kind==='msh'){m.hdr=m.hdr||{};const old=m.hdr[b];m.hdr[b]=v;if(b==='orderNo'&&(!m.po||m.po.no===undefined))setTimeout(()=>msPoLight(a,'no',old),0)}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msrq'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
+    if(kind==='ms'){m[b]=v;if(b==='budget'||b==='poExtra')setTimeout(()=>msBudgetSync(a),0);if(b==='name'||b==='title')setTimeout(()=>{for(const [oid,o] of Object.entries(S.orders))if(o&&o.fromMsod===a&&o.poFile&&o.poFile.id)opoNotesSoon(oid)},0)}else if(kind==='msh'){m.hdr=m.hdr||{};const old=m.hdr[b];m.hdr[b]=v;if(b==='orderNo'&&!String((m.po&&m.po.no)||'').trim())setTimeout(()=>msPoLight(a,'no',old),0)}else if(kind==='msa'){m.appr=m.appr||{};m.appr[b]=v}else if(kind==='msrq'){m.rfq=m.rfq||{};m.rfq[b]=v;if(b==='layout'||b==='skip')setTimeout(render,0)}
     else if(kind==='msi'){const it=m.items[+b];if(!it)return;it[c]=v}
     else if(kind==='msq'){const it=m.items[+b];if(!it)return;it.q=it.q||{};it.q[c]=v}
     else if(kind==='msr'){const it=m.items[+b];if(!it)return;it.r=it.r||[];while(it.r.length<m.suppliers.length)it.r.push('');it.r[+c]=v}
     else if(kind==='mssup')m.suppliers[+b]=v;else if(kind==='msloc'){if(m.locs[+b])m.locs[+b].name=v}
     else if(kind==='msdk'){const d=m.dockets[+b];if(d)d[c]=v}
     else if(kind==='msnt'){const d=m.dockets[+b];const n=d&&msNotes(d)[+c];if(!n)return;n[parts[4]]=v;if(d.notes!==undefined)delete d.notes}
-    else if(kind==='mspo'){m.po=m.po||{};const old=m.po[b];m.po[b]=kind==='mspo'&&b==='sub'?v==='1':v;if(b==='no'||b==='notes')setTimeout(()=>msPoLight(a,b,old),0)}
+    else if(kind==='mspo'){m.po=m.po||{};const old=b==='no'?String(m.po.no||(m.hdr&&m.hdr.orderNo)||''):m.po[b];m.po[b]=kind==='mspo'&&b==='sub'?v==='1':v;if(b==='no'||b==='notes')setTimeout(()=>msPoLight(a,b,old),0)}
     else if(kind==='msqf'){m.quotes=m.quotes||[];while(m.quotes.length<m.suppliers.length)m.quotes.push(null);m.quotes[+b]=v}
     else if(kind==='msdq'){const d=m.dockets[+b];if(!d)return;d.q=d.q||{};d.q[c]=v}
     else if(kind==='msdn'){const d=m.dockets[+b];if(!d)return;d.ln=d.ln||{};if(String(v).trim())d.ln[c]=v;else delete d.ln[c]}
