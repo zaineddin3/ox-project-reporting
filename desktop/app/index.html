@@ -1428,9 +1428,8 @@ function aptDistPlan(d){const cv=aptCv(d);if(cv==null)return {err:'Link the PO (
   if(R<0)return {err:`The deposit${F?' and the lines with their own rate':''} already come to ${money(dep+F)}, more than the ${money(cv)} it has to come to.`};
   const per=R/den;const rates=sp.map(x=>Math.floor(per*x/sum*100+1e-6)/100);const tot=dep+F+rates.reduce((a,r,i)=>a+r*(Q+q[i]),0);
   return {cv,dep,F,R,rates,sp,sum,left:Math.round((cv-tot)*100)/100}}
-/* an order's forecast: the PO amount, or what's invoiced when that's more. A credit (a PO below 0, e.g. an NBN credit) comes off: the
-   PO amount, or the credit invoiced when that's bigger */
-const ordFc=(po,inv)=>po<0?Math.min(po,inv):Math.max(po,inv);
+/* forecast cost = materials (every PO amount, budget POs included, plus extras outside PO: Orders & invoices' Total committed + extra)
+   + the forecast labour cost at completion. A credit PO (below 0) comes off. */
 function calc(){syncTasks();
   const contract=(S.info.contract!==undefined&&S.info.contract!=='')?num(S.info.contract):claimTotals().c.sum,pcSum=num(S.info.pcSum);
   let vApp=0,vUn=0,vRej=0,vProfit=0;const vCount={};
@@ -1440,10 +1439,10 @@ function calc(){syncTasks();
     else if(st==='Rejected'||st==='Withdrawn')vRej+=sub;else vUn+=sub;
   }
   const revised=contract+vApp;
-  let poTotal=0,matInv=0,matAnt=0,matFc=0,ret=0,leftPO=0;
+  let poTotal=0,matInv=0,matAnt=0,matFc=0,ret=0,leftPO=0,poBudget=0;
   for(const o of Object.values(S.orders)){
     const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);
-    poTotal+=po;leftPO+=Math.max(po-inv,0);matInv+=inv;matAnt+=ant;matFc+=ordFc(po,inv)+ant;if(o.retention)ret+=retOf(o).held;
+    if(o.budgetPo)poBudget+=po;poTotal+=po;leftPO+=Math.max(po-inv,0);matInv+=inv;matAnt+=ant;matFc+=po+ant;if(o.retention)ret+=retOf(o).held;
   }
   for(const x of (Array.isArray(S.info.ordSecs)?S.info.ordSecs:[])){const a=secExtraAdj(x);matAnt+=a;matFc+=a}/* section-wide extras */
   const rate=labourRate();
@@ -1455,13 +1454,14 @@ function calc(){syncTasks();
      actually worked (labour cost log; the hours spent in tasks when there are none) over the forecast hours at
      completion (actual + hours to go), never less than the hours already worked. hLow: the tasks' forecast is below them */
   const LTh=logTotals().hrs;const hAct=LTh||lSpent,hFc=Math.max(lFc,hAct),hSrc=LTh?'log':'tasks',hLow=lFc<hAct-0.5;
-  const labAct=lSpent*rate,labFc=lFc*rate;
+  /* forecast labour cost at completion (as in Labour cost at completion): forecast hours, or the hours logged if that's more, × the rate */
+  const labAct=lSpent*rate,labFc=Math.max(lFc,hAct)*rate;
   const other=num(S.info.otherCost);
   const fcCost=matFc+labFc+other;
   const CT=claimTotals();const LT=(S.llog&&S.llog.rows)?logTotals():{total:0};const labLog=LT.total;const labCostToDate=labLog||labAct;const otherToDate=num(S.info.otherCostToDate);const costToDate=labCostToDate+matInv+otherToDate;
   const invoiced=CT.amt,retention=CT.ret;/* claims at their approved amount, or submitted until approved */
   const gp=revised-fcCost;const TR=tradeIds().map(aptCalc);const subTotal=TR.reduce((a,x)=>a+x.total,0),subClaimed=TR.reduce((a,x)=>a+x.claimed,0);
-  return {contract,pcSum,vApp,vUn,vRej,vProfit,vCount,revised,poTotal,matInv,matAnt,matFc,ret,rate,lEst,lSpent,lFc,lEarned,labAct,labFc,other,fcCost,costToDate,labLog,labCostToDate,otherToDate,
+  return {contract,pcSum,vApp,vUn,vRej,vProfit,vCount,revised,poTotal,poBudget,matInv,matAnt,matFc,ret,rate,lEst,lSpent,lFc,lEarned,labAct,labFc,other,fcCost,costToDate,labLog,labCostToDate,otherToDate,
     invoiced,retention,gp,gpPct:revised?gp/revised:0,leftInvoice:revised-invoiced,leftSpend:Math.max(lFc-lSpent,0)*rate+leftPO+matAnt,labHrsToGo:Math.max(lFc-lSpent,0),leftPO,marginToDate:invoiced-costToDate,pctInv:revised?invoiced/revised:0,
     trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,hAct,hFc,hSrc,hLow,hTaskFc:lFc,pctHrs:hFc?Math.min(hAct/hFc,1):0,pctSub:subTotal?subClaimed/subTotal:0};
 }
@@ -1498,12 +1498,13 @@ V.overview=()=>{
   <div class="ov-bar"><button class="btn primary" data-act="ov-pdf" title="A PDF summary of this page: headline figures, financial position, completion, labour against tender and variations">🖨 Print summary</button></div>
   <div class="kpis">
     <div class="kpi"><span class="l">Revised contract</span><span class="v">${kmoney(c.revised)}</span><span class="d">${money(c.contract)} original + ${money(c.vApp)} approved variations</span></div>
-    <div class="kpi"><span class="l">Forecast cost</span><span class="v">${kmoney(c.fcCost)}</span><span class="d">${money(c.costToDate)} cost to date (labour ${money(c.labCostToDate)} + invoiced ${money(c.matInv)})</span></div>
+    <div class="kpi"><span class="l">Forecast cost</span><span class="v">${kmoney(c.fcCost)}</span><span class="d">${money(c.poTotal+c.matAnt)} PO amounts incl. extras + ${money(c.labFc)} labour at completion${c.other?' + '+money(c.other)+' other':''}</span></div>
     <div class="kpi"><span class="l">Forecast margin</span><span class="v ${c.gp<0?'neg':''}">${pct(c.gpPct)}</span><span class="d">${money(c.gp)} gross profit</span></div>
     <div class="kpi" data-kpi="inv"><span class="l">Overall % invoiced</span><span class="v">${c.revised?pct(c.pctInv):'—'}</span><span class="d">${c.revised?`${money(c.invoiced)} invoiced of ${money(c.revised)} revised contract`:'Enter the contract value to work this out'}</span></div>
     <div class="kpi"><span class="l">Overall complete</span><span class="v">${overallPct().v}</span><span class="d">${overallPct().l}</span></div>
   </div>
   <div class="kpis kpis-2">
+    <div class="kpi" data-kpi="com"><span class="l">Total committed + extra</span><span class="v">${kmoney(c.poTotal+c.matAnt)}</span><span class="d">${money(c.poTotal)} PO amounts${c.poBudget?` (incl. ${money(c.poBudget)} budget POs)`:''} + ${money(c.matAnt)} extra outside PO<br>As in Orders &amp; invoices; the materials part of the forecast cost</span></div>
     ${(()=>{const N=CM.now,E=CM.end;const m=cmVal(N),ex=N.cs-N.cr;return `<div class="kpi" data-kpi="mar"><span class="l">Margin after retention</span><span class="v ${m<0?'neg':''}">${CM.any?kmoney(m):'—'}</span><span class="d">${CM.any?`To ${monthLabel(N.k)}: ${money(ex)} claims less retention − ${money(N.cc)} costs${ex?` (${pct(m/ex,1)} of claims)`:''}${E.k!==N.k&&Math.abs(cmVal(E)-m)>=0.5?`<br>${money(cmVal(E))} by ${monthLabel(E.k)} in Cash flow`:''}`:'Fill in Cash flow to see it'}</span></div>`})()}
     <div class="kpi" data-kpi="hpa"><span class="l">Hours per apartment rate</span><span class="v">${HA.v!=null?hpaFmt(HA.v)+' hrs':'—'}</span><span class="d"><label class="kpi-in">Apartments ${inp('info|aptCount',S.info.aptCount??'',{num:1,label:'Number of apartments',ph:'Type the number'})}</label><label class="kpi-ck"><input type="checkbox" data-b="info|hpaVar" ${HA.inV?'checked':''}> Include variation hours${HA.vHrs>0.005?` <span class="hint">(${hrs(HA.vHrs)} hrs)</span>`:''}</label>${!HA.fc?'No forecast labour hours yet':!HA.n?`${hrs(HA.fc)} forecast labour hrs${HA.inV?' incl. variations':''} ÷ apartments`:`${hrs(HA.fc)} forecast labour hrs${HA.inV?' incl. variations':HA.noV?' (without variations)':''} ÷ ${HA.n.toLocaleString('en-AU')} apartments${HA.tv!=null?`<br>Tender: ${hpaFmt(HA.tv)} hrs per apartment`:''}`}</span></div>
   </div>
@@ -1706,7 +1707,7 @@ function ledger(c){
   return `<table class="ledger"><tbody>
     ${r('Original contract value',c.contract)}${r('Approved variations',c.vApp)}
     ${r('Revised contract value',c.revised,'total')}
-    ${r('Forecast cost, materials',c.matFc,'sub')}${r('Forecast cost, labour',c.labFc,'sub')}${c.other?r('Forecast cost, other',c.other,'sub'):''}
+    ${r('Forecast cost, materials (PO amounts incl. extras outside PO)',c.matFc,'sub')}${r('Forecast cost, labour (at completion)',c.labFc,'sub')}${c.other?r('Forecast cost, other',c.other,'sub'):''}
     ${r('Total forecast cost',c.fcCost)}
     ${r('Forecast gross profit',c.gp,'total')}
     <tr><td>Forecast margin</td><td class="money ${c.gp<0?'neg':''}">${pct(c.gpPct)}</td></tr>
@@ -1803,7 +1804,7 @@ V.cost=()=>{
   </tbody></table></div></div>
   <div>${(()=>{const mn=COLL.has('ctcmat');return `<h3 style="margin-bottom:10px;display:flex;align-items:center;gap:8px"><button class="tog" data-act="tog-sub" data-v="ctcmat" aria-expanded="${!mn}" aria-label="${mn?'Show':'Minimise'} materials and subcontractors">${mn?'▸':'▾'}</button>Materials and subcontractors${mn&&ords.length?` <span class="hint" style="font-weight:500">· ${ords.length} order${ords.length===1?'':'s'} minimised · forecast ${money(c.matFc)}</span>`:''}</h3>`})()}
   ${ords.length?`<div class="tw"><table><thead><tr><th>Supplier / subcontractor</th><th>PO</th><th class="n">Committed</th><th class="n">Invoiced</th><th class="n">Left on PO</th><th class="n">Extra outside PO</th><th class="n">Forecast total</th></tr></thead><tbody>
-  ${COLL.has('ctcmat')?'':ords.map(([id,o])=>{const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);return `<tr><td><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.supplier||'—')}</button></td><td class="mono"><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.poNo||'')}</button></td><td class="n money">${money(po)}</td><td class="n money">${money(inv)}</td><td class="n money ${po-inv<0?'neg':''}">${money(po-inv)}</td><td class="n money">${money(ant)}</td><td class="n money ${ordFc(po,inv)+ant<0?'neg':''}">${money(ordFc(po,inv)+ant)}</td></tr>`}).join('')}
+  ${COLL.has('ctcmat')?'':ords.map(([id,o])=>{const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);return `<tr><td><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.supplier||'—')}</button></td><td class="mono"><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.poNo||'')}</button></td><td class="n money">${money(po)}</td><td class="n money">${money(inv)}</td><td class="n money ${po-inv<0?'neg':''}">${money(po-inv)}</td><td class="n money">${money(ant)}</td><td class="n money ${po+ant<0?'neg':''}">${money(po+ant)}</td></tr>`}).join('')}
   ${COLL.has('ctcmat')?'':ordSecs().filter(x=>num(x.extra)).map(x=>{const a=secExtraAdj(x);return `<tr><td>${ordSecPar(x)?'Subsection':'Section'} extra · <b>${esc(ordSecName(x))}</b> <span class="hint">covers the whole ${ordSecPar(x)?'subsection':'section'}</span></td><td></td><td class="n money hint">—</td><td class="n money hint">—</td><td class="n money hint">—</td><td class="n money">${money(a)}</td><td class="n money">${money(a)}</td></tr>`}).join('')}
   </tbody><tfoot><tr><td colspan="2">Totals</td><td class="n money">${money(c.poTotal)}</td><td class="n money">${money(c.matInv)}</td><td class="n money">${money(c.poTotal-c.matInv)}</td><td class="n money">${money(c.matAnt)}</td><td class="n money">${money(c.matFc)}</td></tr></tfoot></table></div>`
   :`<div class="panel empty"><b>No orders yet</b>Add purchase orders under Orders & invoices and they roll up here.<div style="margin-top:12px"><button class="btn primary" data-act="nav" data-v="orders">Go to orders</button></div></div>`}</div></div>`;
