@@ -1820,9 +1820,9 @@ V.cost=()=>{
   ${ctdTiles(c,{job:1})}
   <div class="grid2"><div class="panel"><h3>Summary</h3>${ledger(c)}</div>
   <div class="panel"><h3>Labour</h3><table class="ledger"><tbody>
-    <tr><td>Estimated hours</td><td class="money">${hrs(c.lEst)}</td></tr><tr><td>Hours spent</td><td class="money">${hrs(c.lSpent)}</td></tr>
+    ${(()=>{const N=tenderNums(c);return `<tr data-ctl="est"><td>Estimated hours <span class="hint">(total tendered hours, from <button class="rowlink" data-act="nav" data-v="details" style="color:var(--accent)">Project details</button>)</span></td><td class="money">${N.th?hrs(N.th):'—'}</td></tr><tr><td>Hours spent</td><td class="money">${hrs(c.lSpent)}</td></tr>
     <tr><td>Hours earned</td><td class="money">${hrs(c.lEarned)}</td></tr><tr><td>Forecast total hours</td><td class="money">${hrs(c.lFc)}</td></tr>
-    <tr><td>Hours over (−) / under (+)</td><td class="money ${c.lEst-c.lFc<0?'neg':'pos'}">${hrs(c.lEst-c.lFc)}</td></tr>
+    <tr data-ctl="diff"><td>Hours over (−) / under (+) tender${N.vHrs>0.005?` <span class="hint">(${hrsNice(N.vHrs)} variation hours left out, as they aren’t in the tender)</span>`:''}</td><td class="money ${N.th?(N.th-N.fc<0?'neg':'pos'):''}">${N.th?hrs(N.th-N.fc):'<span class="hint">Enter the total tendered hours in Project details</span>'}</td></tr>`})()}
     <tr class="total"><td>Labour cost to date${c.labLog?' <span class="hint">(labour cost log)</span>':''}</td><td class="money">${money(c.labCostToDate)}</td></tr><tr><td>Labour forecast at completion</td><td class="money">${money(c.labFc)}</td></tr>
   </tbody></table></div></div>
   <div>${(()=>{const mn=COLL.has('ctcmat');return `<h3 style="margin-bottom:10px;display:flex;align-items:center;gap:8px"><button class="tog" data-act="tog-sub" data-v="ctcmat" aria-expanded="${!mn}" aria-label="${mn?'Show':'Minimise'} materials and subcontractors">${mn?'▸':'▾'}</button>Materials and subcontractors${mn&&ords.length?` <span class="hint" style="font-weight:500">· ${ords.length} order${ords.length===1?'':'s'} minimised · forecast ${money(c.matFc)}</span>`:''}</h3>`})()}
