@@ -261,15 +261,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 <link rel="icon" type="image/png" href="brand/icon-192.png">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
 <meta name="theme-color" content="#16794b">
-<script src="config.js?v=be35276-1ba283"></script>
-<script src="lib/supabase.min.js?v=be35276-1ba283"></script>
-<script src="ox-sso.js?v=be35276-1ba283"></script>
-<script src="lib/pdf.min.js?v=be35276-1ba283"></script>
-<script src="parser.js?v=be35276-1ba283"></script>
-<script src="lib/pdf-lib.min.js?v=be35276-1ba283"></script>
-<script src="markpdf.js?v=be35276-1ba283"></script>
-<script src="lib/jszip.min.js?v=be35276-1ba283"></script>
-<script src="lib/xlsx.full.min.js?v=be35276-1ba283" defer></script>
+<script src="config.js?v=0feecf6-1ba283"></script>
+<script src="lib/supabase.min.js?v=0feecf6-1ba283"></script>
+<script src="ox-sso.js?v=0feecf6-1ba283"></script>
+<script src="lib/pdf.min.js?v=0feecf6-1ba283"></script>
+<script src="parser.js?v=0feecf6-1ba283"></script>
+<script src="lib/pdf-lib.min.js?v=0feecf6-1ba283"></script>
+<script src="markpdf.js?v=0feecf6-1ba283"></script>
+<script src="lib/jszip.min.js?v=0feecf6-1ba283"></script>
+<script src="lib/xlsx.full.min.js?v=0feecf6-1ba283" defer></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -435,7 +435,7 @@ function show(id,auto){
     <div class="btns"><button class="btn go" id="ap">Approve</button><button class="btn no" id="rj">Reject</button><button class="btn" id="svP">Save comment</button></div><p class="note">Status: ${esc(s.s)}</p></div>
 `;
   const jobSel=(role==='admin'||role==='pm')?`<select id="setJob" aria-label="Change job">${[...new Set([...JOBS.map(j=>j.no),job(i)])].sort((a,b)=>(a==='Needs Review')-(b==='Needs Review')||a.localeCompare(b)).map(j=>`<option ${j===job(i)?'selected':''}>${esc(j)}</option>`).join('')}</select>`:`<b>${esc(job(i))}</b>`;
-  $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?"Credit / adjustment":"Invoice"} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(amt(i))}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span>${i.manAmt?`<span class="note" style="display:block">typed in by ${esc(i.manAmt.by)} on ${ddmm(i.manAmt.at)}</span>`:''}${role==='admin'||role==='pm'?`<button class="btn ${!i.sub?'pri':''}" id="edAmt" style="min-height:36px;margin-top:6px;display:block;margin-left:auto">${!i.sub?'Type in the amount':'Edit details'}</button>`:''}</div></div>
+  $('det').innerHTML=`<div class="head"><div><h2>${esc(i.s)}</h2><p>${i.cr?"Credit / adjustment":"Invoice"} ${esc(i.n)} · ${ddmm(i.d)}</p></div><div class="tot"><b>${money(amt(i))}</b><span class="note">ex GST${i.tot?' · '+money(i.tot)+' inc GST':''}</span>${i.manAmt?`<span class="note" style="display:block">typed in by ${esc(i.manAmt.by)} on ${ddmm(i.manAmt.at)}</span>`:''}${role==='admin'||role==='pm'?`<button class="btn ${!i.sub?'pri':''}" id="edAmt" style="min-height:36px;margin-top:6px;display:block;margin-left:auto">${!i.sub?'Type in the amount':'Edit supplier, number or amount'}</button>`:''}</div></div>
     ${!i.sub&&(role==='admin'||role==='pm')?`<p class="warn">The amount could not be read from this invoice. Click <b>Type in the amount</b> and enter it from the PDF.</p>`:''}<div id="amtEd"></div>
     <div class="meta"><span>Job ${jobSel} <span>(${match})</span></span><span><label for="setPO">PO</label> ${role==='admin'||role==='pm'?`<input id="setPO" class="poin" list="poList" value="${esc(poOf(i))}" placeholder="Type PO number" autocomplete="off"><datalist id="poList">${[...new Set(INV.filter(o=>job(o)===job(i)).map(poOf).filter(Boolean))].sort().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>${S(i).po!=null&&S(i).po!==(i.po||'')?' <span class="note">(typed in)</span>':i.po?' <span class="note">(from invoice)</span>':''}`:`<b>${esc(poOf(i)||'none')}</b>`}</span><span>File <b>${esc(i.f)}</b></span><span>Type ${role==='admin'?`<select id="setKind" aria-label="Invoice type">${KO.map(k=>`<option value="${k}" ${k===kind(i)?'selected':''}>${KN[k]}</option>`).join('')}</select>`:`<span class="pill k${kind(i)}">${KN[kind(i)]}</span>`}</span><span>Status <b>${esc(s.s)}</b></span></div>
     ${s.mv?`<p class="warn">Job changed from <b>${esc(s.mv.from)}</b> to <b>${esc(s.mv.to)}</b> by ${esc(s.mv.by)} on ${ddmm(s.mv.at)}.${role==='pm'&&jobPM(i)&&jobPM(i)!==pmName?` It is now in ${esc(jobPM(i))}'s tab.`:''}</p>`:''}
@@ -467,17 +467,20 @@ function show(id,auto){
   on('goMail',()=>toMail());
   on('edAmt',()=>{const box=$('amtEd');if(box.innerHTML){box.innerHTML='';return}
     box.innerHTML=`<div class="box amted"><h3>Invoice details</h3><p class="note">Fix anything the app read wrong. Type the amounts as shown on the invoice.</p><div class="amtgrid">
+      <label>Supplier<input id="aeSup" list="aeSupL" value="${esc(i.s)}" autocomplete="off"><datalist id="aeSupL">${SUP.filter(x=>!x.gone).map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist></label>
       <label>Invoice number<input id="aeN" value="${esc(i.n)}"></label><label>Invoice date<input id="aeD" type="date" value="${esc(i.d||'')}"></label>
       <label>Amount ex GST<input id="aeS" inputmode="decimal" value="${i.sub?i.sub.toFixed(2):''}" placeholder="0.00"></label><label>Amount inc GST<input id="aeT" inputmode="decimal" value="${i.tot?i.tot.toFixed(2):''}" placeholder="worked out if left blank"></label>
+      <label class="ck" style="grid-column:1/-1"><input type="checkbox" id="aeL" checked> Teach the app: recognise this supplier on their next invoice too</label>
       <label class="ck"><input type="checkbox" id="aeG" ${i.sub&&i.tot&&Math.abs(i.tot-i.sub)<0.005?'checked':''}> No GST on this invoice</label></div>
       <div class="btns"><button class="btn pri" id="aeSave">Save</button><button class="btn" id="aeX">Cancel</button></div><p class="note" id="aeMsg"></p></div>`;
     const num=v=>{const x=parseFloat(String(v).replace(/[$,\s]/g,''));return isFinite(x)?Math.round(x*100)/100:null};
     $('aeS').oninput=()=>{const x=num($('aeS').value);if(x!=null&&!$('aeT').dataset.touched)$('aeT').placeholder=money($('aeG').checked?x:Math.round(x*110)/100)};$('aeT').oninput=()=>{$('aeT').dataset.touched=1};
     $('aeX').onclick=()=>{box.innerHTML=''};
-    $('aeSave').onclick=()=>{const ex=num($('aeS').value);let inc=num($('aeT').value);if(ex==null||ex<0){$('aeMsg').textContent='Type the amount ex GST, for example 1250.00';return}
+    $('aeSave').onclick=async()=>{const ex=num($('aeS').value);let inc=num($('aeT').value);if(ex==null||ex<0){$('aeMsg').textContent='Type the amount ex GST, for example 1250.00';return}
       if(inc==null)inc=$('aeG').checked?ex:Math.round(ex*110)/100;const n=$('aeN').value.trim()||i.n,d=$('aeD').value||i.d;
       const dupe=n!==i.n&&INV.find(o=>o.id!==i.id&&o.s===i.s&&sameNo(o.n,n));if(dupe){$('aeMsg').textContent=`${i.s} ${n} is already in the app (${S(dupe).s.toLowerCase()}). Check the number.`;return}
-      i.sub=ex;i.tot=inc;i.n=n;i.d=d;i.manAmt={by:role==='pm'?pmName:(ME||'Admin'),at:todayISO()};save();stats();fill();list();show(i.id)}});
+      const sn=$('aeSup').value.trim().replace(/\s+/g,' ');if(sn&&sn!==i.s){$('aeMsg').textContent='Saving…';await changeSupplier(i,sn,$('aeL').checked)}
+      i.sub=ex;i.tot=inc;i.n=n;i.d=d;i.manAmt={by:role==='pm'?pmName:(ME||'Admin'),at:todayISO()};if(sn&&(i.L0||i.L||[]).length){i.lines=(i.L0||i.L).map(l=>({code:l[0],desc:l[1]||'',qty:l[2],unit_price:l[3],line_total:l[4]}));flagAgainstHistory(i);i.L0=i.L.map(l=>l.slice())}applyPL();save();stats();fill();list();show(i.id)}});
   {const po=$('setPO');if(po){const commit=()=>{const v=po.value.trim().toUpperCase();if(v===poOf(i))return;setS(i,{po:v});list();show(i.id)};po.onchange=commit;po.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit()}}}}
   const sj=$('setJob');if(sj)sj.onchange=()=>{const from=job(i),to=sj.value,who=role==='pm'?pmName:(ME||'Admin');if(from===to)return;
     setS(i,{j:to,mv:{from,to,by:who,at:todayISO()},...(role==='pm'?{nA:1}:{}),...(S(i).s==='Awaiting PM'?{nP:1}:{}),ps:0});
@@ -506,7 +509,33 @@ async function ocrText(doc,li,name){const w=await ocrWorker(),pages=[],raw=[],n=
       (l.words||[]).forEach(wd=>{const t=(wd.text||'').trim();if(!t||wd.confidence<20)return;const bb=wd.bbox;items.push({str:t,x:bb.x0/sc,y:ly,w:(bb.x1-bb.x0)/sc,h:(bb.y1-bb.y0)/sc})})})));
     c.width=c.height=0;pages.push(items)}
   return {...InvParser.layout(pages,6),raw:raw.join('\n')}}
-function newSupplier(t0){const OX='93158954600',lines=t0.split('\n').map(x=>x.trim().split(/\s{5,}/).map(c=>c.replace(/\s+/g,' ')).join('  ')).filter(Boolean),t=t0.replace(/[ \t]+/g,' ');
+/* Read the top of page 1 as a picture, where suppliers put their logo, so a company name that is only in the logo can be read. */
+async function logoText(doc){const w=await ocrWorker(),pg=await doc.getPage(1),O=pdfjsLib.OPS,ops=await pg.getOperatorList(),imgs=[],st=[];let m=[1,0,0,1,0,0];
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  for(let k=0;k<ops.fnArray.length;k++){const f=ops.fnArray[k],a=ops.argsArray[k];if(f===O.save)st.push(m);else if(f===O.restore)m=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)m=mul(m,a);else if(f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintJpegXObject||f===O.paintImageMaskXObject)imgs.push(m.slice())}
+  const base=pg.getViewport({scale:1}),sc=Math.min(4,Math.max(2,2000/base.width)),vp=pg.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+  const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:g,viewport:vp}).promise;
+  const boxes=imgs.map(t=>{const [x1,y1]=vp.convertToViewportPoint(t[4],t[5]),[x2,y2]=vp.convertToViewportPoint(t[4]+t[0]+t[2],t[5]+t[1]+t[3]);return {x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1)}})
+    .filter(b=>b.w>40&&b.h>15&&b.y<cv.height*0.45&&b.w<cv.width*0.9).slice(0,4);
+  if(!boxes.length)boxes.push({x:0,y:0,w:cv.width,h:Math.round(cv.height*0.22)});
+  let out='';for(const b of boxes){const pad=Math.round(b.h*0.25),c2=document.createElement('canvas');c2.width=b.w+pad*2;c2.height=b.h+pad*2;const g2=c2.getContext('2d');g2.fillStyle='#fff';g2.fillRect(0,0,c2.width,c2.height);
+    g2.drawImage(cv,Math.max(0,b.x-pad/2),Math.max(0,b.y-pad/2),b.w+pad,b.h+pad,pad/2,pad/2,b.w+pad,b.h+pad);out+=((await w.recognize(c2)).data.text||'')+'\n';c2.width=c2.height=0}
+  cv.width=cv.height=0;return out.replace(/[|_~^`]+/g,' ')}
+/* Change an invoice's supplier by hand. Optionally teach the app: the website and email domains on this invoice are added to that supplier,
+   so their next invoice is recognised. A supplier the app made up for this invoice alone is removed. */
+async function changeSupplier(i,name,learn){const old=i.s,oldSup=SUP.find(x=>x.name===old);let tgt=SUP.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(!tgt){tgt={name,keys:[name.toLowerCase().replace(/\b(pty\.?\s*(ltd|limited)|p\/l|limited|ltd)\b/g,'').trim()].filter(k=>k.length>=4),abn:'',phone:'',email:'',contact:'',cat:kind(i),auto:todayISO()};SUP.push(tgt)}
+  const goes=oldSup&&oldSup!==tgt&&oldSup.auto&&!INV.some(o=>o!==i&&o.s===old)&&!HIST.some(o=>o.s===old);
+  if(goes)['abn','phone','email'].forEach(k=>{if(!tgt[k]&&oldSup[k])tgt[k]=oldSup[k]});
+  if(learn&&hasPdf(i)){try{const doc=await pdfjsLib.getDocument({data:await pdfBytes(i),useSystemFonts:true}).promise,t=(await textOf(doc)).text.toLowerCase();
+      const used=new Set(SUP.filter(x=>x!==tgt&&!(goes&&x===oldSup)).flatMap(x=>x.keys||[]));
+      const doms=[...new Set([...t.matchAll(/@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g)].map(m=>m[1]).concat([...t.matchAll(/\bwww\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g)].map(m=>m[1])))].filter(d=>!/oxford|gmail|outlook|hotmail|bigpond|yahoo|icloud|live\./.test(d));
+      tgt.keys=[...new Set([...(tgt.keys||[]),...doms.filter(d=>!used.has(d))])];
+      if(!tgt.abn){const a=[...t.replace(/[ \t]+/g,' ').matchAll(/a\.?\s?b\.?\s?n\.?[:\s#-]*((?:\d\s?){11})/g)].map(m=>m[1].replace(/\D/g,'')).find(x=>x!=='93158954600'&&!SUP.some(o=>o!==tgt&&!(goes&&o===oldSup)&&o.abn&&o.abn.replace(/\D/g,'')===x));if(a)tgt.abn=a}
+      if(!tgt.email){const e=(t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[])[0];if(e&&!/oxford/.test(e))tgt.email=e}}catch(e){}}
+  i.s=tgt.name;if(goes)SUP.splice(SUP.indexOf(oldSup),1);
+  saveSet()}
+function newSupplier(t0,logo){const OX='93158954600',lines=t0.split('\n').map(x=>x.trim().split(/\s{5,}/).map(c=>c.replace(/\s+/g,' ')).join('  ')).filter(Boolean),t=t0.replace(/[ \t]+/g,' ');
   const abn=([...t.matchAll(/A\.?\s?B\.?\s?N\.?[:\s#-]*((?:\d\s?){11})/gi)].map(m=>m[1].replace(/\D/g,'')).find(a=>a!==OX))||'';
   const email=([...t.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map(m=>m[0].toLowerCase()).find(e=>!/oxfordgroup|oxfordelectrical/.test(e)))||'';
   const phone=((t.match(/\b(?:ph(?:one)?|p|t|tel|mob(?:ile)?|m)\b[.:\s]*((?:\+?61|0)[\d\s()-]{8,14}\d)/i)||[])[1]||'').replace(/\s+/g,' ').trim();
@@ -516,6 +545,13 @@ function newSupplier(t0){const OX='93158954600',lines=t0.split('\n').map(x=>x.tr
   let co=an&&!/oxford/i.test(an[1])?an[1].trim():null;if(!co)for(const l of lines){const m=l.replace(/\s+/g,' ').match(CO);if(m&&!/oxford|metal manufactures/i.test(m[1])){co=m[1].replace(/^(tax invoice|invoice|from)\s+/i,'').trim();break}}
   if(!co)co=lines.slice(0,40).map(l=>l.split('  ')).flat().find(x=>/\b(electrical|electrics|contracting|services|group|trading)\b/i.test(x)&&!bad.test(x)&&x.length<70);
   if(co)name=co;else{const top=lines.slice(0,12).map(l=>l.split('  ')[0]).find(x=>/[a-z]{3}/i.test(x)&&!bad.test(x)&&x.length>=3&&x.length<60);if(top)name=top}
+  if(logo){const web=((t.match(/\b(?:www\.)?([a-z0-9-]{3,})\.(?:com|net|org)(?:\.au)?\b/i)||[])[1]||'')+' '+(email?email.split('@')[1].split('.')[0]:''),wl=web.toLowerCase().replace(/[^a-z0-9 ]/g,'');
+    const ll=logo.split('\n').map(x=>x.replace(/[^A-Za-z0-9&' .-]/g,' ').replace(/\s+/g,' ').trim()).filter(x=>x.length>=3&&/[A-Za-z]{3}/.test(x)&&!/invoice|oxford|abn|phone|email|www|date|page/i.test(x));
+    const hit=ll.find(x=>x.split(' ').some(w=>w.length>=3&&wl.includes(w.toLowerCase())));
+    if(hit&&(!name||!/pty|ltd|limited/i.test(name))){let tk=hit.split(' ');while(tk.length>1&&tk[0].length<2)tk.shift();while(tk.length>1&&tk[tk.length-1].length<2)tk.pop();
+      const dl=web.trim().split(/\s+/).map(x=>x.toLowerCase()).sort((a,b)=>b.length-a.length).find(x=>x.startsWith(tk.join('').toLowerCase().slice(0,4)))||'',j=tk.join('').toLowerCase();
+      if(dl&&dl.startsWith(j)&&dl.length>j.length&&dl.length-j.length<=3){const L=tk.length-1,add=dl.slice(j.length);tk[L]+=tk[L]===tk[L].toUpperCase()?add.toUpperCase():add}
+      name=tk.map(w=>w.length>2&&w===w.toUpperCase()&&/[A-Z]/.test(w)?w.charAt(0)+w.slice(1).toLowerCase():w.length>1&&w===w.toLowerCase()?w.charAt(0).toUpperCase()+w.slice(1):w).join(' ')}}
   if(!name&&email){const d=email.split('@')[1].split('.')[0];name=d.charAt(0).toUpperCase()+d.slice(1)}
   name=name.replace(/[|*_]+/g,' ').replace(/\s+/g,' ').trim();
   if(!name||SUP.some(s=>s.name.toLowerCase()===name.toLowerCase()))return name?{name,exists:1}:null;
@@ -654,7 +690,10 @@ async function handle(files,target,opts){const forced=opts&&opts.redo,blocked=[]
       const parse=()=>InvParser.parseInvoice(lay.text,f.name.replace(/\.pdf$/i,''),SUP,Object.fromEntries(JOBS.map(j=>[j.no,(j.words||'').toLowerCase().split(',').map(w=>w.trim()).filter(Boolean)])));
       let r=parse();
       if(r.unreadable){try{lay=await ocrText(doc,li,f.name);const r2=parse();if(!r2.unreadable){r=r2;ocr=1}}catch(e){console.warn('scan reading failed',e)}}
-      if(!r.unreadable&&!r.supplier){const ns=newSupplier(lay.raw||lay.text);if(ns){r.supplier=ns.name;r.newSup=ns}}
+      if(!r.unreadable&&!r.supplier){let lt='';if(!ocr){try{li.textContent=`Reading the logo on ${f.name}…`;lt=await logoText(doc)}catch(e){}}
+        const viaLogo=lt&&InvParser.findSupplier(lt,SUP);
+        if(viaLogo){r.supplier=viaLogo;r.logo=1}
+        else{const ns=newSupplier(lay.raw||lay.text,lt);if(ns){r.supplier=ns.name;r.newSup=ns}}}
       if(target&&(r.unreadable||(r.invoice_no===target.n))){BYTES[target.id]=bytes;DOCS[target.id]=doc;target.pdf=target.pdf||0;if(target.up)shareFile(target,bytes);li.textContent=`Opened ${f.name} on invoice ${target.n}.`;lastId=target.id;continue}
       const dup=!forced&&!r.unreadable&&INV.find(o=>sameNo(o.n,r.invoice_no)&&(!r.supplier||o.s===r.supplier||o.s==='Unknown supplier'));
       const redo=forced?(INV.find(x=>x.id===forced.id)||null):dup&&dup.up&&(dup.s==='Unknown supplier'||!(dup.L||[]).length)?dup:null;

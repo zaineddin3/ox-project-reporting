@@ -1,6 +1,6 @@
 {
- "v": "be35276-1ba283",
- "sha": "be35276b74f6e3e414f5e906dfefe110b31b61f2",
- "date": "2026-12-15T16:22:46+11:00",
- "subject": "One-time check fills in PO numbers from invoices already in the app (approved and archived too)"
+ "v": "0feecf6-1ba283",
+ "sha": "0feecf642eda24a295dc678050f6cfd6f08b2277",
+ "date": "2026-12-18T16:09:30+11:00",
+ "subject": "Read supplier names from invoice logos; change an invoice's supplier by hand and teach the app to recognise them next time"
 }
