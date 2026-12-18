@@ -3152,6 +3152,11 @@ const msPoFor=(m,no)=>poForClean(msName(m)+(m.title?' ('+m.title+')':''),no);
 function ordPoFor(o){if(!o)return '';const ms=o.fromMsod&&S.msods[o.fromMsod];return ms?msPoFor(ms,o.poNo):poForClean(o.itemDesc,o.poNo)}
 const ordPoLines=o=>(o.lines||[]).filter(l=>String(l.desc||'').trim()||num(l.qty)).map(l=>({desc:String(l.desc||'').trim(),unit:String(l.unit||'').trim(),qty:num(l.qty),rate:num(l.rate)}));
 function ordPoSum(o){const L=ordPoLines(o);const sub=L.reduce((a,x)=>a+x.qty*x.rate,0);const fr=num(o.poMeta&&o.poMeta.freight);return {L,sub,fr,ex:sub+fr}}
+/* a price typed under Unit (e.g. 2500) with Rate left blank: it's the rate, so it moves to Rate (otherwise the PO comes out at $0) */
+const opoUnitNum=l=>{const u=String(l&&l.unit||'').trim();return u&&/^\$?\s*-?[\d,]*\.?\d+$/.test(u)&&!num(l.rate)?num(u):null};
+function opoUnitFix(o){const moved=[];(o.lines||[]).forEach((l,i)=>{const v=opoUnitNum(l);if(v==null)return;l.rate=String(v);l.unit='';moved.push({i,v})});return moved}
+const opoMovedTxt=mv=>mv.length?`Moved ${mv.map(m=>money2(m.v).replace(/\.00$/,'')+' on line '+(m.i+1)).join(', ')} from Unit to Rate (Unit is for ea, m, lot).`:'';
+const opoLineTot=l=>{const t=num(l.qty)*num(l.rate);return t?money2(t):num(l.qty)&&!num(l.rate)?'<span class="neg" style="font-weight:600">No rate</span>':''};
 /* a notes box shows all its lines (3 to 14) */
 const taRows=t=>Math.min(14,Math.max(3,String(t||'').split('\n').length+1));
 /* what a raised PO prints, by part (short fingerprints), so the PO can say what has changed since its PDF was made */
@@ -3221,7 +3226,7 @@ function ordPoStaleHtml(id,o){const st=ordPoStale(o);const ns=OPO_NT[id]&&OPO_NT
   return `<div class="banner po-stale" role="status">You’ve changed ${esc(list)} since Rev ${num(pf.rev)} was raised, so the PO PDF doesn’t show ${st.length===1?'that':'those changes'} yet. Click <b>Amend PO</b> to raise Rev ${num(pf.rev)+1} with ${st.length===1?'it':'them'}.</div>`}
 function ordPoTotals(id){const o=S.orders[id];const sb=document.getElementById('opo_stale_'+id);if(o&&sb)sb.innerHTML=ordPoStaleHtml(id,o);const el=document.getElementById('opo_tot_'+id);if(!o||!el)return;const T=ordPoSum(o);
   el.innerHTML=`Materials <b class="money">${money2(T.sub)}</b> · Freight <b class="money">${money2(T.fr)}</b> · Total ex GST <b class="money">${money2(T.ex)}</b> · inc GST <b class="money">${money2(T.ex*1.1)}</b>`;
-  (o.lines||[]).forEach((l,i)=>{const c=document.getElementById('opo_lt_'+id+'_'+i);if(c)c.textContent=num(l.qty)*num(l.rate)?money2(num(l.qty)*num(l.rate)):''})}
+  (o.lines||[]).forEach((l,i)=>{const c=document.getElementById('opo_lt_'+id+'_'+i);if(c)c.innerHTML=opoLineTot(l)})}
 /* terms & conditions: a PDF kept on the order; its pages are added to the end of the raised PO's PDF, so they're seen wherever the PO is opened */
 function coTcTile(){const T=fileList(coTcFile());const busy=UI.tcBusy;
   return `<div class="panel co-tc" data-cotc="1" title="Drop the terms & conditions here"><div class="sec-head" style="margin-bottom:6px"><div><h3>Terms &amp; conditions <span class="tag">All POs &amp; MOSD deliveries</span></h3><p class="hint">${T.length?`${T.length} file${T.length===1?'':'s'}. Added automatically to the end of every purchase order PDF and every MOSD delivery PDF, in every project${busy?' · updating the PO PDFs…':''}. Replace or add files here and the POs are rebuilt with the new terms.`:'Upload or drop your terms & conditions (PDF, or JPG / PNG) once. They are added automatically to the end of every purchase order PDF and every MOSD delivery PDF, in every project.'}</p></div></div>${itpCell('cotc',coTcFile(),'Terms & conditions')}</div>`}
@@ -3283,10 +3288,10 @@ function ordPoPanel(id,o){
   const pm=o.poMeta||{};const k='opm|'+id+'|';const T=ordPoSum(o);const lines=o.lines||[];
   const raiser=pm.printName??(window.__me?(window.__me.name||window.__me.email):'');
   return `<div class="po-tiles">${poTcNote(id)}${poAttTile(id)}</div><div class="opo opo-drop" data-opo="${id}"><div class="opo-h"><b>Purchase order${pf?` · <span class="tag">Rev ${num(pf.rev)}</span>`:''}</b><span class="hint">Type the line items, or drop an Excel sheet (.xlsx or .csv) here with description, qty, unit and rate columns. The PO number and date are in the row above; leave the PO number blank to number it automatically.</span></div>
-    <div class="tw" style="margin:6px 0"><table class="opo-t"><thead><tr><th>#</th><th style="min-width:280px">Description</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate (ex GST)</th><th class="n">Total</th><th></th></tr></thead><tbody>
-    ${lines.map((l,i)=>{const kl='opl|'+id+'|'+i+'|';return `<tr><td class="hint">${i+1}</td><td>${inp(kl+'desc',l.desc||'',{label:'Description line '+(i+1),ph:'e.g. Double GPO white'})}</td><td style="width:90px">${inp(kl+'qty',l.qty??'',{num:1,label:'Qty line '+(i+1),ph:'0'})}</td><td style="width:80px">${inp(kl+'unit',l.unit||'',{label:'Unit line '+(i+1),ph:'ea'})}</td><td style="width:120px"><div class="cur">${inp(kl+'rate',l.rate??'',{num:1,label:'Rate line '+(i+1),ph:'0'})}</div></td><td class="n money" id="opo_lt_${id}_${i}">${num(l.qty)*num(l.rate)?money2(num(l.qty)*num(l.rate)):''}</td><td>${delBtn('opl',id,String(i),'Remove')}</td></tr>`}).join('')||`<tr><td colspan="7" class="hint">No lines yet. Add a line or drop an Excel sheet here.</td></tr>`}
+    <div class="tw" style="margin:6px 0"><table class="opo-t"><thead><tr><th>#</th><th style="min-width:280px">Description</th><th class="n">Qty</th><th>Unit <span class="hint" style="font-weight:400">ea, m</span></th><th class="n">Rate $ (ex GST)</th><th class="n">Total</th><th></th></tr></thead><tbody>
+    ${lines.map((l,i)=>{const kl='opl|'+id+'|'+i+'|';return `<tr><td class="hint">${i+1}</td><td>${inp(kl+'desc',l.desc||'',{label:'Description line '+(i+1),ph:'e.g. Double GPO white'})}</td><td style="width:90px">${inp(kl+'qty',l.qty??'',{num:1,label:'Qty line '+(i+1),ph:'0'})}</td><td style="width:80px">${inp(kl+'unit',l.unit||'',{label:'Unit line '+(i+1),ph:'ea'})}</td><td style="width:120px"><div class="cur">${inp(kl+'rate',l.rate??'',{num:1,label:'Rate line '+(i+1),ph:'0'})}</div></td><td class="n money" id="opo_lt_${id}_${i}">${opoLineTot(l)}</td><td>${delBtn('opl',id,String(i),'Remove')}</td></tr>`}).join('')||`<tr><td colspan="7" class="hint">No lines yet. Add a line or drop an Excel sheet here.</td></tr>`}
     </tbody></table></div>
-    <div class="to-row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opl-add" data-id="${id}">+ Add line</button><label class="btn" style="cursor:pointer">Import Excel<input type="file" accept=".xlsx,.xls,.csv" data-opoxl="${id}" hidden></label>${UI.opoMsg&&UI.opoMsg.id===id?`<span class="hint ${UI.opoMsg.err?'neg':''}">${esc(UI.opoMsg.t)}</span>`:''}</div>
+    <div class="to-row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="opl-add" data-id="${id}">+ Add line</button><label class="btn" style="cursor:pointer">Import Excel<input type="file" accept=".xlsx,.xls,.csv" data-opoxl="${id}" hidden></label><span class="hint ${UI.opoMsg&&UI.opoMsg.id===id&&UI.opoMsg.err?'neg':''}" id="opo_msg_${id}">${UI.opoMsg&&UI.opoMsg.id===id?esc(UI.opoMsg.t):''}</span></div>
     <div class="form" style="margin-top:8px"><label>Sub contract${sel(k+'sub',pm.sub?'1':'',[['','No'],['1','Yes']],{label:'Sub contract'})}</label>
       <label>Freight (ex GST)<div class="cur">${inp(k+'freight',pm.freight??'',{num:1,label:'Freight',ph:'0'})}</div></label>
       <label>Raised by${inp(k+'printName',raiser,{label:'Raised by',ph:'Name of who is raising the PO'})}</label>
@@ -3302,17 +3307,19 @@ function ordPoPanel(id,o){
 async function ordPoRaise(id){const o=S.orders[id];if(!o)return;const pm=o.poMeta=o.poMeta||{};
   const say=(t,err)=>{UI.opoMsg={id,t,err};render()};
   const raisedBy=String(pm.printName??(window.__me?(window.__me.name||window.__me.email):'')).trim();if(!raisedBy)return say('Enter who is raising this order under “Raised by”.',1);
-  const T=ordPoSum(o);if(!T.L.length)return say('Add at least one line first.',1);
+  let T=ordPoSum(o);if(!T.L.length)return say('Add at least one line first.',1);
   if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
   {const ns=OPO_NT[id];if(ns){clearTimeout(ns.t);ns.again=false;ns.st='';if(ns.busy)ns.cancel=true}}/* amending: any notes-only update of the old revision is dropped */
-  undoRecord();let no=String(o.poNo||'').trim();if(!no){no=ordNextPoNo();o.poNo=no}const date=o.date||todayISO();if(!o.date)o.date=date;
+  undoRecord();const mv=opoUnitFix(o);if(mv.length){persist('orders/'+id);T=ordPoSum(o)}
+  if(Math.abs(T.ex)<0.005){const nr=T.L.findIndex(x=>x.qty&&!x.rate);return say(nr>=0?`Line ${nr+1} has no rate, so this PO would be $0. Type the price under Rate $ (ex GST), then raise it.`:'This PO adds up to $0. Type the rates, then raise it.',1)}
+  let no=String(o.poNo||'').trim();if(!no){no=ordNextPoNo();o.poNo=no}const date=o.date||todayISO();if(!o.date)o.date=date;
   const prev=o.poFile&&o.poFile.id?o.poFile:null;const rev=prev?num(prev.rev)+1:0;const supplier=String(pm.supplier||o.supplier||'').trim()||'Supplier';const printed=ordPoPrinted(o);
   const d={supplier,date,sub:!!pm.sub,jobNo:S.info.job||'',project:PROJ[PID]?.name||S.info.name||'',siteAddr:poAddr(pm),poNo:no,forWhat:ordPoFor(o),lines:T.L,freight:T.fr,raisedBy,rev,notes:String(pm.notes||'').trim()};
   let blob;try{blob=poPdf(d)}catch(e){console.error(e);setSave('error','Could not build the purchase order');return}
   const fname=`${no.replace(/[^\w.-]+/g,'_')} Rev ${rev} - ${supplier.replace(/[^\w.-]+/g,'_')}.pdf`;const amt=Math.round(T.ex*100)/100;
   UI.opoBusy=id;UI.opoMsg=null;render();o.po=String(amt);o.raisedBy=raisedBy;let saved=false;
   if(assets){try{const r=await assets.upload(new File([blob],fname,{type:'application/pdf'}),{type:'application/pdf'});if(prev&&prev.id!==r.id)o.poHist=[...(o.poHist||[]),prev];o.poFile={id:r.id,name:fname,by:raisedBy,at:Date.now(),rev,total:amt,date,printed};delete o.poBase;saved=true;if(poTcs(o).length||poAtts(o).length)setTimeout(()=>poMergeTc(id),0)}catch(e){console.error(e);setSave('error','The PDF could not be saved with the order')}}
-  persist('orders/'+id);UI.opoBusy=null;UI.opoMsg={id,t:saved?`Raised PO ${no} Rev ${rev} for ${money2(amt)} ex GST.`:'PDF downloaded, but it could not be saved on the order here.'};render();
+  persist('orders/'+id);UI.opoBusy=null;UI.opoMsg={id,t:(saved?`Raised PO ${no} Rev ${rev} for ${money2(amt)} ex GST. PO amount set to ${money2(amt)}.`:'PDF downloaded, but it could not be saved on the order here.')+(mv.length?' '+opoMovedTxt(mv):'')};render();
   if(!saved&&downloads){try{await downloads.save({filename:fname,data:blob})}catch(e){}}}
 function poParseRows(rows){const clean=v=>v==null?'':String(v).trim();const isNum=v=>v!==''&&!isNaN(num(String(v).replace(/[$,\s]/g,'')));const n=v=>num(String(v).replace(/[$,\s]/g,''));
   let hi=-1,col={};for(let r=0;r<Math.min(rows.length,20);r++){const R=(rows[r]||[]).map(x=>clean(x).toLowerCase());const c={};
@@ -3335,6 +3342,10 @@ async function ordPoImport(id,file){const o=S.orders[id];if(!o||!file)return;con
     undoRecord();o.lines=[...(o.lines||[]).filter(l=>String(l.desc||'').trim()||num(l.qty)),...P.lines];persist('orders/'+id);
     UI.opoMsg={id,t:`Added ${P.lines.length} line${P.lines.length===1?'':'s'} from ${name}${P.matched?'':' (no headings found, so columns were read as description, qty, unit, rate)'}. Check them, then raise the PO.`};render()}
   catch(e){console.error(e);UI.opoMsg={id,err:1,t:'Could not read '+name+'. Use an .xlsx or .csv file.'};render()}}
+document.addEventListener('focusout',e=>{const t=e.target;const b=t&&t.dataset&&t.dataset.b;const m=b&&/^opl\|([^|]+)\|(\d+)\|unit$/.exec(b);if(!m)return;
+  const o=S.orders[m[1]];const l=o&&o.lines&&o.lines[+m[2]];if(!l)return;l.unit=t.value;const v=opoUnitNum(l);if(v==null)return;undoRecord();l.rate=String(v);l.unit='';t.value='';persist('orders/'+m[1]);
+  const r=document.getElementById(('opl|'+m[1]+'|'+m[2]+'|rate').replace(/\|/g,'_'));if(r)r.value=l.rate;
+  ordPoTotals(m[1]);const s=document.getElementById('opo_msg_'+m[1]);UI.opoMsg={id:m[1],t:opoMovedTxt([{i:+m[2],v}])};if(s){s.className='hint';s.textContent=UI.opoMsg.t}},true);
 document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.opoxl;if(!id)return;const f=e.target.files&&e.target.files[0];if(f)ordPoImport(id,f);e.target.value=''});
 /* ---------- Orders & invoices: invoice sections, not in material cost ----------
    Named sections (e.g. Recharged to client, Another job's, Not ours) for invoices kept here that aren't a material cost of this job:
