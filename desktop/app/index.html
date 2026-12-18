@@ -782,7 +782,7 @@ tr.pg-empty td{color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .btn:disabled{opacity:.45;cursor:default;pointer-events:none}
 .instov{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:84px}.instov .f{text-align:right;width:84px}.instov .hint{font-size:10.5px;white-space:nowrap}.instov.on .f{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.mvbtns{display:inline-flex;flex-direction:column;vertical-align:middle;margin-right:4px}.mvbtns[hidden]{display:none}.mil-of{font-size:11px;text-align:right;margin-top:2px;white-space:nowrap}.mil-c.on input{background:color-mix(in srgb,var(--accent) 10%,var(--panel,#fff));border-color:color-mix(in srgb,var(--accent) 55%,transparent);font-weight:600}.mv{all:unset;cursor:pointer;font-size:9px;line-height:1;padding:2px 5px;color:var(--muted);border-radius:3px}.mv:hover{color:var(--accent);background:var(--soft)}.mv:focus-visible{outline:2px solid var(--accent)}
+.mvbtns{display:inline-flex;flex-direction:column;vertical-align:middle;margin-right:4px}.mvbtns[hidden]{display:none}.kpis-2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.kpi-in{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-weight:600;color:var(--ink)}.kpi-in input{width:110px;min-height:34px;padding:4px 8px;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel,#fff);text-align:right}.mil-of{font-size:11px;text-align:right;margin-top:2px;white-space:nowrap}.mil-c.on input{background:color-mix(in srgb,var(--accent) 10%,var(--panel,#fff));border-color:color-mix(in srgb,var(--accent) 55%,transparent);font-weight:600}.mv{all:unset;cursor:pointer;font-size:9px;line-height:1;padding:2px 5px;color:var(--muted);border-radius:3px}.mv:hover{color:var(--accent);background:var(--soft)}.mv:focus-visible{outline:2px solid var(--accent)}
 .pctin{position:relative}.pctin::after{content:"%";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--f-mono);font-size:12.5px;pointer-events:none}.pctin input.f{padding-right:20px}
 .lundo{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:4px;border-radius:5px;color:var(--accent);font-size:14px;font-weight:700;vertical-align:middle}.lundo:hover{background:var(--soft)}.lundo:focus-visible{outline:2px solid var(--accent)}
 tr.subparent td{background:color-mix(in srgb,var(--soft) 70%,var(--surface))}
@@ -1474,8 +1474,18 @@ const monthLabel=k=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocal
 const V={};
 function head(title,sub,actions=''){return `<div class="sec-head"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${actions}</div>`}
 
+/* margin after retention, worked out as in Cash flow: cumulative claims (a submitted claim, otherwise that month's forecast) less the
+   retention held, less cumulative costs (the actual, otherwise the forecast): up to this month, and at the cash flow's last month */
+function cashMargin(){const ms=months();const S0={cs:0,cr:0,cc:0};if(!ms.length||!S.cash||!S.cash.m)return {now:{...S0,k:thisMonth()},end:{...S0,k:thisMonth()},any:false};
+  const A=actCosts();const FC=cashForecast();const tm=thisMonth();let cs=0,cr=0,cc=0,now=null,any=false;
+  for(const k of ms){const r=S.cash.m[k]||{};const PA=pcMonthAmt(k);const CL=PA!=null?PA:num(r.sales);const RT=PA!=null?pcMonthRet(k):0;const U=cashCostUsed(k,r,A,FC);cs+=CL;cr+=RT;cc+=U;if(CL||U)any=true;if(k===tm)now={cs,cr,cc,k}}
+  const end={cs,cr,cc,k:ms[ms.length-1]};if(!now)now=tm<ms[0]?{...S0,k:tm}:end;return {now,end,any}}
+const cmVal=x=>x.cs-x.cr-x.cc;
+/* hours per apartment: forecast labour hours at completion (contract works, as in Labour hours against tender) ÷ the number of apartments typed in */
+function hrsPerApt(c){const TN=tenderNums(c);const n=num(S.info.aptCount);return {n,fc:TN.fc,th:TN.th,v:n>0&&TN.fc>0?TN.fc/n:null,tv:n>0&&TN.th>0?TN.th/n:null,noV:TN.vHrs>0.005}}
+const hpaFmt=v=>(Math.round(v*10)/10).toLocaleString('en-AU',{minimumFractionDigits:1,maximumFractionDigits:1});
 V.overview=()=>{
-  const c=calc();
+  const c=calc();const CM=cashMargin();const HA=hrsPerApt(c);
   const proc=Object.values(S.procs).filter(p=>p.status!=='Complete'&&p.status!=='Delivered'&&p.required&&!p.ordered&&p.required&&addDays(p.required,-7*num(p.lead))<todayISO());
   const vSt=VSTATUS.filter(s=>c.vCount[s]).map(s=>`<span class="tag ${s==='Approved'?'good':s==='Rejected'||s==='Withdrawn'?'bad':s==='Submitted'?'warn':''}">${c.vCount[s]} ${s.toLowerCase()}</span>`).join(' ');
   const taskRows=TASK_IDS.map((t,i)=>({t,i,c:taskCalc(t)})).filter(x=>x.c.est||x.c.spent).sort((a,b)=>a.c.varHrs-b.c.varHrs).slice(0,5);
@@ -1487,6 +1497,10 @@ V.overview=()=>{
     <div class="kpi"><span class="l">Forecast margin</span><span class="v ${c.gp<0?'neg':''}">${pct(c.gpPct)}</span><span class="d">${money(c.gp)} gross profit</span></div>
     <div class="kpi" data-kpi="inv"><span class="l">Overall % invoiced</span><span class="v">${c.revised?pct(c.pctInv):'—'}</span><span class="d">${c.revised?`${money(c.invoiced)} invoiced of ${money(c.revised)} revised contract`:'Enter the contract value to work this out'}</span></div>
     <div class="kpi"><span class="l">Overall complete</span><span class="v">${overallPct().v}</span><span class="d">${overallPct().l}</span></div>
+  </div>
+  <div class="kpis kpis-2">
+    ${(()=>{const N=CM.now,E=CM.end;const m=cmVal(N),ex=N.cs-N.cr;return `<div class="kpi" data-kpi="mar"><span class="l">Margin after retention</span><span class="v ${m<0?'neg':''}">${CM.any?kmoney(m):'—'}</span><span class="d">${CM.any?`To ${monthLabel(N.k)}: ${money(ex)} claims less retention − ${money(N.cc)} costs${ex?` (${pct(m/ex,1)} of claims)`:''}${E.k!==N.k&&Math.abs(cmVal(E)-m)>=0.5?`<br>${money(cmVal(E))} by ${monthLabel(E.k)} in Cash flow`:''}`:'Fill in Cash flow to see it'}</span></div>`})()}
+    <div class="kpi" data-kpi="hpa"><span class="l">Hours per apartment rate</span><span class="v">${HA.v!=null?hpaFmt(HA.v)+' hrs':'—'}</span><span class="d"><label class="kpi-in">Apartments ${inp('info|aptCount',S.info.aptCount??'',{num:1,label:'Number of apartments',ph:'Type the number'})}</label>${!HA.fc?'No forecast labour hours yet':!HA.n?`${hrs(HA.fc)} forecast labour hrs ÷ apartments`:`${hrs(HA.fc)} forecast labour hrs${HA.noV?' (without variations)':''} ÷ ${HA.n.toLocaleString('en-AU')} apartments${HA.tv!=null?`<br>Tender: ${hpaFmt(HA.tv)} hrs per apartment`:''}`}</span></div>
   </div>
   ${tenderPanel(c)}
   ${labourCostPanel(c)}
@@ -1627,7 +1641,9 @@ async function ovPdf(){try{if(!window.jspdf||!window.jspdf.jsPDF){setSave('error
   const R={halign:'right'};
   /* headline figures */
   T('Headline figures',null,[['Revised contract',m2(c.revised),`${m2(c.contract)} original + ${m2(c.vApp)} approved variations`],['Forecast cost',m2(c.fcCost),`${m2(c.costToDate)} cost to date`],['Forecast margin',P(c.gpPct),`${m2(c.gp)} gross profit`],
-    ['Overall % invoiced',c.revised?P(c.pctInv):'—',c.revised?`${m2(c.invoiced)} invoiced of ${m2(c.revised)}`:''],['Overall complete',asc(overallPct().v),overallPct().l],['Forecast total hours',c.lFc?H(c.lFc)+' hrs':'—',c.lFc?`all tasks: ${H(c.lSpent)} hrs spent + ${H(Math.max(c.lFc-c.lSpent,0))} hrs to go`:'No task estimates yet']],{columnStyles:{0:{fontStyle:'bold',cellWidth:48},1:{...R,cellWidth:36}}});
+    ['Overall % invoiced',c.revised?P(c.pctInv):'—',c.revised?`${m2(c.invoiced)} invoiced of ${m2(c.revised)}`:''],['Overall complete',asc(overallPct().v),overallPct().l],['Forecast total hours',c.lFc?H(c.lFc)+' hrs':'—',c.lFc?`all tasks: ${H(c.lSpent)} hrs spent + ${H(Math.max(c.lFc-c.lSpent,0))} hrs to go`:'No task estimates yet'],
+    ...(()=>{const CM=cashMargin(),N=CM.now,HA=hrsPerApt(c);return [['Margin after retention',CM.any?m2(cmVal(N)):'—',CM.any?`to ${monthLabel(N.k)}: ${m2(N.cs-N.cr)} claims less retention − ${m2(N.cc)} costs`:'Cash flow not filled in'],
+      ['Hours per apartment rate',HA.v!=null?hpaFmt(HA.v)+' hrs':'—',HA.v!=null?`${H(HA.fc)} forecast labour hrs ÷ ${HA.n.toLocaleString('en-AU')} apartments${HA.tv!=null?` (tender ${hpaFmt(HA.tv)} hrs)`:''}`:'Number of apartments not entered']]})()],{columnStyles:{0:{fontStyle:'bold',cellWidth:48},1:{...R,cellWidth:36}}});
   /* financial position */
   const fp=[['Original contract value',c.contract],['Approved variations',c.vApp],['Revised contract value',c.revised,1],['Forecast cost, materials',c.matFc],['Forecast cost, labour',c.labFc],...(c.other?[['Forecast cost, other',c.other]]:[]),['Total forecast cost',c.fcCost,1],['Forecast gross profit',c.gp,1],['Forecast margin',null,0,P(c.gpPct)],
     ['Invoiced to date',c.invoiced],['Retention held to date',c.retention],['Labour cost to date',c.labCostToDate],['Invoiced from orders & invoices',c.matInv],...(c.otherToDate?[['Other costs to date',c.otherToDate]]:[]),['Cost to date',c.costToDate,1],['Margin to date',c.marginToDate,1],['Left to invoice',c.leftInvoice],['Left to spend',c.leftSpend]];
