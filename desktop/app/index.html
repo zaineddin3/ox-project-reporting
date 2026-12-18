@@ -1428,6 +1428,9 @@ function aptDistPlan(d){const cv=aptCv(d);if(cv==null)return {err:'Link the PO (
   if(R<0)return {err:`The deposit${F?' and the lines with their own rate':''} already come to ${money(dep+F)}, more than the ${money(cv)} it has to come to.`};
   const per=R/den;const rates=sp.map(x=>Math.floor(per*x/sum*100+1e-6)/100);const tot=dep+F+rates.reduce((a,r,i)=>a+r*(Q+q[i]),0);
   return {cv,dep,F,R,rates,sp,sum,left:Math.round((cv-tot)*100)/100}}
+/* an order's forecast: the PO amount, or what's invoiced when that's more. A credit (a PO below 0, e.g. an NBN credit) comes off: the
+   PO amount, or the credit invoiced when that's bigger */
+const ordFc=(po,inv)=>po<0?Math.min(po,inv):Math.max(po,inv);
 function calc(){syncTasks();
   const contract=(S.info.contract!==undefined&&S.info.contract!=='')?num(S.info.contract):claimTotals().c.sum,pcSum=num(S.info.pcSum);
   let vApp=0,vUn=0,vRej=0,vProfit=0;const vCount={};
@@ -1440,7 +1443,7 @@ function calc(){syncTasks();
   let poTotal=0,matInv=0,matAnt=0,matFc=0,ret=0,leftPO=0;
   for(const o of Object.values(S.orders)){
     const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);
-    poTotal+=po;leftPO+=Math.max(po-inv,0);matInv+=inv;matAnt+=ant;matFc+=Math.max(po,inv)+ant;if(o.retention)ret+=retOf(o).held;
+    poTotal+=po;leftPO+=Math.max(po-inv,0);matInv+=inv;matAnt+=ant;matFc+=ordFc(po,inv)+ant;if(o.retention)ret+=retOf(o).held;
   }
   for(const x of (Array.isArray(S.info.ordSecs)?S.info.ordSecs:[])){const a=secExtraAdj(x);matAnt+=a;matFc+=a}/* section-wide extras */
   const rate=labourRate();
@@ -1800,7 +1803,7 @@ V.cost=()=>{
   </tbody></table></div></div>
   <div>${(()=>{const mn=COLL.has('ctcmat');return `<h3 style="margin-bottom:10px;display:flex;align-items:center;gap:8px"><button class="tog" data-act="tog-sub" data-v="ctcmat" aria-expanded="${!mn}" aria-label="${mn?'Show':'Minimise'} materials and subcontractors">${mn?'▸':'▾'}</button>Materials and subcontractors${mn&&ords.length?` <span class="hint" style="font-weight:500">· ${ords.length} order${ords.length===1?'':'s'} minimised · forecast ${money(c.matFc)}</span>`:''}</h3>`})()}
   ${ords.length?`<div class="tw"><table><thead><tr><th>Supplier / subcontractor</th><th>PO</th><th class="n">Committed</th><th class="n">Invoiced</th><th class="n">Left on PO</th><th class="n">Extra outside PO</th><th class="n">Forecast total</th></tr></thead><tbody>
-  ${COLL.has('ctcmat')?'':ords.map(([id,o])=>{const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);return `<tr><td><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.supplier||'—')}</button></td><td class="mono"><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.poNo||'')}</button></td><td class="n money">${money(po)}</td><td class="n money">${money(inv)}</td><td class="n money ${po-inv<0?'neg':''}">${money(po-inv)}</td><td class="n money">${money(ant)}</td><td class="n money">${money(Math.max(po,inv)+ant)}</td></tr>`}).join('')}
+  ${COLL.has('ctcmat')?'':ords.map(([id,o])=>{const po=num(o.po),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),ant=extraAdj(o);return `<tr><td><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.supplier||'—')}</button></td><td class="mono"><button class="rowlink ctc-sup" data-act="go-ord" data-v="${id}" title="Open this purchase order in Orders & invoices">${esc(o.poNo||'')}</button></td><td class="n money">${money(po)}</td><td class="n money">${money(inv)}</td><td class="n money ${po-inv<0?'neg':''}">${money(po-inv)}</td><td class="n money">${money(ant)}</td><td class="n money ${ordFc(po,inv)+ant<0?'neg':''}">${money(ordFc(po,inv)+ant)}</td></tr>`}).join('')}
   ${COLL.has('ctcmat')?'':ordSecs().filter(x=>num(x.extra)).map(x=>{const a=secExtraAdj(x);return `<tr><td>${ordSecPar(x)?'Subsection':'Section'} extra · <b>${esc(ordSecName(x))}</b> <span class="hint">covers the whole ${ordSecPar(x)?'subsection':'section'}</span></td><td></td><td class="n money hint">—</td><td class="n money hint">—</td><td class="n money hint">—</td><td class="n money">${money(a)}</td><td class="n money">${money(a)}</td></tr>`}).join('')}
   </tbody><tfoot><tr><td colspan="2">Totals</td><td class="n money">${money(c.poTotal)}</td><td class="n money">${money(c.matInv)}</td><td class="n money">${money(c.poTotal-c.matInv)}</td><td class="n money">${money(c.matAnt)}</td><td class="n money">${money(c.matFc)}</td></tr></tfoot></table></div>`
   :`<div class="panel empty"><b>No orders yet</b>Add purchase orders under Orders & invoices and they roll up here.<div style="margin-top:12px"><button class="btn primary" data-act="nav" data-v="orders">Go to orders</button></div></div>`}</div></div>`;
