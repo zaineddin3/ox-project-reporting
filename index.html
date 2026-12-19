@@ -1090,6 +1090,40 @@ label.po-notes .hint{text-transform:none;letter-spacing:normal;font-size:12.5px}
 .dr-hist{margin:4px 0;padding-left:18px;font-size:12.5px}.dr-menu .toolbar{margin:0}.dr-del{color:var(--bad,#b42318)}
 label.dr-up{cursor:pointer}label.dr-up[aria-disabled="true"]{opacity:.6;pointer-events:none}
 @media (max-width:700px){.dr-list,.dr-list.dr-l1,.dr-list.dr-l3{padding:2px 8px 10px 10px}.dr-title{flex-basis:100%;order:2}.dr-acts{margin-left:0;width:100%;order:9}.dr-menu{margin-left:0}}
+.lbu-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px}
+@media(max-width:860px){.lbu-top{grid-template-columns:minmax(0,1fr)}}
+.lbu-lab{font-weight:600;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.lbu-big{font-family:var(--display);font-weight:700;font-size:clamp(40px,6vw,64px);line-height:1.05;margin-top:4px}
+.lbu-var{font-size:17px;font-weight:600;margin-top:6px}
+.lbu-strips{display:grid;gap:6px;margin-top:14px}
+.lbu-strip{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:6px;font-size:13.5px}
+.lbu-strip b{text-align:right;font-weight:600}
+.lbu-chart h3{margin:0 0 2px}
+.lbu-bars{display:flex;align-items:flex-end;gap:4px;height:230px;margin-top:22px;border-bottom:2px solid var(--fg)}
+.lbu-bar{flex:1;display:flex;flex-direction:column-reverse;height:100%;position:relative}
+.lbu-bar span{display:block;width:100%}
+.lbu-bar .v{position:absolute;bottom:calc(var(--h) + 2px);left:-4px;right:-4px;text-align:center;font-size:10.5px;color:var(--muted);white-space:nowrap}
+.lbu-xl{display:flex;gap:4px;margin-top:4px}.lbu-xl div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);overflow:hidden;white-space:nowrap}
+.lbu-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12.5px}
+.lbu-key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lbu-det>summary{cursor:pointer;list-style:revert}.lbu-det>summary h3{display:inline;margin:0}.lbu-det[open]>summary{margin-bottom:14px}
+.lbu-src{text-transform:none;letter-spacing:0;font-weight:400;font-size:11.5px}
+.lbu-ptab td,.lbu-ptab th,.lbu-tbl td,.lbu-tbl th,.lbu-crew td,.lbu-crew th{white-space:nowrap}
+.lbu-ptab th:first-child,.lbu-ptab td:first-child{position:sticky;left:0;background:var(--surface);text-align:left}
+.lbu-tbl,.lbu-ptab{width:auto;min-width:100%}
+.lbu-tbl input:not([type=checkbox]),.lbu-tbl select,.lbu-crew input:not([type=checkbox]){min-height:30px;padding:3px 6px}
+.lbu-w2{width:120px}.lbu-w3{width:190px}.lbu-w4{width:130px}.lbu-w5{width:104px}.lbu-w6{width:64px}
+.lbu-tbl tbody td:nth-child(3),.lbu-tbl thead th:nth-child(3),.lbu-tbl tfoot td.lbu-fl{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+.lbu-src .rowlink{display:inline;padding:0;font:inherit;text-transform:none;letter-spacing:0;vertical-align:baseline}
+.lbu-tbl tr.lbu-err td{background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.lbu-tbl tfoot td{font-weight:600}.lbu-tbl tfoot td.lbu-fl{background:var(--sunk)}.lbu-tbl tfoot tr:first-child td{border-top:2px solid var(--fg)}.lbu-tbl tfoot tr.hint td{font-weight:400}
+.lbu-tbl td.lbu-z{color:var(--line-2)}
+.lbu-acts{white-space:nowrap;text-align:right}
+.lbu-paste{margin:10px 0}.lbu-paste textarea,.lbu-copybox textarea{width:100%;font:12.5px/1.4 var(--mono)}
+.lbu-msg{margin:8px 0;font-weight:600}
+.lbu-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.lbu-g{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:8px;padding:10px 14px}
+.lbu-g .n{font-weight:600}.lbu-g .h{font-family:var(--display);font-size:28px;font-weight:700}
 </style>
 
 <div class="app">
@@ -1125,7 +1159,7 @@ const CALC_HTML="<!doctype html><html><head><script>window.claude={use:function(
 const UNITS_RAW={"E": "0101:2,0102:2,0103:2,0104:3,0105:3,0106:3,0107:3,0108:3,0109:3,0201:2,0202:2,0203:2,0301:2,0302:2,0303:2,0304:2,0305:2,0306:2,0307:2,0308:2,0309:2,0310:2,0311:2,0401:2,0402:2,0403:2,0404:2,0405:2,0406:2,0407:2,0408:2,0409:2,0410:2,0411:2,0501:2,0502:2,0503:2,0504:1,0505:2,0506:2,0507:2,0508:2,0509:2,0510:2,0601:2,0602:2,0603:1,0604:2,0605:2,0606:2,0607:2,0608:2,0701:2,0702:2,0703:1,0704:2,0705:2,0706:2,0707:2,0708:2,0801:2,0802:2,0803:1,0804:2,0805:2,0806:2,0807:2,0808:2,0901:2,0902:2,0903:1,0904:2,0905:2,0906:2,0907:2,0908:2,1001:2,1002:2,1003:1,1004:2,1005:2,1006:2,1007:2,1008:2,1101:2,1102:2,1103:1,1104:2,1105:2,1106:2,1107:2,1108:2,1201:2,1202:2,1203:1,1204:2,1205:5,1206:2,1207:2,1208:2,1301:2,1302:2,1303:1,1304:2,1305:5,1306:2,1307:2,1308:2,1401:2,1402:2,1403:1,1404:2,1405:5,1406:2,1407:2,1408:2,1501:2,1502:2,1503:1,1504:2,1505:2,1506:2,1507:2,1508:2,1601:2,1602:2,1603:1,1604:2,1605:2,1606:2,1607:2,1608:2,1701:2,1702:2,1703:1,1704:2,1705:2,1706:2,1707:2,1708:2,1801:2,1802:2,1803:1,1804:2,1805:2,1806:2,1807:2,1808:2,1901:2,1902:2,1903:1,1904:2,1905:2,1906:2,1907:2,1908:2,2001:2,2002:2,2003:1,2004:2,2005:2,2006:2,2007:2,2008:2,2101:2,2102:2,2103:1,2104:2,2105:2,2106:2,2107:2,2108:2,2201:2,2202:2,2203:1,2204:2,2205:2,2206:2,2207:2,2208:2,2301:2,2302:2,2303:1,2304:2,2305:2,2306:2,2307:2,2308:2,2401:2,2402:2,2403:1,2404:2,2405:2,2406:2,2407:2,2408:2,2501:2,2502:2,2503:1,2504:2,2505:2,2506:2,2507:2,2508:2,2601:2,2602:2,2603:1,2604:2,2605:2,2606:2,2607:2,2608:2,2701:2,2702:2,2703:1,2704:2,2705:2,2706:2,2707:2,2708:2,2801:2,2802:2,2803:1,2804:2,2805:2,2806:2,2901:2,2902:2,2903:1,2904:2,2905:2,3001:2,3002:2,3003:1,3004:4,3101:2,3102:2,3103:1,3104:3,3105:4,3201:2,3202:2,3203:1,3204:3,3205:4,3301:2,3302:2,3303:1,3304:3,3305:4,3401:2,3402:2,3403:1,3404:3,3405:4,3501:2,3502:2,3503:1,3504:3,3505:4,3601:2,3602:2,3603:1,3604:3,3605:4,3701:2,3702:2,3703:1,3704:3,3705:4,3801:2,3802:2,3803:1,3804:3,3805:4,3901:2,3902:2,3903:1,3904:3,3905:4", "F": "0312:2,0313:2,0314:2,0315:2,0316:2,0412:2,0413:2,0414:2,0415:2,0416:2,0511:2,0512:2,0513:2,0514:2,0609:2,0610:2,0611:2,0612:2,0613:2,0614:1,0615:2,0616:2,0709:2,0710:2,0711:2,0712:2,0713:2,0714:1,0715:2,0716:2,0809:2,0810:2,0811:2,0812:2,0813:1,0814:1,0815:2,0816:2,0909:2,0910:2,0911:2,0912:2,0913:2,0914:1,0915:2,0916:2,1009:2,1010:2,1011:2,1012:2,1013:2,1014:1,1015:2,1016:1,1109:2,1110:2,1111:2,1112:2,1113:2,1114:1,1115:2,1116:2,1209:2,1210:2,1211:2,1212:2,1213:2,1214:1,1215:2,1216:2,1309:2,1310:2,1311:2,1312:2,1313:2,1314:1,1315:2,1316:2,1409:2,1410:2,1411:2,1412:2,1413:2,1414:1,1415:2,1416:2,1509:2,1510:2,1511:2,1512:2,1513:2,1514:1,1515:2,1516:2,1609:2,1610:2,1611:2,1612:2,1613:2,1614:1,1615:2,1616:1,1709:2,1710:2,1711:2,1712:2,1713:2,1714:1,1715:2,1716:2,1809:2,1810:2,1811:2,1812:2,1813:2,1814:1,1815:2,1816:2,1909:2,1910:2,1911:2,1912:2,1913:2,1914:1,1915:2,1916:2,2009:2,2010:2,2011:2,2012:2,2013:2,2014:1,2015:2,2016:2,2109:2,2110:2,2111:2,2112:2,2113:2,2114:1,2115:2,2116:2,2209:2,2210:2,2211:2,2212:2,2213:2,2214:1,2215:2,2216:2,2309:2,2310:2,2311:1,2312:2,2313:2,2409:2,2410:2,2411:1,2412:2,2413:2,2509:2,2510:2,2511:3,2512:1,2513:2,2514:2,2609:2,2610:2,2611:3,2612:1,2613:2,2614:2,2709:2,2710:2,2711:3,2712:1,2713:2,2714:2,2809:2,2810:2,2811:3,2812:1,2813:2,2814:2,2906:2,2907:2,2908:3,2909:1,2910:2,2911:2,3006:2,3007:2,3008:3,3009:1,3010:2,3011:2,3106:2,3107:2,3108:3,3109:1,3110:2,3111:2,3206:2,3207:2,3208:3,3209:1,3210:2,3211:2"};
 const VIEWS_LIST=[
   ['overview','Overview'],['site','Site diary & hours'],['details','Project details'],['cost','Cost to complete'],['claim','Progress claim'],['pcview','Claim viewer'],['variations','Variations'],
-  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['drawings','Drawings'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
+  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['lbu','Labour break up'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['drawings','Drawings'],['takeoff','Take off'],['msod','MOSD'],['calc','Labour Hours and Material Calculator'],['notes','To Do List']
 ];
 const TASKS=["Temporary works","Deck work","Rough in","Fit off","Containment","Mains rough in","Riser work","Main switchboard","Commissioning","As built","Variation","Apartment QA","Fire rating","Landscape","Management & supervision","Downtime & defects"];
 const TASK_IDS=TASKS.map((_,i)=>'t'+String(i+1).padStart(2,'0'));
@@ -1191,7 +1225,7 @@ const inp=(b,val,o={})=>`<input class="f${o.num?' num':''}" id="${esc(b.replace(
 const sel=(b,val,opts,o={})=>`<select class="f${o.cls?' '+o.cls:''}" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(o.label||'')}">${opts.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(t)}</option>`}).join('')}</select>`;
 
 /* ---------- state ---------- */
-const S={pcview:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null};
+const S={pcview:null,lbu:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null};
 let UI_PDFLAB=false;try{UI_PDFLAB=localStorage.getItem('ox_pdfhidelab')==='1'}catch(e){}
 const UI={view:'overview',bld:'E',level:'all',q:'',task:'t01',open:{},armed:null,bulkStage:'',bulkPct:'100',setup:false,pdfHideLab:UI_PDFLAB,pdfHideRate:(()=>{try{return localStorage.getItem('ox_pdfhiderate')==='1'}catch(e){return false}})()};
 const crewRows=()=>S.crew.rows||CREW_DEFAULT;
@@ -1259,7 +1293,7 @@ function dataFor(p){
   const [c,id]=p.split('/');
   if(c==='projects')return PROJ[id];
   if(c==='company')return COMPANY[id];
-  if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='pcview')return S.pcview;if(id==='programme')return S.prog;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
+  if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='pcview')return S.pcview;if(id==='programme')return S.prog;if(id==='lbu')return S.lbu;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
   if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];if(c==='itpx')return S.itpx[id];if(c==='dwgreg')return S.dreg[id];
   if(c==='tasks')return taskDoc(id);
 }
@@ -1302,7 +1336,7 @@ async function removeDoc(p){
 function applyDoc(p,data){
   const [c,id]=p.split('/');const d=clone(data);
   if((c==='project'&&(id==='claim'||id==='pcview'))||c==='tasks'||c==='apartments')setTimeout(pcvNotify,0);
-  if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='labourlog')S.llog={rows:Array.isArray(d.rows)?d.rows:[]};else if(id==='claim')S.claim=normClaim(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash={start:d.start||'',m:d.m||{}};else if(id==='crew')S.crew={rows:d.rows||null}}
+  if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='labourlog')S.llog={rows:Array.isArray(d.rows)?d.rows:[]};else if(id==='claim')S.claim=normClaim(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash={start:d.start||'',m:d.m||{}};else if(id==='crew')S.crew={rows:d.rows||null}}
   else if(c==='apartments'){S.apt[id]=normTrade(id,d)}
   else if(c==='tasks'){S.tasks[id]={items:d.items||[],sections:d.sections||[]}}
 }
@@ -7797,8 +7831,8 @@ function collapseAllTasks(view){let ch=false;const add=k=>{if(!COLL.has(k)){COLL
 const ALL_TABS=()=>[...VIEWS_LIST,['team','Team & users']];
 /* tabs column: "key" = can edit, "key:v" = view only, missing = hidden, null = every tab, can edit */
 function tabMap(v){if(v==null)return null;const m={};for(const x of String(v).split(',').map(x=>x.trim()).filter(Boolean)){const [k,f]=x.split(':');m[k]=f==='v'?'v':'e'}return m}
-function myTabs(){const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null)return null;const s=new Set(Object.keys(tabMap(me.tabs)));if(s.has('claim'))s.add('pcview');return s}
-function roView(k){k=k||UI.view;const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null||k==='team')return false;const m=tabMap(me.tabs);if(k==='pcview'&&!(k in m))k='claim';return m[k]==='v'}
+function myTabs(){const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null)return null;const m=tabMap(me.tabs);const s=new Set(Object.keys(m));if(s.has('claim'))s.add('pcview');if(s.has('labour')&&!('lbu' in m))s.add('lbu');return s}
+function roView(k){k=k||UI.view;const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null||k==='team')return false;const m=tabMap(me.tabs);if(k==='pcview'&&!(k in m))k='claim';if(k==='lbu'&&!(k in m))k='labour';return m[k]==='v'}
 /* view-only tabs: anything changed there is put back and not saved */
 let RO_SNAP=null,RO_REST=false,RO_ACT=0,RO_PEND=false;
 ['input','change','click','pointerdown','keydown','drop','paste'].forEach(ev=>document.addEventListener(ev,e=>{if(viewEl&&viewEl.contains(e.target))RO_ACT=Date.now()},true));
@@ -7807,7 +7841,7 @@ function roGuard(p){if(RO_REST||!RO_SNAP||!roView()||Date.now()-RO_ACT>2500)retu
 /* put back what the snapshot had, in memory only: nothing is saved and nothing is deleted on the server */
 function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site',itpx:'itpx'};
   for(const p in snap){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');const d=JSON.parse(snap[p]);
-    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
+    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
     else if(c==='apartments')S.apt[id]=normTrade(id,d);else if(MAP[c])S[MAP[c]][id]=d}}
 function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){RO_SNAP=null;return}if(!RO_PEND){try{RO_SNAP=undoSnap()}catch(e){RO_SNAP=null}}
   viewEl.querySelectorAll('input[data-b],select[data-b],textarea[data-b],[contenteditable="true"]').forEach(x=>{if(x.isContentEditable)x.contentEditable='false';else x.disabled=true});
@@ -8819,6 +8853,221 @@ viewEl.addEventListener('drop',e=>{if(UI.view!=='labour'||!tkHasFiles(e))return;
 viewEl.addEventListener('change',e=>{if(e.target.id==='llog_file'&&e.target.files&&e.target.files[0]){llogImport(e.target.files[0]);e.target.value=''}});
 
 /* ---------- Programme: a simple MS Project-style schedule (tasks, links, Gantt) ---------- */
+/* ---------- Labour break up (its own tab, in every project): cost-to-complete labour forecast by person and month ----------
+   S.lbu = {v:3, crew:[{id,name,grp,night}], s:{contract,toDate,asAt,from,to,hpd,sat,sun,night,rate}, rows:[{id,night,wkd,grp,res,note,from,to,pct}]}
+   Contract hours, job hours to date, the as-at date and the rate left blank follow the project: tendered hours (Project details)
+   + variation hours (Labour & tasks), the labour cost log, and the labour rate in use. Periods are calendar months, up to 36. */
+const LBU_COLORS=['#a8541f','#2f6a5a','#5b6f82','#c98a1a','#7a4fa8','#1f6fb2','#8a3b2a','#4d7a2f'];
+let lbuUid=1;const lbuId=()=>'l'+(lbuUid++).toString(36)+Date.now().toString(36);
+function lbuNorm(d){d=d&&typeof d==='object'?d:{};const s=d.s&&typeof d.s==='object'?d.s:{};const v=(x,def)=>x===undefined||x===null?def:x;
+  return {v:3,crew:(Array.isArray(d.crew)?d.crew:[]).filter(Boolean).map(c=>({id:c.id||lbuId(),name:String(v(c.name,'')),grp:String(v(c.grp,'')),night:!!c.night})),
+    s:{contract:v(s.contract,''),toDate:v(s.toDate,''),asAt:s.asAt||'',from:s.from||'',to:s.to||'',hpd:v(s.hpd,7.6),sat:v(s.sat,0),sun:v(s.sun,0),night:v(s.night,30),rate:v(s.rate,'')},
+    rows:(Array.isArray(d.rows)?d.rows:[]).filter(Boolean).map(r=>({id:r.id||lbuId(),night:!!r.night,wkd:r.wkd!==false,grp:String(v(r.grp,'')),res:String(v(r.res,'')),note:String(v(r.note,'')),
+      from:Math.max(1,+r.from||1),to:Math.max(1,+r.to||1),pct:r.pct===''||r.pct==null?100:(+r.pct||0)}))}}
+function lbuDoc(){if(!S.lbu||!S.lbu.__n){S.lbu=lbuNorm(S.lbu);Object.defineProperty(S.lbu,'__n',{value:1,enumerable:false})}return S.lbu}
+const lbuPd=s=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(String(s||''));return m?new Date(+m[1],+m[2]-1,+(m[3]||1)):null};
+const lbuYmd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const lbuF1=n=>(Math.round((n||0)*10)/10).toLocaleString('en-AU');
+const lbuIsSet=x=>x!==''&&x!=null&&!isNaN(+x);
+/* what the project says: tendered + variation hours, hours to date (labour cost log, else hours spent in tasks), the labour rate */
+function lbuProj(){const c=calc();const N=tenderNums(c);const ends=((S.llog&&S.llog.rows)||[]).map(llogEnd).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+  const vh=Math.max(N.vHrs,0);return {th:N.th,vh,contract:N.th+vh,toDate:N.actAll,toSrc:N.actSrc,asAt:N.actSrc==='from labour cost log'&&ends.length?ends[ends.length-1]:'',rate:c.rate,rateSrc:labourRateSrc(),lFc:c.lFc}}
+function lbuEff(){const D=lbuDoc(),s=D.s,P=lbuProj();
+  const nextMon=iso=>{const d=lbuPd(iso)||new Date();d.setDate(d.getDate()+1);while(d.getDay()!==1)d.setDate(d.getDate()+1);return lbuYmd(d)};
+  const from=s.from||nextMon(P.asAt||todayISO());const fd=lbuPd(from);
+  const end=/^\d{4}-\d{2}-\d{2}$/.test(S.info.endDate||'')&&S.info.endDate>from?S.info.endDate:'';
+  const to=s.to||end||lbuYmd(new Date(fd.getFullYear(),fd.getMonth()+12,0));
+  return {P,contract:lbuIsSet(s.contract)?+s.contract:P.contract,toDate:lbuIsSet(s.toDate)?+s.toDate:P.toDate,asAt:s.asAt||P.asAt,from,to,toDef:end?'end':'12',
+    hpd:+s.hpd||0,sat:+s.sat||0,sun:+s.sun||0,night:+s.night||0,rate:lbuIsSet(s.rate)?+s.rate:P.rate,
+    own:{contract:lbuIsSet(s.contract),toDate:lbuIsSet(s.toDate),asAt:!!s.asAt,rate:lbuIsSet(s.rate),from:!!s.from,to:!!s.to}}}
+/* once anything is entered, the start and end dates are kept, so the months the rows point at don't move as the days go by */
+function lbuPin(){const D=lbuDoc(),E=lbuEff();if(!D.s.from)D.s.from=E.from;if(!D.s.to)D.s.to=E.to}
+function lbuSave(){lbuPin();persist('project/lbu')}
+function lbuPeriods(E){const a=lbuPd(E.from),b=lbuPd(E.to),out=[];if(!a||!b||b<a)return out;
+  let d=new Date(a.getFullYear(),a.getMonth(),1);
+  while(d<=b&&out.length<36){const eom=new Date(d.getFullYear(),d.getMonth()+1,0),lo=a>d?a:d,hi=b<eom?b:eom;
+    let wd=0,sa=0,su=0;for(const x=new Date(lo);x<=hi;x.setDate(x.getDate()+1)){const k=x.getDay();k===0?su++:k===6?sa++:wd++}
+    out.push({p:out.length+1,label:d.toLocaleDateString('en-AU',{month:'short',year:'2-digit'}),range:`${lo.getDate()}–${hi.getDate()}`,wd,sa,su,days:wd+sa+su,weeks:wd/5,wdH:wd*E.hpd,weH:sa*E.sat+su*E.sun});
+    d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  return out}
+function lbuRowHours(r,P,E){const load=r.night?1+E.night/100:1,f=(+r.pct||0)/100*load;const on=p=>r.res.trim()&&p.p>=+r.from&&p.p<=+r.to;
+  const wd=P.map(p=>on(p)?p.wdH*f:0),we=P.map(p=>r.wkd&&on(p)?p.weH*f:0);return {h:wd.map((v,i)=>v+we[i]),we}}
+function lbuCalc(){const D=lbuDoc(),E=lbuEff(),P=lbuPeriods(E);const G=[];D.rows.forEach(r=>{const k=r.grp.trim()||'Ungrouped';if(!G.includes(k))G.push(k)});
+  const per=P.map(()=>0),perWe=P.map(()=>0),byG={};G.forEach(g=>byG[g]=P.map(()=>0));let tot=0,totWe=0;const errs=[],R={};
+  D.rows.forEach((r,ri)=>{const x=lbuRowHours(r,P,E);const t=x.h.reduce((a,b)=>a+b,0),tw=x.we.reduce((a,b)=>a+b,0);tot+=t;totWe+=tw;const g=r.grp.trim()||'Ungrouped';
+    x.h.forEach((v,i)=>{per[i]+=v;perWe[i]+=x.we[i];byG[g][i]+=v});const bad=+r.from>+r.to;R[r.id]={...x,t,tw,bad};
+    if(bad)errs.push(`Row ${ri+1} (${r.res||'no name'}): the start month is after the end month.`);if(!r.res.trim())errs.push(`Row ${ri+1}: choose a name before its hours count.`)});
+  const C=E.contract,Dd=E.toDate,Ft=Dd+tot;const heads=P.map((p,i)=>p.wdH?(per[i]-perWe[i])/p.wdH:0).filter(x=>x>0);
+  return {D,E,P,G,per,perWe,byG,tot,totWe,errs,R,C,Dd,Ft,V:Ft-C,heads}}
+const lbuCol=(g,G)=>LBU_COLORS[G.indexOf(g)%LBU_COLORS.length];
+function lbuReadHtml(K){const {E,C,Dd,Ft,V,tot,totWe,heads}=K;const st=(l,v)=>`<div class="lbu-strip"><span>${l}</span><b class="money">${v}</b></div>`;
+  return `<div class="lbu-lab">Forecast total job hours</div><div class="lbu-big money">${hrs(Ft)}</div>
+  <div class="lbu-var">${C?(V>=0.5?`<span class="neg">${hrs(V)} hrs over contract hours</span>`:V<=-0.5?`<span class="pos">${hrs(-V)} hrs under contract hours</span>`:'On contract hours'):'<span class="hint">Enter contract hours to see the variance</span>'}</div>
+  <div class="lbu-strips">${st('Contract hours (tender + variations)',hrs(C))}${st('Job hours to date',hrs(Dd)+(E.asAt?` <span class="hint">at ${fmtDate(E.asAt)}</span>`:''))}
+    ${st('Forecast hours to complete',hrs(tot))}${st('of which weekend hours',tot?`${hrs(totWe)} (${pct(totWe/tot)})`:'0')}
+    ${st('% of contract hours used to date',C?pct(Dd/C):'—')}${st('Cost of variance at average rate',C&&E.rate?`<span class="${V>0?'neg':'pos'}">${money(V*E.rate).replace(/\.\d\d$/,'')}</span>`:'—')}
+    ${st('Average / peak headcount',heads.length?`${lbuF1(heads.reduce((a,b)=>a+b,0)/heads.length)} / ${lbuF1(Math.max(...heads))}`:'—')}</div>
+  ${E.P.lFc>=0.5?`<p class="hint" style="margin:10px 0 0">For comparison, Labour &amp; tasks forecasts ${hrs(E.P.lFc)} hrs at completion.</p>`:''}`}
+function lbuChartHtml(K){const {P,per,G,byG}=K;const mx=Math.max(1,...per);
+  return `<h3>Forecast hours by month</h3><div class="hint">${P.length?`${P.length} month${P.length>1?'s':''} from ${esc(P[0].label)} to ${esc(P[P.length-1].label)} · peak ${hrs(Math.max(0,...per))} hrs`:'Set a forecast start and end date.'}</div>
+  <div class="lbu-bars" role="img" aria-label="Forecast hours by month">${P.map((p,i)=>`<div class="lbu-bar" style="--h:${(per[i]/mx*100).toFixed(2)}%" title="${esc(p.label)}: ${hrs(per[i])} hrs">${G.map(g=>byG[g][i]?`<span style="height:${(byG[g][i]/mx*100).toFixed(2)}%;background:${lbuCol(g,G)}"></span>`:'').join('')}${per[i]&&P.length<=14?`<div class="v">${hrs(per[i])}</div>`:''}</div>`).join('')}</div>
+  <div class="lbu-xl">${P.map(p=>`<div>${esc(p.label)}</div>`).join('')}</div>
+  <div class="lbu-key">${G.map(g=>`<span><i style="background:${lbuCol(g,G)}"></i>${esc(g)}</span>`).join('')}</div>`}
+function lbuPtabHtml(K){const P=K.P;if(!P.length)return '';
+  const T=P.reduce((a,p)=>{for(const k of ['wd','sa','su','days','weeks','wdH','weH'])a[k]=(a[k]||0)+p[k];return a},{});
+  const row=(lab,f,tot)=>`<tr><td>${lab}</td>${P.map(p=>`<td class="n">${f(p)}</td>`).join('')}<td class="n"><b>${tot}</b></td></tr>`;
+  return `<table class="lbu-ptab"><thead><tr><th>Month</th>${P.map(p=>`<th class="n">P${p.p} ${esc(p.label)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${row('Days',p=>esc(p.range),T.days)}${row('Weekdays',p=>p.wd,T.wd)}${row('Saturdays',p=>p.sa,T.sa)}${row('Sundays',p=>p.su,T.su)}${row('Weeks',p=>lbuF1(p.weeks),lbuF1(T.weeks))}
+    ${row('Weekday hrs / person',p=>lbuF1(p.wdH),lbuF1(T.wdH))}${row('Weekend hrs / person',p=>lbuF1(p.weH),lbuF1(T.weH))}</tbody></table>`}
+function lbuSetMsg(E){const a=lbuPd(E.from),b=lbuPd(E.to);return !a||!b?'Enter a forecast start and end date.':b<a?'The end date is before the start date.':(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1>36?'Only the first 36 months are forecast.':''}
+function lbuSetHtml(K){const {D,E}=K,s=D.s,P=E.P;
+  const use=(k,txt)=>` · <button type="button" class="rowlink" data-act="lbu-unlink" data-v="${k}">use ${txt}</button>`;
+  const numBox=(k,lab,step,ph,src)=>`<label>${lab}<input type="number" id="lbu_s_${k}" data-lbs="${k}" min="0" step="${step}" value="${esc(s[k]??'')}"${ph!=null?` placeholder="${esc(ph)}"`:''}>${src?`<span class="hint lbu-src">${src}</span>`:''}</label>`;
+  const dateBox=(k,lab,val,src)=>`<label>${lab}<input type="date" id="lbu_s_${k}" data-lbs="${k}" value="${esc(val||'')}">${src?`<span class="hint lbu-src">${src}</span>`:''}</label>`;
+  return `<div class="form lbu-form">
+    ${numBox('contract','Contract hours (tender + variations)',1,hrs(P.contract).replace(/,/g,''),E.own.contract?`Typed in${use('contract',`the project’s ${hrs(P.contract)}`)}`:`From the project: ${hrs(P.th)} tendered (<button type="button" class="rowlink" data-act="nav" data-v="details">Project details</button>)${P.vh>=0.5?` + ${hrs(P.vh)} variation hrs (Labour &amp; tasks)`:''}`)}
+    ${numBox('toDate','Job hours to date',1,hrs(P.toDate).replace(/,/g,''),E.own.toDate?`Typed in${use('toDate',`the project’s ${hrs(P.toDate)}`)}`:`From the project, ${esc(P.toSrc)}`)}
+    ${dateBox('asAt','Actual hours as at',E.asAt,E.own.asAt?`Typed in${P.asAt?use('asAt',fmtDate(P.asAt)):''}`:P.asAt?'Last week in the labour cost log':'')}
+    ${dateBox('from','Forecast start date',E.from,E.own.from?'':'The Monday after the hours to date')}
+    ${dateBox('to','Forecast end date',E.to,E.own.to?'':E.toDef==='end'?'The project end date (Project details)':'12 months on: set the end date')}
+    ${numBox('hpd','Weekday hours per day (Mon–Fri)',0.1,null,'')}${numBox('sat','Saturday hours per day',0.1,null,'')}${numBox('sun','Sunday hours per day',0.1,null,'')}
+    ${numBox('night','Night shift loading %',1,null,'')}
+    ${numBox('rate','Average job rate $/hr',0.01,P.rate.toFixed(2),E.own.rate?`Typed in${use('rate',`$${P.rate.toFixed(2)}/hr`)}`:`From the project: ${esc(P.rateSrc.toLowerCase())}`)}
+  </div>
+  <p class="hint" style="margin:14px 0 0">Months, weeks and days come from the start and end dates (one period per calendar month, up to 36). Weeks = weekdays ÷ 5. Saturday and Sunday hours are added to each row’s forecast hours; untick Weekends on a row to leave them out. Night shift rows get the loading on top.</p>
+  <div class="tw" style="margin-top:10px" id="lbu_ptab">${lbuPtabHtml(K)}</div><div class="hint neg" id="lbu_setmsg">${lbuSetMsg(E)}</div>`}
+function lbuCrewHtml(K){const D=K.D;const groups=[...new Set([...D.crew.map(c=>c.grp.trim()),...D.rows.map(r=>r.grp.trim())].filter(Boolean))];
+  return `<div class="sec-head"><p class="hint" style="max-width:640px;margin:0">The names you choose from in the forecast. Load an Excel or CSV file with a Name column and, if you have them, Group (or Trade / Role) and Night columns. Names already in the list are skipped.</p>
+    <div class="toolbar"><label class="btn primary" for="lbu_file" tabindex="0">Load from Excel / CSV</label><input type="file" id="lbu_file" data-lbufile accept=".xlsx,.xlsm,.xls,.csv,.txt" hidden>
+      <button class="btn ghost" data-act="lbu-paste-open">Paste list</button><button class="btn ghost" data-act="lbu-crew-add">Add name</button><button class="btn ghost" data-act="lbu-crew-all" ${D.crew.length?'':'disabled'}>Add all to forecast</button></div></div>
+  ${UI.lbuPaste?`<div class="lbu-paste"><textarea id="lbu_paste" rows="5" placeholder="Paste from Excel: one person per line, Name then Group (tab or comma separated)">${esc(UI.lbuPasteTxt||'')}</textarea><div class="toolbar"><button class="btn primary" data-act="lbu-paste-go">Add these names</button><button class="btn ghost" data-act="lbu-paste-x">Cancel</button></div></div>`:''}
+  ${UI.lbuMsg?`<div class="hint ${UI.lbuMsg.err?'neg':'pos'} lbu-msg" id="lbu_crewmsg">${esc(UI.lbuMsg.t)}</div>`:''}
+  ${D.crew.length?`<div class="tw"><table class="lbu-crew"><thead><tr><th>Name</th><th>Group / trade</th><th>Night</th><th>In forecast</th><th></th></tr></thead><tbody>${D.crew.map(c=>{const n=c.name?D.rows.filter(r=>r.res===c.name).length:0;
+    return `<tr data-lbcid="${c.id}"><td><input id="lbu_c_${c.id}_name" data-lbc="name" value="${esc(c.name)}" aria-label="Name"></td><td><input id="lbu_c_${c.id}_grp" data-lbc="grp" list="lbu_grps" value="${esc(c.grp)}" aria-label="Group"></td>
+      <td><input type="checkbox" id="lbu_c_${c.id}_night" data-lbc="night" ${c.night?'checked':''} aria-label="Night shift by default"></td><td class="hint">${n?n+' row'+(n>1?'s':''):'—'}</td>
+      <td class="lbu-acts"><button class="btn ghost" data-act="lbu-crew-fc" data-v="${c.id}" ${c.name.trim()?'':'disabled'}>+ Forecast</button> <button class="btn ghost" data-act="lbu-crew-del" data-v="${c.id}" aria-label="Remove ${esc(c.name||'this name')} from the crew list" title="Remove from the crew list">✕</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="hint">No names yet. Load a file, paste a list or add names one at a time.</p>'}
+  <datalist id="lbu_grps">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
+function lbuRowCells(K,r){const x=K.R[r.id]||{h:[],we:[],t:0,tw:0};const wkDays=(K.E.sat?1:0)+(K.E.sun?1:0);
+  return {dpw:r.res.trim()?lbuF1((+r.pct||0)/100*(5+(r.wkd?wkDays:0))):'',tot:hrs(x.t),we:x.tw?hrs(x.tw):'–',p:x.h.map(v=>v?hrs(v):'–')}}
+function lbuFootHtml(K){const {P,per,perWe,tot,totWe,C}=K;const F=(lab,v,cells,cls='')=>`<tr class="${cls}"><td colspan="2"></td><td class="lbu-fl">${lab}</td><td colspan="6"></td><td class="n">${v}</td><td></td>${cells.map(x=>`<td class="n">${x}</td>`).join('')}<td></td></tr>`;
+  return F('Total forecast hours',hrs(tot),per.map(hrs))+F('of which weekend hours',hrs(totWe),perWe.map(v=>v?hrs(v):'–'),'hint')+F('Weekday hours per person','',P.map(p=>lbuF1(p.wdH)),'hint')
+    +F('% of contract hours',C?pct(tot/C):'–',per.map(v=>C?pct(v/C):'–'),'hint')+F('Headcount (full-time equivalent)','',P.map((p,i)=>p.wdH?lbuF1((per[i]-perWe[i])/p.wdH):'–'),'hint')}
+function lbuTableHtml(K){const {D,P}=K;
+  const opts=v=>P.map(p=>`<option value="${p.p}"${+v===p.p?' selected':''}>${p.p} · ${esc(p.label)}</option>`).join('')+(+v>P.length?`<option value="${+v}" selected>${+v} · past the end date</option>`:'');
+  const gs=[];D.crew.forEach(c=>{const k=c.grp.trim()||'Ungrouped';if(!gs.includes(k))gs.push(k)});
+  const names=r=>`<option value="">Choose a name…</option>${r.res&&!D.crew.some(c=>c.name===r.res)?`<option selected>${esc(r.res)}</option>`:''}${gs.map(g=>`<optgroup label="${esc(g)}">${D.crew.filter(c=>(c.grp.trim()||'Ungrouped')===g&&c.name.trim()).map(c=>`<option${c.name===r.res?' selected':''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}`;
+  const head=`<thead><tr><th>Night</th><th>Weekends<br><input type="checkbox" id="lbu_wkall" aria-label="Weekends for every row"${D.rows.length&&D.rows.every(r=>r.wkd)?' checked':''}></th><th>Labour resource</th><th>Group</th><th>Comment</th><th>Start</th><th>End</th><th class="n">% on site</th><th class="n">Days/wk</th><th class="n">Forecast hrs</th><th class="n">Weekend hrs</th>${P.map(p=>`<th class="n">P${p.p}<br>${esc(p.label)}</th>`).join('')}<th></th></tr></thead>`;
+  const body=D.rows.map(r=>{const X=lbuRowCells(K,r);const id=r.id;return `<tr data-lbrid="${id}" class="${K.R[id]&&K.R[id].bad?'lbu-err':''}">
+    <td><input type="checkbox" id="lbu_r_${id}_night" data-lbr="night"${r.night?' checked':''} aria-label="Night shift"></td>
+    <td><input type="checkbox" id="lbu_r_${id}_wkd" data-lbr="wkd"${r.wkd?' checked':''} aria-label="Works weekends"></td>
+    <td><select id="lbu_r_${id}_res" data-lbr="res" class="lbu-w3" aria-label="Labour resource">${names(r)}</select></td>
+    <td><input id="lbu_r_${id}_grp" data-lbr="grp" class="lbu-w2" list="lbu_grps" value="${esc(r.grp)}" aria-label="Group"></td>
+    <td><input id="lbu_r_${id}_note" data-lbr="note" class="lbu-w4" value="${esc(r.note)}" aria-label="Comment"></td>
+    <td><select id="lbu_r_${id}_from" data-lbr="from" class="lbu-w5" aria-label="Start month">${opts(r.from)}</select></td>
+    <td><select id="lbu_r_${id}_to" data-lbr="to" class="lbu-w5" aria-label="End month">${opts(r.to)}</select></td>
+    <td class="n"><input type="number" id="lbu_r_${id}_pct" data-lbr="pct" class="lbu-w6" min="0" max="200" step="5" value="${esc(r.pct)}" aria-label="Percent of time on site"></td>
+    <td class="n" data-lc="dpw">${X.dpw}</td><td class="n" data-lc="tot"><b>${X.tot}</b></td><td class="n hint" data-lc="we">${X.we}</td>
+    ${X.p.map((v,i)=>`<td class="n${v==='–'?' lbu-z':''}" data-lc="p${i}">${v}</td>`).join('')}
+    <td class="lbu-acts"><button class="btn ghost" data-act="lbu-row-dup" data-v="${id}" title="Duplicate row" aria-label="Duplicate row">⧉</button> <button class="btn ghost" data-act="lbu-row-del" data-v="${id}" title="Delete row" aria-label="Delete row">✕</button></td></tr>`}).join('');
+  return `<table class="lbu-tbl" id="lbu_tbl">${head}<tbody>${body||`<tr><td colspan="${12+P.length}" class="hint">No forecast rows yet. Press <b>Add row</b>, or <b>+ Forecast</b> / <b>Add all to forecast</b> in the crew list.</td></tr>`}</tbody><tfoot id="lbu_foot">${lbuFootHtml(K)}</tfoot></table>`}
+function lbuGroupsHtml(K){const {D,G,byG,tot}=K;return G.length?G.map(g=>{const t=byG[g].reduce((a,b)=>a+b,0),n=D.rows.filter(r=>(r.grp.trim()||'Ungrouped')===g&&r.res.trim()).length;
+  return `<div class="lbu-g" style="--c:${lbuCol(g,G)}"><div class="n">${esc(g)}</div><div class="h money">${hrs(t)}</div><div class="hint">${n} row${n===1?'':'s'} · ${tot?pct(t/tot):'–'} of forecast</div></div>`}).join(''):'<p class="hint">No forecast rows yet.</p>'}
+V.lbu=()=>{const K=lbuCalc();const so=!UI.lbuShut||!UI.lbuShut.set,co=!UI.lbuShut||!UI.lbuShut.crew;
+  return `<div class="stack lbu">${head('Labour break up',`Cost-to-complete labour forecast${S.info.job?' for '+esc(S.info.job):''}. Load your crew, pick names for each row with a start and end month and the % of time on site, and the hours spread across the months against the contract hours.`,
+    `<div class="toolbar"><button class="btn ghost" data-act="lbu-copy" title="Copy the settings, months and forecast rows, ready to paste into Excel">Copy for Excel</button></div>`)}
+  ${UI.lbuCopy!=null?`<div class="panel lbu-copybox"><p class="hint" style="margin:0 0 8px">Copying was blocked here. Select the text below, copy it, then paste it into Excel.</p><textarea id="lbu_copytxt" rows="8" readonly>${esc(UI.lbuCopy)}</textarea><div class="toolbar"><button class="btn ghost" data-act="lbu-copy-x">Close</button></div></div>`:''}
+  <div class="lbu-top"><div class="panel lbu-read" id="lbu_read">${lbuReadHtml(K)}</div><div class="panel lbu-chart" id="lbu_chart">${lbuChartHtml(K)}</div></div>
+  <details class="panel lbu-det" data-lbudet="set"${so?' open':''}><summary><h3>Project settings</h3></summary>${lbuSetHtml(K)}</details>
+  <details class="panel lbu-det" data-lbudet="crew"${co?' open':''}><summary><h3>Crew list <span class="hint">${K.D.crew.length?K.D.crew.length+' name'+(K.D.crew.length>1?'s':''):''}</span></h3></summary>${lbuCrewHtml(K)}</details>
+  <div class="panel"><div class="sec-head"><div><h3>Labour forecast</h3><p class="hint" style="margin:2px 0 0">One row per person (or crew). Hours = working days in each month × hours per day × % on site, plus weekend hours, plus the night loading on night rows.</p></div>
+    <div class="toolbar"><button class="btn primary" data-act="lbu-add">Add row</button><button class="btn ${UI.lbuClear&&Date.now()-UI.lbuClear<4000?'armed':'ghost'}" data-act="lbu-clear" ${K.D.rows.length?'':'disabled'}>${UI.lbuClear&&Date.now()-UI.lbuClear<4000?'Press again to clear all forecast rows':'Clear'}</button></div></div>
+    <div class="tw" style="margin-top:10px">${lbuTableHtml(K)}</div><div class="hint neg" id="lbu_msg" style="margin-top:6px">${esc(K.errs.join(' '))}</div></div>
+  <div class="panel"><h3 style="margin:0 0 12px">Hours by group</h3><div class="lbu-groups" id="lbu_groups">${lbuGroupsHtml(K)}</div></div>
+  </div>`};
+/* typing updates the figures in place; the boxes themselves are left alone */
+function lbuLive(){if(UI.view!=='lbu')return;const K=lbuCalc();const set=(id,h)=>{const el=document.getElementById(id);if(el)el.innerHTML=h};
+  set('lbu_read',lbuReadHtml(K));set('lbu_chart',lbuChartHtml(K));set('lbu_groups',lbuGroupsHtml(K));set('lbu_ptab',lbuPtabHtml(K));set('lbu_foot',lbuFootHtml(K));
+  const m=document.getElementById('lbu_msg');if(m)m.textContent=K.errs.join(' ');const sm=document.getElementById('lbu_setmsg');if(sm)sm.textContent=lbuSetMsg(K.E);
+  for(const r of K.D.rows){const tr=document.querySelector(`#lbu_tbl tr[data-lbrid="${r.id}"]`);if(!tr)continue;const X=lbuRowCells(K,r);tr.classList.toggle('lbu-err',!!(K.R[r.id]&&K.R[r.id].bad));
+    const c=k=>tr.querySelector(`[data-lc="${k}"]`);if(c('dpw'))c('dpw').textContent=X.dpw;if(c('tot'))c('tot').innerHTML=`<b>${X.tot}</b>`;if(c('we'))c('we').textContent=X.we;
+    X.p.forEach((v,i)=>{const td=c('p'+i);if(td){td.textContent=v;td.classList.toggle('lbu-z',v==='–')}})}}
+function lbuMsg(t,err){UI.lbuMsg={t,err:!!err};clearTimeout(lbuMsg.t);lbuMsg.t=setTimeout(()=>{if(UI.lbuMsg&&UI.lbuMsg.t===t){UI.lbuMsg=null;if(UI.view==='lbu'){const el=document.getElementById('lbu_crewmsg');if(el)el.remove()}}},6000)}
+/* rows from a sheet: find the Name / Group / Night columns, or take Name, Group */
+function lbuImportRows(rows){const D=lbuDoc();rows=rows.map(r=>(r||[]).map(v=>String(v??'').trim())).filter(r=>r.some(Boolean));
+  if(!rows.length){lbuMsg('No names found.',1);render();return}
+  const NAME=/^(full\s*)?name|resource|employee|worker|person/i,FIRST=/^(first|given)\s*name|^first$/i;const hi=rows.slice(0,10).findIndex(r=>r.some(v=>NAME.test(v)||FIRST.test(v)));
+  let ni=0,gi=1,xi=-1,body=rows;
+  if(hi>=0){const h=rows[hi];ni=h.findIndex(v=>NAME.test(v));const fn=h.findIndex(v=>FIRST.test(v)),ln=h.findIndex(v=>/^(last|sur|family)/i.test(v));
+    gi=h.findIndex(v=>/group|trade|role|class|type|position|category|crew/i.test(v));xi=h.findIndex(v=>/night/i.test(v));body=rows.slice(hi+1);
+    if(fn>=0&&ln>=0&&(ni<0||ni===fn)){body=body.map(r=>{const c=[...r];c[fn]=((r[fn]||'')+' '+(r[ln]||'')).trim();return c});ni=fn}}
+  undoRecord();let added=0,skip=0;
+  body.forEach(r=>{const name=(r[ni]||'').trim();if(!name)return;if(D.crew.some(c=>c.name.toLowerCase()===name.toLowerCase())){skip++;return}
+    D.crew.push({id:lbuId(),name,grp:gi>=0?(r[gi]||''):'',night:xi>=0&&/^(y|yes|true|1|x|night)$/i.test(r[xi]||'')});added++});
+  if(added)lbuSave();lbuMsg(`${added} name${added===1?'':'s'} added${skip?`, ${skip} already in the list`:''}.`,!added&&!skip);render()}
+function lbuCsv(l,d){const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}else if(ch==='"')q=true;else if(ch===d){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o}
+async function lbuReadFile(f){
+  try{
+    if(/\.(csv|txt)$/i.test(f.name)){const t=await f.text();lbuImportRows(t.split(/\r?\n/).map(l=>lbuCsv(l,l.includes('\t')?'\t':',')));return}
+    if(/\.xls$/i.test(f.name)){lbuMsg('That’s an old-style .xls file. Save it as .xlsx or CSV in Excel, or use Paste list.',1);render();return}
+    lbuMsg('Reading '+f.name+'…');render();
+    if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());
+    const cell=v=>v==null?'':v instanceof Date?lbuYmd(v):typeof v==='object'?(v.richText?v.richText.map(t=>t.text).join(''):v.text!=null?String(v.text):v.result!=null?String(v.result):''):String(v);
+    let best=null;wb.eachSheet(ws=>{const R=[];ws.eachRow({includeEmpty:false},row=>{const a=[];row.eachCell({includeEmpty:true},(c,i)=>{a[i-1]=cell(c.value)});R.push(Array.from(a,x=>x??''))});
+      const sc=R.slice(0,10).some(x=>x.some(v=>/name|resource|employee/i.test(String(v))))?2:R.length?1:0;if(!best||sc>best.sc)best={sc,R}});
+    lbuImportRows(best?best.R:[]);
+  }catch(err){console.error(err);lbuMsg('Could not read that file. Try saving it as CSV, or use Paste list.',1);render()}}
+function lbuTsv(){const K=lbuCalc(),{E,P,per,perWe,tot,totWe}=K,R=Math.round,q=v=>{v=String(v??'');return /[",\t\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const L=[];
+  L.push(['Job',S.info.job||''],['Forecast start',E.from],['Forecast end',E.to],['Weekday hrs/day',E.hpd],['Saturday hrs/day',E.sat],['Sunday hrs/day',E.sun],['Night shift loading %',E.night],['Average job rate $/hr',R(E.rate*100)/100],
+    ['Contract hours',R(E.contract)],['Job hours to date',R(E.toDate)],['Actual hours as at',E.asAt],['Forecast hours to complete',R(tot)],['of which weekend hours',R(totWe)],['Forecast total job hours',R(E.toDate+tot)],['Hours over (+) / under (-)',R(E.toDate+tot-E.contract)],[]);
+  const pad=['','','','','','','',''];
+  L.push([...pad.slice(1),'Month',...P.map(p=>`P${p.p} ${p.label}`)],[...pad.slice(1),'Weekdays',...P.map(p=>p.wd)],[...pad.slice(1),'Saturdays',...P.map(p=>p.sa)],[...pad.slice(1),'Sundays',...P.map(p=>p.su)],[...pad.slice(1),'Weeks',...P.map(p=>R(p.weeks*10)/10)],[]);
+  L.push(['Night shift','Weekends','Labour resource','Group','Comment','Start month','End month','% on site','Forecast hours',...P.map(p=>`P${p.p} ${p.label}`)]);
+  K.D.rows.forEach(r=>{const x=K.R[r.id];L.push([r.night?'Yes':'No',r.wkd?'Yes':'No',r.res,r.grp,r.note,r.from,r.to,r.pct,R(x.t),...x.h.map(R)])});
+  L.push(['','','Total','','','','','',R(tot),...per.map(R)],['','','of which weekend','','','','','',R(totWe),...perWe.map(R)]);
+  return L.map(r=>r.map(q).join('\t')).join('\n')}
+/* leaving a box redraws the tab; when that happens because something else is being clicked, the redraw waits for the click to land */
+let lbuPtr=false,lbuPend=false;document.addEventListener('pointerdown',()=>{lbuPtr=true},true);
+document.addEventListener('pointerup',()=>{setTimeout(()=>{lbuPtr=false;if(lbuPend){lbuPend=false;if(UI.view==='lbu')render()}},0)},true);
+function lbuRender(){if(lbuPtr){lbuPend=true;return}render()}
+viewEl.addEventListener('toggle',e=>{const d=e.target;if(UI.view!=='lbu'||!d.dataset||!d.dataset.lbudet)return;UI.lbuShut=UI.lbuShut||{};UI.lbuShut[d.dataset.lbudet]=!d.open},true);
+viewEl.addEventListener('focusin',e=>{if(UI.view!=='lbu')return;const t=e.target;if(t.dataset&&(t.dataset.lbs!==undefined||t.dataset.lbc!==undefined||t.dataset.lbr!==undefined))undoRecord()});
+viewEl.addEventListener('input',e=>{if(UI.view!=='lbu')return;const t=e.target;if(!t.dataset)return;const D=lbuDoc();
+  if(t.id==='lbu_paste'){UI.lbuPasteTxt=t.value;return}
+  if(t.dataset.lbs!==undefined){if(t.type==='date')return;const k=t.dataset.lbs;D.s[k]=t.value===''?'':+t.value;lbuSave();lbuLive();return}
+  if(t.dataset.lbc!==undefined){if(t.type==='checkbox')return;const tr=t.closest('tr');const c=tr&&D.crew.find(x=>x.id===tr.dataset.lbcid);if(!c)return;const f=t.dataset.lbc,old=c.name;c[f]=t.value;
+    /* forecast rows keep in step with the crew list */
+    if(old.trim())D.rows.forEach(r=>{if(r.res===old){if(f==='name')r.res=c.name;if(f==='grp')r.grp=c.grp}});lbuSave();lbuLive();return}
+  if(t.dataset.lbr!==undefined){if(t.type==='checkbox'||t.tagName==='SELECT')return;const tr=t.closest('tr');const r=tr&&D.rows.find(x=>x.id===tr.dataset.lbrid);if(!r)return;const f=t.dataset.lbr;
+    r[f]=f==='pct'?(t.value===''?0:+t.value):t.value;lbuSave();lbuLive();return}});
+viewEl.addEventListener('change',e=>{if(UI.view!=='lbu')return;const t=e.target;if(!t.dataset)return;const D=lbuDoc();
+  if(t.dataset.lbufile!==undefined){const f=t.files&&t.files[0];t.value='';if(f)lbuReadFile(f);return}
+  if(t.id==='lbu_wkall'){undoRecord();D.rows.forEach(r=>r.wkd=t.checked);lbuSave();render();return}
+  if(t.dataset.lbs!==undefined){const k=t.dataset.lbs;if(t.type==='date'){undoRecord();D.s[k]=t.value||'';if(k==='from'||k==='to'){lbuPin();const n=lbuPeriods(lbuEff()).length;if(n)D.rows.forEach(r=>{r.from=Math.min(+r.from,n);r.to=Math.min(+r.to,n)})}lbuSave()}lbuRender();return}
+  if(t.dataset.lbc!==undefined){const tr=t.closest('tr');const c=tr&&D.crew.find(x=>x.id===tr.dataset.lbcid);if(c&&t.type==='checkbox'){undoRecord();c.night=t.checked;lbuSave()}lbuRender();return}
+  if(t.dataset.lbr!==undefined){const tr=t.closest('tr');const r=tr&&D.rows.find(x=>x.id===tr.dataset.lbrid);if(!r)return;const f=t.dataset.lbr;
+    if(t.type==='checkbox'||t.tagName==='SELECT'){undoRecord();if(t.type==='checkbox')r[f]=t.checked;else if(f==='from'||f==='to')r[f]=+t.value;
+      else if(f==='res'){r.res=t.value;const c=D.crew.find(c=>c.name===r.res);if(c){r.grp=c.grp;r.night=!!c.night}}lbuSave()}lbuRender();return}});
+document.addEventListener('keydown',e=>{const l=e.target.closest&&e.target.closest('label[for="lbu_file"]');if(l&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const f=document.getElementById('lbu_file');if(f)f.click()}});
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-act^="lbu-"]');if(!b||UI.view!=='lbu')return;e.preventDefault();const D=lbuDoc();const a=b.dataset.act,v=b.dataset.v;
+  const nP=()=>Math.max(1,lbuPeriods(lbuEff()).length);const addFor=c=>D.rows.push({id:lbuId(),night:!!c.night,wkd:true,grp:c.grp,res:c.name,note:'',from:1,to:nP(),pct:100});
+  const focus=sel=>setTimeout(()=>{const el=document.querySelector(sel);if(el)el.focus()},30);
+  if(a==='lbu-add'){lbuPin();D.rows.push({id:lbuId(),night:false,wkd:true,grp:'',res:'',note:'',from:1,to:nP(),pct:100});lbuSave();render();focus('#lbu_tbl tbody tr:last-child select[data-lbr="res"]');return}
+  if(a==='lbu-clear'){if(!(UI.lbuClear&&Date.now()-UI.lbuClear<4000)){UI.lbuClear=Date.now();render();setTimeout(()=>{if(UI.lbuClear&&Date.now()-UI.lbuClear>=4000){UI.lbuClear=0;if(UI.view==='lbu')render()}},4100);return}
+    UI.lbuClear=0;D.rows=[];lbuSave();render();return}
+  if(a==='lbu-row-del'||a==='lbu-row-dup'){const i=D.rows.findIndex(x=>x.id===v);if(i<0)return;if(a==='lbu-row-del')D.rows.splice(i,1);else D.rows.splice(i+1,0,{...D.rows[i],id:lbuId()});lbuSave();render();return}
+  if(a==='lbu-crew-add'){const c={id:lbuId(),name:'',grp:'',night:false};D.crew.push(c);lbuSave();render();focus('#lbu_c_'+c.id+'_name');return}
+  if(a==='lbu-crew-del'){D.crew=D.crew.filter(x=>x.id!==v);lbuSave();render();return}
+  if(a==='lbu-crew-fc'){const c=D.crew.find(x=>x.id===v);if(!c||!c.name.trim())return;lbuPin();addFor(c);lbuSave();lbuMsg(`${c.name} added to the forecast.`);render();return}
+  if(a==='lbu-crew-all'){const add=D.crew.filter(c=>c.name.trim()&&!D.rows.some(r=>r.res===c.name));if(!add.length){lbuMsg('Everyone in the crew list is already in the forecast.');render();return}
+    lbuPin();add.forEach(addFor);lbuSave();lbuMsg(`${add.length} ${add.length>1?'people':'person'} added to the forecast for the full time at 100%.`);render();return}
+  if(a==='lbu-paste-open'){UI.lbuPaste=true;render();focus('#lbu_paste');return}
+  if(a==='lbu-paste-x'){UI.lbuPaste=false;UI.lbuPasteTxt='';render();return}
+  if(a==='lbu-paste-go'){const ta=document.getElementById('lbu_paste');const txt=ta?ta.value:UI.lbuPasteTxt||'';UI.lbuPaste=false;UI.lbuPasteTxt='';lbuImportRows(txt.split(/\r?\n/).map(l=>l.split(l.includes('\t')?'\t':',')));return}
+  if(a==='lbu-unlink'){if(v in D.s){D.s[v]='';lbuSave();render()}return}
+  if(a==='lbu-copy-x'){UI.lbuCopy=null;render();return}
+  if(a==='lbu-copy'){const txt=lbuTsv();try{await navigator.clipboard.writeText(txt);b.textContent='Copied: paste into Excel';setTimeout(()=>{if(b.isConnected)b.textContent='Copy for Excel'},2500)}catch(err){UI.lbuCopy=txt;render();focus('#lbu_copytxt')}return}
+});
+
 /* S.prog = {start, days:[working weekdays 0=Sun..6=Sat], hol:[ISO], base:bool, tasks:[{id,name,lvl,dur,cs,pred:[{id,t,lag}],pct,res,bs,bf}]} */
 function gtMigrate(P){for(const t of P.tasks||[]){if(t.bud===undefined&&t.hrs!=null&&t.hrs!==''&&t.src)t.bud=num(t.hrs);if(t.crew===undefined&&t.src){const m=String(t.res||'').match(/^(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)h$/);if(m){t.crew=+m[1];t.res=''}}}return P}
 function progDoc(){const P=S.prog=S.prog||{};if(!Array.isArray(P.tasks))P.tasks=[];if(!P._mig){gtMigrate(P);Object.defineProperty(P,'_mig',{value:1,enumerable:false})}if(!Array.isArray(P.days))P.days=[1,2,3,4,5];if(!Array.isArray(P.hol))P.hol=[];if(!P.start)P.start='';return P}
@@ -10125,7 +10374,7 @@ delete src.sec;tgt.subs.push(src);const tto=M.to||M.t;S.tasks[M.t]=d;S.tasks[tto
 /* ---------- undo / redo ---------- */
 const UNDO={stack:[],redo:[],burstKey:null,burstAt:0};
 function undoSnap(){const o={};const add=(p,d)=>{if(d!==undefined&&d!==null)o[p]=JSON.stringify(d)};
-  add('project/info',S.info);add('project/invcheck',S.invchk);add('project/cashflow',S.cash);add('project/crew',S.crew);add('project/labourlog',S.llog);add('project/claim',S.claim);add('project/programme',S.prog);
+  add('project/info',S.info);add('project/invcheck',S.invchk);add('project/cashflow',S.cash);add('project/crew',S.crew);add('project/labourlog',S.llog);add('project/claim',S.claim);add('project/programme',S.prog);add('project/lbu',S.lbu);
   for(const [c,m] of [['variations',S.vars],['orders',S.orders],['procurement',S.procs],['msod',S.msods],['tasks',S.tasks],['apartments',S.apt],['drawings',S.dwgs],['site',S.site],['itpx',S.itpx||{}]])for(const k in m)add(c+'/'+k,m[k]);
   return o}
 const snapKey=o=>Object.keys(o).sort().map(k=>k+'='+o[k]).join('\n');
@@ -10138,7 +10387,7 @@ function undoRestore(snap){setTimeout(pcvNotify,0);
   for(const p of paths){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');
     if(snap[p]===undefined){if(MAP[c]){delete S[MAP[c]][id];removeDoc(p)}else if(p==='project/claim'){S.claim=null}continue}
     const d=JSON.parse(snap[p]);deleted.delete(p);
-    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
+    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
     else if(c==='apartments'){S.apt[id]=normTrade(id,d);structDirty.add(id);exists.delete(p)}
     else S[MAP[c]][id]=d;
     persist(p)}
@@ -11024,7 +11273,7 @@ let unsubs=[];let PROJ_OK='';const WAITP=new Set();
 function projLoaded(){PROJ_OK=PID;if(!WAITP.size)return;const L=[...WAITP];WAITP.clear();for(const p of L){if(exists.has(p)){console.warn('Not saved: '+p+' was changed before the job had loaded; the saved version is kept');if(latest[p]!==undefined&&!isDirty(p))applyDoc(p,clone(latest[p]))}else persist(p)}scheduleRender()}
 const projReady=()=>PROJ_OK===PID;
 async function projWaitReady(ms){const t0=Date.now();while(!projReady()){if(Date.now()-t0>ms)return false;await new Promise(r=>setTimeout(r,250))}return true}
-function blankState(){Object.assign(S,{pcview:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
+function blankState(){Object.assign(S,{pcview:null,lbu:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
