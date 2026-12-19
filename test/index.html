@@ -1133,6 +1133,10 @@ label.dr-up{cursor:pointer}label.dr-up[aria-disabled="true"]{opacity:.6;pointer-
 .exc-more{margin:8px 16px 12px}.exc-done>summary{cursor:pointer}.exc-done .exc-row{padding-left:0;padding-right:0}
 .opo-cred{margin:0 0 10px}
 @media (max-width:640px){.exc-row{flex-direction:column;align-items:stretch}.exc-acts{justify-content:flex-start}}
+.cc-t td,.cc-t th{vertical-align:top}.cc-t .cur{max-width:120px;margin-left:auto}.cc-t td.money{white-space:nowrap}.cc-t th{white-space:normal;vertical-align:bottom}.cc-t th.n{min-width:92px}.cc-t td:nth-child(2){min-width:200px}.cc-t .cc-allow input{padding:3px 6px;min-height:28px}.cc-parts{white-space:normal;max-width:220px;margin-left:auto}.cc-t tr.cc-none td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.cc-d2d{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.cc-d2d-opts{display:grid;gap:6px;margin-top:6px}.cc-d2d-opts label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cc-pw{display:inline-flex;width:130px}.cc-dup{margin-top:6px}.ordsec-cc{margin-left:10px;display:inline-block;vertical-align:middle}.ordsec-cc select,.ord-secpick .cc-pick{max-width:220px}
+.wip-t td:first-child{white-space:normal;min-width:220px}.wip-t tr.wip-ou td{font-weight:600}.wip-codes{margin-top:10px}.wip-codes summary{cursor:pointer}
 </style>
 
 <div class="app">
@@ -1234,7 +1238,7 @@ const inp=(b,val,o={})=>`<input class="f${o.num?' num':''}" id="${esc(b.replace(
 const sel=(b,val,opts,o={})=>`<select class="f${o.cls?' '+o.cls:''}" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(o.label||'')}">${opts.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(t)}</option>`}).join('')}</select>`;
 
 /* ---------- state ---------- */
-const S={pcview:null,lbu:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null};
+const S={pcview:null,lbu:null,wip:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null};
 let UI_PDFLAB=false;try{UI_PDFLAB=localStorage.getItem('ox_pdfhidelab')==='1'}catch(e){}
 const UI={view:'overview',bld:'E',level:'all',q:'',task:'t01',open:{},armed:null,bulkStage:'',bulkPct:'100',setup:false,pdfHideLab:UI_PDFLAB,pdfHideRate:(()=>{try{return localStorage.getItem('ox_pdfhiderate')==='1'}catch(e){return false}})()};
 const crewRows=()=>S.crew.rows||CREW_DEFAULT;
@@ -1302,7 +1306,7 @@ function dataFor(p){
   const [c,id]=p.split('/');
   if(c==='projects')return PROJ[id];
   if(c==='company')return COMPANY[id];
-  if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='pcview')return S.pcview;if(id==='programme')return S.prog;if(id==='lbu')return S.lbu;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
+  if(c==='project'){if(id==='invcheck')return S.invchk;if(id==='pcview')return S.pcview;if(id==='programme')return S.prog;if(id==='lbu')return S.lbu;if(id==='wip')return S.wip;if(id==='labourlog')return S.llog;if(id==='claim')return claimDoc();if(id==='info')return S.info;if(id==='cashflow')return S.cash;if(id==='crew')return {rows:crewRows()}}
   if(c==='variations')return S.vars[id];if(c==='orders')return S.orders[id];if(c==='procurement')return S.procs[id];if(c==='msod')return S.msods[id];if(c==='drawings')return S.dwgs[id];if(c==='estimates')return S.ests[id];if(c==='site')return S.site[id];if(c==='notes')return S.notes[id];if(c==='itpx')return S.itpx[id];if(c==='dwgreg')return S.dreg[id];
   if(c==='tasks')return taskDoc(id);
 }
@@ -1345,7 +1349,7 @@ async function removeDoc(p){
 function applyDoc(p,data){
   const [c,id]=p.split('/');const d=clone(data);
   if((c==='project'&&(id==='claim'||id==='pcview'))||c==='tasks'||c==='apartments')setTimeout(pcvNotify,0);
-  if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='labourlog')S.llog={rows:Array.isArray(d.rows)?d.rows:[]};else if(id==='claim')S.claim=normClaim(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash={start:d.start||'',m:d.m||{}};else if(id==='crew')S.crew={rows:d.rows||null}}
+  if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='wip')S.wip=d&&typeof d==='object'?d:null;else if(id==='labourlog')S.llog={rows:Array.isArray(d.rows)?d.rows:[]};else if(id==='claim')S.claim=normClaim(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash={start:d.start||'',m:d.m||{}};else if(id==='crew')S.crew={rows:d.rows||null}}
   else if(c==='apartments'){S.apt[id]=normTrade(id,d)}
   else if(c==='tasks'){S.tasks[id]={items:d.items||[],sections:d.sections||[]}}
 }
@@ -1508,12 +1512,15 @@ function calc(){syncTasks();
   /* forecast labour cost at completion (as in Labour cost at completion): forecast hours, or the hours logged if that's more, × the rate */
   const labAct=lSpent*rate,labFc=Math.max(lFc,hAct)*rate;
   const other=num(S.info.otherCost);
-  const fcCost=matFc+labFc+other;
+  /* allowances for work not yet ordered (cost codes): typed on codes, MOSDs with no PO, day-to-day by the week */
+  let alw={typed:0,ms:0,d2d:0,add:0,wk:false,msL:[],d2dWeekly:0,d2dSpent:0,d2dExtras:0,weeks:0,dupAmt:0};try{alw=ccAllow()}catch(e){console.error(e)}
+  let d2dRem=0;if(alw.wk)for(const o of Object.values(S.orders))if(o&&ccIsD2d(o))d2dRem+=extraAdj(o);
+  const fcCost=matFc+labFc+other+alw.add;
   const CT=claimTotals();const LT=(S.llog&&S.llog.rows)?logTotals():{total:0};const labLog=LT.total;const labCostToDate=labLog||labAct;const otherToDate=num(S.info.otherCostToDate);const costToDate=labCostToDate+matInv+otherToDate;
   const invoiced=CT.amt,retention=CT.ret;/* claims at their approved amount, or submitted until approved */
   const gp=revised-fcCost;const TR=tradeIds().map(aptCalc);const subTotal=TR.reduce((a,x)=>a+x.total,0),subClaimed=TR.reduce((a,x)=>a+x.claimed,0);
   return {contract,pcSum,vApp,vUn,vRej,vProfit,vCount,revised,poTotal,poBudget,matInv,matAnt,matRem,matFc,ret,rate,lEst,lSpent,lFc,lEarned,labAct,labFc,other,fcCost,costToDate,labLog,labCostToDate,otherToDate,
-    invoiced,retention,gp,gpPct:revised?gp/revised:0,leftInvoice:revised-invoiced,leftSpend:Math.max(lFc-lSpent,0)*rate+leftPO+matRem,labHrsToGo:Math.max(lFc-lSpent,0),leftPO,marginToDate:invoiced-costToDate,pctInv:revised?invoiced/revised:0,
+    invoiced,retention,gp,gpPct:revised?gp/revised:0,leftInvoice:revised-invoiced,leftSpend:Math.max(lFc-lSpent,0)*rate+leftPO+matRem+alw.typed+alw.ms+(alw.wk?alw.d2dWeekly-d2dRem:0),alw,labHrsToGo:Math.max(lFc-lSpent,0),leftPO,marginToDate:invoiced-costToDate,pctInv:revised?invoiced/revised:0,
     trades:TR,subTotal,subClaimed,pctCost:fcCost?costToDate/fcCost:0,lSpentX,lFcX,hAct,hFc,hSrc,hLow,hTaskFc:lFc,pctHrs:hFc?Math.min(hAct/hFc,1):0,pctLab:lEst?lEarned/lEst:0,pctSub:subTotal?subClaimed/subTotal:0};
 }
 function months(){
@@ -1553,7 +1560,7 @@ document.addEventListener('dragover',e=>{if(!OVT_DRAG)return;const t=e.target.cl
 document.addEventListener('drop',e=>{if(!OVT_DRAG)return;const t=e.target.closest&&e.target.closest('.ovt');const k=OVT_DRAG;OVT_DRAG='';document.querySelectorAll('.ovt-before,.ovt-after,.ovt-dragging').forEach(x=>x.classList.remove('ovt-before','ovt-after','ovt-dragging'));if(!t||t.dataset.ovt===k)return;e.preventDefault();ovTileMove(k,t.dataset.ovt,ovtSide(t,e))});
 document.addEventListener('dragend',()=>{if(!OVT_DRAG)return;OVT_DRAG='';document.querySelectorAll('.ovt-before,.ovt-after,.ovt-dragging').forEach(x=>x.classList.remove('ovt-before','ovt-after','ovt-dragging'))});
 document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('[data-ovgrip]');if(!g||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;e.preventDefault();const k=g.dataset.ovgrip;const O=ovTileOrder();const i=O.indexOf(k);const j=e.key==='ArrowLeft'?i-1:i+1;if(j<0||j>=O.length)return;ovTileMove(k,O[j],e.key==='ArrowRight')});
-V.overview=()=>{
+V.overview=()=>{try{wipAuto()}catch(e){console.error(e)}
   const c=calc();const CM=cashMargin();const HA=hrsPerApt(c);
   const proc=Object.values(S.procs).filter(p=>p.status!=='Complete'&&p.status!=='Delivered'&&p.required&&!p.ordered&&p.required&&addDays(p.required,-7*num(p.lead))<todayISO());
   const vSt=VSTATUS.filter(s=>c.vCount[s]).map(s=>`<span class="tag ${s==='Approved'?'good':s==='Rejected'||s==='Withdrawn'?'bad':s==='Submitted'?'warn':''}">${c.vCount[s]} ${s.toLowerCase()}</span>`).join(' ');
@@ -1562,7 +1569,7 @@ V.overview=()=>{
   <div class="ov-bar"><button class="btn primary" data-act="ov-pdf" title="A PDF summary of this page: headline figures, financial position, completion, labour against tender and variations">🖨 Print summary</button></div>
   ${ovTiles([
     ['rev',`<div class="kpi" data-kpi="rev"><span class="l">Revised contract</span><span class="v">${kmoney(c.revised)}</span><span class="d">${money(c.contract)} original + ${money(c.vApp)} approved variations</span></div>`],
-    ['fc',`<div class="kpi" data-kpi="fc"><span class="l">Forecast cost</span><span class="v">${kmoney(c.fcCost)}</span><span class="d">${money(c.poTotal+c.matAnt)} PO amounts incl. extras + ${money(c.labFc)} labour at completion${c.other?' + '+money(c.other)+' other':''}</span></div>`],
+    ['fc',`<div class="kpi" data-kpi="fc"><span class="l">Forecast cost</span><span class="v">${kmoney(c.fcCost)}</span><span class="d">${money(c.poTotal+c.matAnt)} PO amounts incl. extras + ${money(c.labFc)} labour at completion${c.other?' + '+money(c.other)+' other':''}${c.alw&&Math.abs(c.alw.add)>=0.5?` ${c.alw.add<0?'−':'+'} ${money(Math.abs(c.alw.add))} allowances not yet ordered`:''}</span></div>`],
     ['gp',`<div class="kpi" data-kpi="gp"><span class="l">Forecast margin</span><span class="v ${c.gp<0?'neg':''}">${pct(c.gpPct)}</span><span class="d">${money(c.gp)} gross profit</span></div>`],
     ['inv',`<div class="kpi" data-kpi="inv"><span class="l">Overall % invoiced</span><span class="v">${c.revised?pct(c.pctInv):'—'}</span><span class="d">${c.revised?`${money(c.invoiced)} invoiced of ${money(c.revised)} revised contract`:'Enter the contract value to work this out'}</span></div>`],
     ['done',`<div class="kpi" data-kpi="done"><span class="l">Overall complete</span><span class="v">${overallPct().v}</span><span class="d">${overallPct().l}</span></div>`],
@@ -1774,7 +1781,7 @@ function ledger(c){
   return `<table class="ledger"><tbody>
     ${r('Original contract value',c.contract)}${r('Approved variations',c.vApp)}
     ${r('Revised contract value',c.revised,'total')}
-    ${r('Forecast cost, materials (PO amounts incl. extras outside PO)',c.matFc,'sub')}${r('Forecast cost, labour (at completion)',c.labFc,'sub')}${c.other?r('Forecast cost, other',c.other,'sub'):''}
+    ${r('Forecast cost, materials (PO amounts incl. extras outside PO)',c.matFc,'sub')}${r('Forecast cost, labour (at completion)',c.labFc,'sub')}${c.other?r('Forecast cost, other',c.other,'sub'):''}${c.alw&&Math.abs(c.alw.add)>=0.5?r('Forecast cost, allowances not yet ordered (cost codes)',c.alw.add,'sub'):''}
     ${r('Total forecast cost',c.fcCost)}
     ${r('Forecast gross profit',c.gp,'total')}
     <tr><td>Forecast margin</td><td class="money ${c.gp<0?'neg':''}">${pct(c.gpPct)}</td></tr>
@@ -1862,6 +1869,7 @@ V.cost=()=>{
   const ords=ordRows();
   return `<div class="stack">${head('Cost to complete','Materials come from the order tracker; labour forecast from task hours at '+money(c.rate)+'/hr ('+labourRateSrc().split(' (')[0].toLowerCase()+'). Cost to date is the labour cost log total (Oxford + subcontractor + labour hire) plus everything invoiced in Orders & invoices. Left to spend is labour hours to go at that rate, plus what is left on POs, plus extras outside POs.')}
   ${ctdTiles(c,{job:1})}
+  ${(wipAuto(),ccPanel(c))}${wipPanel()}
   <div class="grid2"><div class="panel"><h3>Summary</h3>${ledger(c)}</div>
   <div class="panel"><h3>Labour</h3><table class="ledger"><tbody>
     ${(()=>{const N=tenderNums(c);return `<tr data-ctl="est"><td>Estimated hours <span class="hint">(total tendered hours, from <button class="rowlink" data-act="nav" data-v="details" style="color:var(--accent)">Project details</button>)</span></td><td class="money">${N.th?hrs(N.th):'—'}</td></tr><tr><td>Hours spent</td><td class="money">${hrs(c.lSpent)}</td></tr>
@@ -2364,7 +2372,7 @@ async function sharedReachable(){const to=ms=>new Promise((_,rej)=>setTimeout(()
 let assets=null;const UP={};
 /* every drop-down section starts minimised: OPENED holds what you've opened (per device). Keys starting "todsopen:" already mean "open". */
 let OPENED=new Set();try{OPENED=new Set(JSON.parse(localStorage.getItem('ox_open')||'[]'))}catch(e){}
-const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
+const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='ctccc'||k==='ctcwip'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
 const COLL={has:k=>collPlain(k)?OPENED.has(k):!OPENED.has(k),add:k=>{collPlain(k)?OPENED.add(k):OPENED.delete(k);nodeCollNote(k)},delete:k=>{collPlain(k)?OPENED.delete(k):OPENED.add(k);nodeCollNote(k)}};
 /* Labour & tasks lines remember open / minimised by the line itself, not its position: adding, pasting, moving or deleting lines
    no longer shifts what is open, and new lines show open. Everything is minimised again only when you come back to the tab. */
@@ -2949,6 +2957,8 @@ ${images.length?'The invoice is attached as page images (it has no readable text
     if(at.k!==j){delete EXT[key];j=at.k;key=oid+'_'+j}
     const x=at.x;if(asked)undoRecord();/* Undo puts the materials back as they were */
     const A=invApplyReading(x,out,replace);
+    /* any of this job's PO numbers on the invoice (other than its own PO's): a Day to Day invoice that's really for a PO shows up */
+    try{if(text){const own=String((S.orders[oid]||{}).poNo||'').trim();x.poRefs=ccPoRefs(text).filter(n=>n!==own);x.poChk=1}}catch(e){}
     if(!A){EXT[key]={err:'No material lines were found on this invoice. Add them by hand.'};render();return}
     const {lines,gotDate,ks}=A;
     persist('orders/'+oid);UI.open['invm'+oid+'_'+j]=true;
@@ -3553,7 +3563,7 @@ function ordSecHead(g,gi,NG,ALL){const DM=invDupMap();const SUB=!!g.par;const SG
   const sib=secs.filter(x=>(ordSecPar(x)||'')===(g.par||''));const sp=sib.findIndex(x=>x.id===g.id);const nm=SUB?'subsection':'section';
   const T=GR.reduce((a,[,o])=>{const po=num(o.po),inv=(o.inv||[]).reduce((s,x)=>s+invAmt(x),0);a.po+=po;a.inv+=inv;a.ext+=num(o.anticipated);a.rem+=extraAdj(o);if(o.retention)a.ret+=retOf(o).val;return a},{po:0,inv:0,ext:0,rem:0,ret:0});
   return `<tr class="ordsec${SUB?' ordsub':''}${closed?' closed':''}" data-ordsec="${g.id}"${SUB?` data-ordpar="${g.par}"`:''}><td style="white-space:nowrap">${g.id?`<span class="mvbtns" hidden><button class="mv" data-act="ordsec-move" data-v="${si}" data-d="0" tabindex="-1" aria-hidden="true"></button></span>`:''}<button class="btn ghost" data-act="tog-sub" data-v="${key}" aria-expanded="${!closed}" style="color:var(--ink)">${closed?'▸':'▾'} ${GR.length}</button></td>
-    <td colspan="4">${g.id?`${SUB?'<span class="ordsub-mark" aria-hidden="true">↳</span>':''}<input class="f ordsec-name" id="ordsec_${g.id}" data-b="ordsec|${g.id}|name" value="${esc(g.name||'')}" placeholder="${SUB?'Subsection name, e.g. Level 1':'Section name, e.g. Switchboards'}" aria-label="${SUB?'Subsection name':'Section name'}">${SG.length?`<span class="hint ordsec-subn">${SG.length} subsection${SG.length===1?'':'s'}</span>`:''}${nd?`<span class="tag bad" title="Invoices in this section may be entered twice">⚠ ${nd} duplicate${nd===1?'':'s'}?</span>`:''}`:`<b>${esc(g.name)}</b><div class="hint" style="font-size:11.5px">Choose a section for these orders under their supplier</div>`}</td>
+    <td colspan="4">${g.id?`${SUB?'<span class="ordsub-mark" aria-hidden="true">↳</span>':''}<input class="f ordsec-name" id="ordsec_${g.id}" data-b="ordsec|${g.id}|name" value="${esc(g.name||'')}" placeholder="${SUB?'Subsection name, e.g. Level 1':'Section name, e.g. Switchboards'}" aria-label="${SUB?'Subsection name':'Section name'}">${SG.length?`<span class="hint ordsec-subn">${SG.length} subsection${SG.length===1?'':'s'}</span>`:''}${ccCodes().length?`<span class="ordsec-cc">${ccPick('oscc|'+g.id,(ordSecs().find(x=>x.id===g.id)||{}).cc||'',SUB?ccOfSec(g.par):'','Cost code for this '+(SUB?'subsection':'section'))}</span>`:''}${nd?`<span class="tag bad" title="Invoices in this section may be entered twice">⚠ ${nd} duplicate${nd===1?'':'s'}?</span>`:''}`:`<b>${esc(g.name)}</b><div class="hint" style="font-size:11.5px">Choose a section for these orders under their supplier</div>`}</td>
     <td class="n money"><b>${money(T.po)}</b></td><td class="n money">${money(T.inv)}</td><td class="n money ${T.po-T.inv<0?'neg':''}">${money(T.po-T.inv)}</td><td class="n">${T.po?pct((T.po-T.inv)/T.po,0):'—'}</td><td class="n money" style="width:140px" title="Total of the extras outside PO on this ${g.id?nm:'group'}’s POs">${T.ext?money(T.ext):'—'}${T.ext?`<div class="hint ext-rem">Remaining ${money(T.rem)}</div>`:''}</td><td></td><td class="n money">${T.ret?money(T.ret):'—'}</td>
     <td style="white-space:nowrap">${g.id?`<button class="btn" data-act="add-order" data-sec="${g.id}" title="Add an order to this ${nm}">+ Order</button>${SUB?'':`<button class="btn" data-act="ordsec-addsub" data-id="${g.id}" title="Add a subsection under this section, e.g. Level 1">+ Subsection</button>`}${delBtn('ordsec',g.id,'',SUB?'Remove subsection':'Remove section')}`:''}</td></tr>`}
 /* search the orders themselves: PO number, supplier, notes, description, PO lines, section, date, amounts and invoice numbers */
@@ -3601,7 +3611,7 @@ V.orders=()=>{
     <td style="width:170px;min-width:170px">${KID?'<span class="ord-kidmark" aria-hidden="true">↳</span>':''}${inp(k+'poNo',o.poNo,{label:'PO number'})}${!(o.poFile&&o.poFile.id)&&o.poUp&&o.poUp.id?`<div class="pofile"><span class="tag" title="PO raised outside the app; its PDF was uploaded">Uploaded</span>${poFileLinks(o.poUp)}</div>`:''}${o.poFile&&o.poFile.id?`<div class="pofile"><span class="tag">Rev ${num(o.poFile.rev)}</span>${poFileLinks(o.poFile)}${poAttLinks(o)}${o.poFile.by||o.raisedBy?`<div class="hint">Raised by ${esc(o.poFile.by||o.raisedBy)}</div>`:''}
       ${(o.poHist||[]).length?`<button class="rowlink" data-act="toggle" data-id="poh${id}" aria-expanded="${!!UI.open['poh'+id]}" style="color:var(--accent);font-weight:600">${UI.open['poh'+id]?'▾':'▸'} History (${o.poHist.length})</button>${UI.open['poh'+id]?`<div class="pohist">${o.poHist.slice().reverse().map(h=>`<div><b>Rev ${num(h.rev)}${num(h.rev)?'':' (original)'}</b> · ${h.date?fmtDate(h.date):h.at?fmtDate(new Date(h.at).toLocaleDateString('en-CA')):''}${h.total!=null?' · '+money(h.total):''}${h.by?' · '+esc(h.by):''}<br>${poFileLinks(h)}</div>`).join('')}</div>`:''}`:''}</div>`:o.raisedBy?`<div class="hint pofile">Raised by ${esc(o.raisedBy)}</div>${poAttLinks(o)?`<div class="pofile">${poAttLinks(o)}</div>`:''}`:poAttLinks(o)?`<div class="pofile">${poAttLinks(o)}</div>`:''}</td><td class="ord-desc-td"><textarea class="f ord-desc" id="ord_${id}_itemDesc" data-b="${k}itemDesc" rows="2" placeholder="What this PO is for" aria-label="Item description for ${esc(o.poNo||o.supplier||'this PO')}">${esc(o.itemDesc||'')}</textarea></td><td>${inp(k+'supplier',o.supplier,{label:'Supplier',ph:'Supplier name and scope'})}${o.budgetPo?`<div><span class="tag" title="Raised from the MOSD with the budget; it becomes the real PO when a supplier is chosen there">Budget PO · supplier to be chosen in MOSD</span></div>`:''}${KID?`<label class="ord-secpick hint">Under ${sel(k+'parent',o.parent,[['','Not under another PO'],...TOP.filter(r=>r[0]!==id).map(r=>[r[0],(r[1].poNo||'No PO no.')+(r[1].supplier?' · '+r[1].supplier:'')])],{label:'The PO this one is under'})}</label>`:''}
       ${KIDS.length?(()=>{const A=[[id,o],...KIDS].reduce((a,[,x])=>{const p=num(x.po),v=(x.inv||[]).reduce((s,y)=>s+invAmt(y),0);a.po+=p;a.inv+=v;return a},{po:0,inv:0});return `<div class="ord-subsum"><b>${KIDS.length} PO${KIDS.length===1?'':'s'} under this</b> · together: <span class="money">${money(A.po)}</span> PO · <span class="money">${money(A.inv)}</span> invoiced · <span class="money ${A.po-A.inv<0?'neg':''}">${money(A.po-A.inv)}</span> left · <button class="rowlink ord-addkid" data-act="ord-addkid" data-id="${id}" title="Add another PO under this one">+ Add another</button></div>`})():''}
-      ${SECS.length&&!KID?`<label class="ord-secpick hint">Section ${sel(k+'sec',ordSecOf(o),[['','No section'],...ordSecDisp().map(x=>[x.id,ordSecName(x)])],{label:'Section for this order'})}</label>`:''}</td><td style="width:140px">${inp(k+'date',o.date,{type:'date',label:'PO date'})}</td>
+      ${SECS.length&&!KID?`<label class="ord-secpick hint">Section ${sel(k+'sec',ordSecOf(o),[['','No section'],...ordSecDisp().map(x=>[x.id,ordSecName(x)])],{label:'Section for this order'})}</label>`:''}${ccCodes().length&&!KID?`<label class="ord-secpick hint">Cost code ${ccPick('occ|'+id,o.cc&&ccById(o.cc)?o.cc:'',ccOfOrder({...o,cc:''}),'Cost code for this order')}</label>`:''}</td><td style="width:140px">${inp(k+'date',o.date,{type:'date',label:'PO date'})}</td>
     <td style="width:140px"><div class="cur">${inp(k+'po',dollars(k+'po',o.po),{num:1,label:'PO amount',ph:'0.00'})}</div>${KIDS.length?'<div class="hint" style="font-size:11px;text-align:right;margin-top:2px">This PO only</div>':''}</td><td class="n money">${money(inv)}</td><td class="n money ${po-inv<0?'neg':''}">${money(po-inv)}</td><td class="n">${po?pct((po-inv)/po,0):'—'}</td>
     <td style="width:140px">${inp(k+'anticipated',o.anticipated,{num:1,label:'Extra outside PO'})}${(()=>{const ex=num(o.anticipated),over=inv-po,rem=extraAdj(o);if(!ex)return over>=0.005&&po?`<div class="hint neg ext-rem">Invoiced <b class="money">${money(over)}</b><br>over PO, no extra</div>`:'';
       return `<div class="hint ext-rem${over-ex>=0.005?' neg':''}">Remaining <b class="money">${money(rem)}</b>${over>=0.005?`<br>(less ${money(Math.min(over,ex))} over PO)`:''}${over-ex>=0.005?`<br>Invoiced ${money(over-ex)} over PO + extra`:''}</div>`})()}</td>
@@ -5774,6 +5784,7 @@ function msDetails(id,m){
     <label class="wide">Project and what this MOSD is used for${inp('ms|'+id+'|title',m.title||'',{label:'What this MOSD is for',ph:'e.g. Arncliffe apartments submains'})}</label></div></div>
   ${msAttPanel(id,m)}
   ${msRfqPanel(id,m)}
+  ${ccCodes().length?`<div class="panel"><div class="form"><label>Cost code${ccPick('mscc|'+id,m.cc&&ccById(m.cc)?m.cc:'',(()=>{const L=ccMsOrders(id);return L.length?ccOfOrder(L[0][1]):''})(),'Cost code for this MOSD')}<span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">${ccMsOrders(id).length?'Its PO’s cost code unless you choose one here.':'No PO yet: its total counts as the allowance for this cost code.'}</span></label></div></div>`:''}
   <div class="panel"><h3>Delivery request header</h3><p class="hint" style="margin:-6px 0 12px">Printed at the top of every delivery request for this MOSD.</p><div class="form">
     ${F('supplier','Supplier')}${F('attention','Attention')}${F('phone','Phone no.')}${F('supplierRef','Supplier ref')}${F('orderNo','Order no.')}
     ${F('jobName','Job name')}${F('jobNo','Job no.')}${F('contact','Site contact')}${F('contactPhone','Site contact phone no.')}${F('address','Delivery address',{wide:1})}</div></div>`;
@@ -7866,7 +7877,7 @@ function roGuard(p){if(RO_REST||!RO_SNAP||!roView()||Date.now()-RO_ACT>2500)retu
 /* put back what the snapshot had, in memory only: nothing is saved and nothing is deleted on the server */
 function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site',itpx:'itpx'};
   for(const p in snap){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');const d=JSON.parse(snap[p]);
-    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
+    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='wip')S.wip=d&&typeof d==='object'?d:null;else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
     else if(c==='apartments')S.apt[id]=normTrade(id,d);else if(MAP[c])S[MAP[c]][id]=d}}
 function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){RO_SNAP=null;return}if(!RO_PEND){try{RO_SNAP=undoSnap()}catch(e){RO_SNAP=null}}
   viewEl.querySelectorAll('input[data-b],select[data-b],textarea[data-b],[contenteditable="true"]').forEach(x=>{if(x.isContentEditable)x.contentEditable='false';else x.disabled=true});
@@ -8878,6 +8889,199 @@ viewEl.addEventListener('drop',e=>{if(UI.view!=='labour'||!tkHasFiles(e))return;
 viewEl.addEventListener('change',e=>{if(e.target.id==='llog_file'&&e.target.files&&e.target.files[0]){llogImport(e.target.files[0]);e.target.value=''}});
 
 /* ---------- Programme: a simple MS Project-style schedule (tasks, links, Gantt) ---------- */
+/* ---------- Cost codes and the forecast by cost code (Cost to complete) ----------
+   Each job has its own cost codes, from its tender: typed in, imported from the tender breakdown (Excel), or started from the
+   Procurement list's tender values. S.info.cc = {codes:[{id,code,name,budget,kind:'mat'|'lab'|'oth',allow,allowNote}],
+   d2d:{mode:'extras'|'week',perWeek,secs:[order section ids]}}. An order takes its own cost code (o.cc), else its section's (or the
+   section above), else the code of the Procurement item it's linked to. A MOSD has its own (m.cc), else its PO's.
+   Forecast final cost of a code = committed (PO amounts + extras outside PO, as before) + allowances for work not yet ordered:
+   budget POs, the allowance typed on the code, and the total of any MOSD that has no PO yet. Day-to-day purchases are either the
+   extras on each day-to-day order (as before) or what's been spent on them so far plus $ per week until the end date.
+   The labour code carries the labour forecast at completion (Labour & tasks). Totals match the forecast cost everywhere else. */
+const CC_KINDS=[['mat','Materials / subcontract'],['lab','Labour'],['oth','Other']];
+function ccDoc(){if(!S.info.cc||typeof S.info.cc!=='object')S.info.cc={};const c=S.info.cc;if(!Array.isArray(c.codes))c.codes=[];if(!c.d2d||typeof c.d2d!=='object')c.d2d={mode:'extras',perWeek:'',secs:null};return c}
+const ccCodes=()=>ccDoc().codes;
+const ccById=id=>ccCodes().find(x=>x.id===id)||null;
+const ccLabel=x=>x?[x.code,x.name].map(v=>String(v||'').trim()).filter(Boolean).join(' · '):'';
+function ccSave(){S.info.cc=ccDoc();persist('project/info')}
+/* the order sections counted as day-to-day: as chosen, else any whose name says day to day */
+function ccD2dSecs(){const d=ccDoc().d2d;const all=ordSecs();if(Array.isArray(d.secs))return d.secs.filter(id=>all.some(s=>s.id===id));return all.filter(s=>/day\s*-?\s*to\s*-?\s*day|\bd2d\b/i.test(s.name||'')).map(s=>s.id)}
+function ccIsD2d(o){const D=ccD2dSecs();if(!D.length)return false;let sid=ordSecOf(o);for(let g=0;sid&&g<5;g++){if(D.includes(sid))return true;const s=ordSecs().find(x=>x.id===sid);sid=s?ordSecPar(s):''}return false}
+function ccOfSec(sid){for(let g=0;sid&&g<5;g++){const s=ordSecs().find(x=>x.id===sid);if(!s)return '';if(s.cc&&ccById(s.cc))return s.cc;sid=ordSecPar(s)}return ''}
+function ccOfOrder(o){if(!o)return '';if(o.cc&&ccById(o.cc))return o.cc;const top=ordIsKid(o)?S.orders[o.parent]:o;if(top&&top!==o&&top.cc&&ccById(top.cc))return top.cc;
+  const s=ccOfSec(ordSecOf(o));if(s)return s;const oid=Object.keys(S.orders).find(k=>S.orders[k]===top);const p=oid&&Object.values(S.procs||{}).find(p=>p&&p.cc&&procOrderOf(p)===oid);return p&&ccById(p.cc)?p.cc:''}
+/* a MOSD's PO: linked to it, or an order with the PO number in the MOSD's name / order no. */
+function ccMsOrders(mid){const m=S.msods[mid];if(!m)return [];const L=Object.entries(S.orders).filter(([,o])=>o&&(o.fromMsod===mid||o.msLink===mid));if(L.length)return L;
+  const nums=new Set([...(String(m.name||'')+' '+String((m.hdr&&m.hdr.orderNo)||'')).matchAll(/(?<!\d)(\d{4,6})(?!\d)/g)].map(x=>x[1]));
+  return nums.size?Object.entries(S.orders).filter(([,o])=>o&&nums.has(String(o.poNo||'').trim())):[]}
+const ccOfMs=mid=>{const m=S.msods[mid];if(m&&m.cc&&ccById(m.cc))return m.cc;const L=ccMsOrders(mid);return L.length?ccOfOrder(L[0][1]):''};
+/* weeks left: from today (or the start date, if later) to the job's end date, part weeks counted */
+function ccWeeksLeft(){const end=S.info.endDate;if(!/^\d{4}-\d{2}-\d{2}$/.test(end||''))return 0;const T=todayISO();const from=S.info.startDate&&S.info.startDate>T?S.info.startDate:T;if(end<=from)return 0;
+  return Math.ceil((Date.parse(end)-Date.parse(from))/(7*864e5))}
+/* Day to Day invoices that are really for another PO (the PO's number is on the invoice): they'd be counted twice, once in the PO's
+   amount (and its left on PO) and again as day-to-day spend */
+function ccD2dDup(){const out=[];const byNo={};for(const [oid,o] of Object.entries(S.orders)){const n=String(o&&o.poNo||'').trim();if(n)byNo[n]=oid}
+  for(const [oid,o] of Object.entries(S.orders)){if(!o||!ccIsD2d(o))continue;(o.inv||[]).forEach((x,j)=>{const R=(x&&Array.isArray(x.poRefs)?x.poRefs:[]).filter(n=>byNo[n]&&byNo[n]!==oid);if(R.length)out.push({oid,j,x,po:R[0],poOid:byNo[R[0]],amt:invAmt(x)})})}
+  return out}
+/* allowances on top of the orders (what calc() adds to the forecast cost): typed on codes, MOSDs with no PO, and, when day-to-day is
+   by the week, spent so far + $/week to the end in place of the extras on the day-to-day orders */
+function ccAllow(){const D=ccDoc();const typed=D.codes.reduce((t,x)=>t+num(x.allow),0);
+  let ms=0;const msL=[];for(const mid of Object.keys(S.msods||{})){const m=S.msods[mid];if(!m||ccMsOrders(mid).length)continue;const C=msCalc(m);const v=C.sel||num(m.budget);if(v>0){ms+=v;msL.push({mid,v,cc:ccOfMs(mid)})}}
+  let d2d=0,d2dSpent=0,d2dExtras=0,d2dWeekly=0,dupAmt=0;const wk=D.d2d.mode==='week';const weeks=ccWeeksLeft();
+  if(wk){const dup=ccD2dDup();dupAmt=dup.reduce((t,v)=>t+v.amt,0);for(const o of Object.values(S.orders)){if(!o||!ccIsD2d(o))continue;d2dSpent+=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0);d2dExtras+=num(o.po)+num(o.anticipated)}
+    d2dSpent-=dupAmt;d2dWeekly=num(D.d2d.perWeek)*weeks;d2d=d2dSpent+d2dWeekly-d2dExtras}
+  return {typed,ms,msL,d2d,d2dSpent,d2dExtras,d2dWeekly,weeks,wk,dupAmt,add:typed+ms+d2d}}
+/* the forecast by cost code. For every row, forecast final = committed + allowance:
+   committed = PO amounts (not budget POs); for day-to-day by the week, what's been spent; for labour and other costs, the cost to date.
+   allowance (not yet ordered) = extras outside PO + budget POs + the allowance typed on the code + MOSDs with no PO + day-to-day to
+   come; for labour and other costs, the rest of the forecast at completion */
+function ccTable(c){c=c||calc();const D=ccDoc();const A=c.alw||ccAllow();const rows={};
+  const R=k=>rows[k]=rows[k]||{budget:0,com:0,inv:0,ext:0,bud:0,allow:0,ms:0,wkly:0,rest:0,n:0};
+  for(const x of D.codes){const r=R(x.id);r.budget=num(x.budget);r.allow=num(x.allow)}
+  let dk='';
+  for(const o of Object.values(S.orders)){if(!o)continue;const k=ccOfOrder(o)||'_none';const r=R(k);const po=num(o.po),ant=num(o.anticipated),inv=(o.inv||[]).reduce((a,x)=>a+invAmt(x),0);r.inv+=inv;r.n++;
+    if(A.wk&&ccIsD2d(o)){if(!dk)dk=k==='_none'?'_d2d':k;continue}
+    if(o.budgetPo)r.bud+=po;else r.com+=po;r.ext+=ant}
+  for(const m of A.msL)R(m.cc||'_none').ms+=m.v;
+  if(A.wk){const r=R(dk||'_d2d');r.com+=A.d2dSpent;r.wkly+=A.d2dWeekly;if(dk==='_d2d'||!dk){/* its invoices were counted on _none */}}
+  const lab=D.codes.find(x=>x.kind==='lab');const rl=R(lab?lab.id:'_lab');rl.com+=c.labCostToDate;rl.inv+=c.labCostToDate;rl.rest+=c.labFc-c.labCostToDate;rl.isLab=1;
+  if(c.other||c.otherToDate){const ro=R('_oth');ro.com+=c.otherToDate;ro.inv+=c.otherToDate;ro.rest+=c.other-c.otherToDate}
+  const name={_none:'Not assigned to a cost code',_lab:'Labour (Labour & tasks)',_oth:'Other costs (Project details)',_d2d:'Day-to-day purchases'};
+  const out=[...D.codes.map(x=>({id:x.id,code:x.code,name:x.name,kind:x.kind,x})),...['_d2d','_lab','_oth','_none'].filter(k=>rows[k]).map(k=>({id:k,code:'',name:name[k],kind:k==='_lab'?'lab':'oth'}))]
+    .map(h=>{const r=R(h.id);const allowance=r.ext+r.bud+r.allow+r.ms+r.wkly+r.rest;const ff=r.com+allowance;return {...h,...r,allowance,ff,variance:r.budget?r.budget-ff:null}});
+  const T=out.reduce((t,r)=>{for(const k of ['budget','com','inv','ff','allowance'])t[k]+=r[k]||0;return t},{budget:0,com:0,inv:0,ff:0,allowance:0});
+  return {rows:out,T,A}}
+/* ---- the panel on Cost to complete ---- */
+function ccPanel(c){const ro=roView('cost');const D=ccDoc();const K=ccTable(c);const A=K.A;const ed=!!UI.ccEdit&&!ro;const shut=COLL.has('ctccc');
+  const nProc=Object.values(S.procs||{}).filter(p=>p&&String(p.item||'').trim()).length;
+  const m$=v=>money(v).replace(/\.\d\d$/,'');const m0=v=>Math.abs(v)>=0.5?m$(v):'<span class="hint">—</span>';
+  const head=`<div class="sec-head"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="tog-sub" data-v="ctccc" aria-expanded="${!shut}" aria-label="${shut?'Show':'Minimise'} forecast by cost code">${shut?'▸':'▾'}</button>Forecast by cost code</h3>
+    <p class="hint" style="margin:2px 0 0;max-width:820px">Each cost code from the tender, with what’s committed on POs, invoiced to date, the allowance for work not yet ordered and the forecast final cost against the tender budget. Allowances are typed on a code, budget POs, or the total of a MOSD that has no PO yet. The total is the forecast cost used everywhere else.</p></div>
+    ${ro?'':`<div class="toolbar"><label class="btn" style="cursor:pointer">Import tender breakdown<input type="file" accept=".xlsx,.xlsm,.csv" data-ccxl hidden></label>${nProc?`<button class="btn ghost" data-act="cc-proc" title="One cost code for each Procurement item, with its tender value as the budget, linked to its PO">Start from Procurement (${nProc})</button>`:''}<button class="btn ${ed?'primary':'ghost'}" data-act="cc-edit">${ed?'Done':'Edit codes'}</button></div>`}</div>`;
+  if(shut)return `<div class="panel cc-panel">${head}</div>`;
+  const msg=UI.ccMsg?`<div class="hint ${UI.ccMsg.err?'neg':'pos'}" style="margin:6px 0;font-weight:600">${esc(UI.ccMsg.t)}</div>`:'';
+  const k='ccx|';
+  const row=r=>{const real=!!r.x;const parts=[[r.ext,'extras outside PO'],[r.bud,'budget POs'],[r.ms,'MOSD with no PO'],[r.wkly,'day-to-day to come'],[r.isLab?r.rest:0,'labour to complete'],[!r.isLab&&r.id==='_oth'?r.rest:0,'still to come']].filter(([v])=>Math.abs(v)>=0.5);
+    const hint=parts.length?`<div class="hint cc-parts">${real&&num(r.allow)?'+ ':''}${parts.map(([v,l])=>`${m$(v)} ${l}`).join(' + ')}</div>`:'';
+    return `<tr data-cc="${esc(r.id)}" class="${r.id==='_none'&&r.ff?'cc-none':''}">
+      <td class="mono">${ed&&real?inp(k+r.id+'|code',r.x.code||'',{label:'Cost code',ph:'e.g. 05.10'}):esc(r.code||'')}</td>
+      <td>${ed&&real?inp(k+r.id+'|name',r.x.name||'',{label:'Description',ph:'e.g. Main switchboards'})+`<div style="margin-top:4px">${sel(k+r.id+'|kind',r.x.kind||'mat',CC_KINDS,{label:'Kind'})}</div>`:`${esc(r.name||'')}${r.n?` <span class="hint">· ${r.n} order${r.n>1?'s':''}</span>`:''}${r.kind==='lab'&&r.x?' <span class="tag">labour</span>':''}`}</td>
+      <td class="n money">${ed&&real?`<div class="cur cc-allow">${inp(k+r.id+'|budget',r.x.budget??'',{num:1,label:'Tender budget',ph:'0'})}</div>`:m0(r.budget)}</td>
+      <td class="n money">${m0(r.com)}</td><td class="n money">${m0(r.inv)}</td>
+      <td class="n money">${real&&!ro&&r.kind!=='lab'?`<div class="cur cc-allow" title="Allowance typed for this code, on top of what’s listed under it">${inp(k+r.id+'|allow',r.x.allow??'',{num:1,label:'Allowance for work not yet ordered',ph:'0'})}</div>${hint}${parts.length?`<div class="hint"><b>${m$(r.allowance)}</b> in all</div>`:''}`:`${m0(r.allowance)}${hint}`}</td>
+      <td class="n money"><b>${m$(r.ff)}</b></td>
+      <td class="n money ${r.variance==null?'':r.variance<0?'neg':'pos'}">${r.variance==null?'<span class="hint">no budget</span>':m$(r.variance)}</td>
+      ${ed?`<td>${real?delBtn('cc',r.id,'','Remove this cost code'):''}</td>`:''}</tr>`};
+  const body=K.rows.filter(r=>r.x||r.ff||r.inv).map(row).join('');
+  const d2dSecs=ccD2dSecs();const allSecs=ordSecs();
+  const d2dPanel=`<div class="cc-d2d"><b>Day-to-day purchases</b> <span class="hint">(orders in ${d2dSecs.length?d2dSecs.map(id=>esc((allSecs.find(s=>s.id===id)||{}).name||'')).join(', '):'no section yet'})</span>
+    <div class="cc-d2d-opts" role="radiogroup" aria-label="How day-to-day purchases are forecast">
+      <label><input type="radio" name="ccd2d" data-ccd2d="extras"${A.wk?'':' checked'}${ro?' disabled':''}> As the extras on each day-to-day order${A.wk?'':''} <span class="hint">(${money(Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+num(o.po)+num(o.anticipated),0))})</span></label>
+      <label><input type="radio" name="ccd2d" data-ccd2d="week"${A.wk?' checked':''}${ro?' disabled':''}> Spent so far <span class="hint">(${money(Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),0)-(A.wk?0:0))})</span> plus <span class="cur cc-pw">${inp('ccd|perWeek',D.d2d.perWeek??'',{num:1,label:'Day-to-day allowance per week',ph:'0'})}</span> a week for the ${A.weeks} week${A.weeks===1?'':'s'} to ${S.info.endDate?fmtDate(S.info.endDate):'the end date (set it in Project details)'}${A.wk?` = <b>${money(A.d2dSpent+A.d2dWeekly)}</b>`:''}</label></div>
+    ${allSecs.length?`<div class="hint" style="margin-top:4px">Day-to-day sections: ${allSecs.filter(s=>!ordSecPar(s)).map(s=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" data-ccd2dsec="${esc(s.id)}"${d2dSecs.includes(s.id)?' checked':''}${ro?' disabled':''}> ${esc(s.name||'Untitled')}</label>`).join('')}</div>`:''}
+    ${(()=>{const dup=ccD2dDup();const unread=Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+(o.inv||[]).filter(x=>x&&x.invFile&&x.invFile.id&&!x.poChk).length,0);
+      return (dup.length?`<div class="cc-dup">${dup.map(v=>`<div class="hint neg">Invoice ${esc(v.x.ref||'')} (${money2(v.amt)}) in Day to Day shows PO ${esc(v.po)}: it’s counted on PO ${esc(v.po)} as well. <button class="rowlink" data-act="cc-goinv" data-v="${v.oid}|${v.j}" style="color:var(--accent)">Open it</button> and use Move to… to put it on PO ${esc(v.po)}.${A.wk?' Left out of day-to-day spend meanwhile.':''}</div>`).join('')}</div>`:'')
+        +(unread&&!ro?`<div class="hint" style="margin-top:4px">${UI.ccScan?esc(UI.ccScan):`${unread} day-to-day invoice${unread>1?'s':''} not yet checked for a PO number. <button class="rowlink" data-act="cc-scan" style="color:var(--accent)">Check them now</button> (reads each PDF; new invoices are checked as they’re read).`}</div>`:'')})()}</div>`;
+  const tot=K.T;const ok=Math.abs(tot.ff-c.fcCost)<1;
+  return `<div class="panel cc-panel">${head}${msg}
+    ${D.codes.length||K.rows.some(r=>r.ff)?`<div class="tw" style="margin-top:8px"><table class="cc-t"><thead><tr><th>Code</th><th>Cost area</th><th class="n">Tender budget</th><th class="n">Committed (POs)</th><th class="n">Invoiced to date</th><th class="n">Allowance, not yet ordered</th><th class="n">Forecast final cost</th><th class="n">Variance to tender</th>${ed?'<th></th>':''}</tr></thead>
+      <tbody>${body}</tbody><tfoot><tr class="total"><td></td><td>Total</td><td class="n money">${m$(tot.budget)}</td><td class="n money">${m$(tot.com)}</td><td class="n money">${m$(tot.inv)}</td><td class="n money">${m$(tot.allowance)}</td><td class="n money"><b>${m$(tot.ff)}</b></td><td class="n money ${tot.budget-tot.ff<0?'neg':''}">${tot.budget?m$(tot.budget-tot.ff):''}</td>${ed?'<td></td>':''}</tr></tfoot></table></div>
+      ${ok?'':`<p class="hint neg">The codes add up to ${money(tot.ff)} but the forecast cost is ${money(c.fcCost)}.</p>`}`:'<p class="hint">No cost codes yet. Import the tender breakdown (an Excel sheet with code, description and budget columns), start from the Procurement list, or add codes one by one.</p>'}
+    ${ed?`<p><button class="btn" data-act="cc-add">+ Add a cost code</button></p>`:''}
+    ${D.codes.length?`<p class="hint" style="margin:6px 0 0">Give each PO a cost code in Orders &amp; invoices (or give its section one), and each MOSD on its Details. ${K.rows.find(r=>r.id==='_none'&&r.ff)?`<b>${money(K.rows.find(r=>r.id==='_none').ff)}</b> isn’t assigned to a code yet.`:'Everything is assigned to a code.'}</p>`:''}
+    ${d2dPanel}</div>`}
+/* the cost code picker on orders, order sections and MOSDs */
+function ccPick(b,cur,inherited,label){const L=ccCodes();if(!L.length)return '';const h=inherited&&!cur?ccById(inherited):null;
+  return `<select class="f cc-pick" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(label||'Cost code')}"><option value="">${h?'↳ '+esc(ccLabel(h).slice(0,40)):'No cost code'}</option>${L.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(ccLabel(x).slice(0,60))}</option>`).join('')}</select>`}
+/* import a tender breakdown: a sheet with a code column (optional), a description and a budget / tender / amount column */
+function ccImportRows(rows){rows=rows.map(r=>(r||[]).map(v=>String(v??'').trim())).filter(r=>r.some(Boolean));
+  const H=/^(cost\s*)?code$|^item\s*(no|#)?$|^ref$|description|^name$|^item$|budget|tender|amount|value|total|price|^kind$|^type$/i;const hi=rows.slice(0,15).findIndex(r=>r.filter(v=>H.test(v)).length>=2);
+  if(hi<0)return {err:'Couldn’t find the headings. The sheet needs a description column and a budget (or tender, amount, value) column; a code column is optional.'};
+  const h=rows[hi];const ci=h.findIndex(v=>/^(cost\s*)?code$|^item\s*(no|#)?$|^ref$/i.test(v)),ni=h.findIndex(v=>/description|^name$|^item$|^trade$|^cost\s*area/i.test(v)),bi=h.findIndex(v=>/budget|tender|amount|value|total|price/i.test(v)),ki=h.findIndex(v=>/^kind$|^type$/i.test(v));
+  if(ni<0||bi<0)return {err:'The sheet needs a description column and a budget (or tender, amount, value) column.'};
+  const D=ccDoc();let added=0,updated=0;
+  for(const r of rows.slice(hi+1)){const name=r[ni]||'';const code=ci>=0?r[ci]||'':'';const bud=num(r[bi]);if(!name&&!code)continue;if(/^(sub)?total|^grand total/i.test(name))continue;
+    const kind=ki>=0&&/lab/i.test(r[ki])?'lab':/labou?r/i.test(name)&&!/material/i.test(name)?'lab':'mat';
+    const ex=D.codes.find(x=>(code&&x.code===code)||(!code&&x.name.toLowerCase()===name.toLowerCase()));
+    if(ex){ex.name=name||ex.name;ex.budget=bud?String(bud):ex.budget;updated++}else{D.codes.push({id:uid('cc'),code,name,budget:bud?String(bud):'',kind,allow:''});added++}}
+  return {added,updated}}
+async function ccReadFile(f){try{let rows;
+    if(/\.(csv|txt)$/i.test(f.name)){const t=await f.text();rows=t.split(/\r?\n/).map(l=>lbuCsv(l,l.includes('\t')?'\t':','))}
+    else{if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');const wb=new window.ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());
+      const cell=v=>v==null?'':typeof v==='object'?(v.richText?v.richText.map(t=>t.text).join(''):v.result!=null?String(v.result):v.text!=null?String(v.text):''):String(v);
+      let best=null;wb.eachSheet(ws=>{const R=[];ws.eachRow({includeEmpty:false},row=>{const a=[];row.eachCell({includeEmpty:true},(c,i)=>{a[i-1]=cell(c.value)});R.push(Array.from(a,x=>x??''))});const sc=R.slice(0,15).some(r=>r.some(v=>/budget|tender/i.test(v)))?2:R.length?1:0;if(!best||sc>best.sc)best={sc,R}});rows=best?best.R:[]}
+    undoRecord();const r=ccImportRows(rows);if(r.err){UI.ccMsg={t:r.err,err:1}}else{ccSave();UI.ccMsg={t:`${r.added} cost code${r.added===1?'':'s'} added${r.updated?`, ${r.updated} updated`:''} from ${f.name}. Give each PO its code in Orders & invoices.`}}}
+  catch(e){console.error(e);UI.ccMsg={t:'Couldn’t read that file. Save it as .xlsx or CSV and try again.',err:1}}render()}
+/* start from the Procurement list: a code for each item (its tender value as the budget), linked to its PO; plus labour */
+function ccFromProc(){const D=ccDoc();let added=0,linked=0;const P=Object.entries(S.procs||{}).filter(([,p])=>p&&String(p.item||'').trim()).sort((a,b)=>(a[1].created||0)-(b[1].created||0));
+  P.forEach(([pid,p],i)=>{let x=D.codes.find(c=>c.name.toLowerCase()===String(p.item).trim().toLowerCase());if(!x){x={id:uid('cc'),code:String(i+1).padStart(2,'0'),name:String(p.item).trim(),budget:num(p.tender)?String(num(p.tender)):'',kind:/subcontract|install|wiring/i.test(p.item)?'mat':'mat',allow:''};D.codes.push(x);added++}
+    if(p.cc!==x.id){p.cc=x.id;persist('procurement/'+pid)}const oid=procOrderOf(p);if(oid&&S.orders[oid]&&!S.orders[oid].cc){S.orders[oid].cc=x.id;persist('orders/'+oid);linked++}});
+  if(!D.codes.some(x=>x.kind==='lab')){const th=num(S.info.tenderHrs),tr=num(S.info.tenderRate);D.codes.push({id:uid('cc'),code:String(D.codes.length+1).padStart(2,'0'),name:'Labour',budget:th&&tr?String(Math.round(th*tr*100)/100):'',kind:'lab',allow:''});added++}
+  const d2s=ccD2dSecs();if(d2s.length&&!d2s.some(id=>ccOfSec(id))){const x={id:uid('cc'),code:String(D.codes.length+1).padStart(2,'0'),name:'Day-to-day purchases',budget:'',kind:'mat',allow:''};D.codes.push(x);added++;
+    const sec=ordSecs().find(s=>s.id===d2s[0]);if(sec){sec.cc=x.id}}
+  ccSave();return {added,linked}}
+/* reading each day-to-day invoice's PDF for this job's PO numbers (invoices read from now on are checked as they're read) */
+const ccPoRefs=text=>{const nos=[...new Set(Object.values(S.orders).map(o=>String(o&&o.poNo||'').trim()).filter(n=>/^\d{4,}$/.test(n)))];const t=String(text||'');return nos.filter(n=>new RegExp('(?<!\\d)'+n+'(?!\\d)').test(t))};
+async function ccScan(){const L=[];for(const [oid,o] of Object.entries(S.orders))if(o&&ccIsD2d(o))(o.inv||[]).forEach((x,j)=>{if(x&&x.invFile&&x.invFile.id&&!x.poChk)L.push({oid,x})});
+  let k=0,found=0;for(const v of L){k++;UI.ccScan=`Checking day-to-day invoice ${k} of ${L.length}…`;if(UI.view==='cost')render();
+    try{const b=await fileBlob(v.x.invFile);if(!b)continue;if(await blobImgType(b)){v.x.poChk=1;continue}const R=await invReadFile(b);const refs=ccPoRefs(R.text).filter(n=>n!==String(S.orders[v.oid].poNo||'').trim());v.x.poRefs=refs;v.x.poChk=1;if(refs.length)found++;persist('orders/'+v.oid)}catch(e){console.error(e)}}
+  UI.ccScan='';UI.ccMsg={t:`Checked ${L.length} day-to-day invoice${L.length===1?'':'s'}: ${found?found+' show another PO’s number (listed under Day-to-day purchases).':'none shows another PO’s number.'}`};render()}
+document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='cost')return;
+  if(t.dataset&&t.dataset.ccxl!==undefined){const f=t.files&&t.files[0];t.value='';if(f)ccReadFile(f);return}
+  if(t.dataset&&t.dataset.ccd2d){undoRecord();const D=ccDoc();D.d2d.mode=t.dataset.ccd2d;ccSave();render();return}
+  if(t.dataset&&t.dataset.ccd2dsec){undoRecord();const D=ccDoc();const cur=ccD2dSecs();const id=t.dataset.ccd2dsec;D.d2d.secs=t.checked?[...new Set([...cur,id])]:cur.filter(x=>x!==id);ccSave();render();return}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="cc-"]');if(!b||UI.view!=='cost')return;const a=b.dataset.act;
+  if(a==='cc-goinv'){const [oid,j]=String(b.dataset.v).split('|');goInvoice(oid,+j,-1);return}
+  if(roView('cost'))return;
+  if(a==='cc-edit'){UI.ccEdit=!UI.ccEdit;render();return}
+  if(a==='cc-add'){const D=ccDoc();D.codes.push({id:uid('cc'),code:'',name:'',budget:'',kind:'mat',allow:''});UI.ccEdit=true;ccSave();render();return}
+  if(a==='cc-proc'){const r=ccFromProc();UI.ccMsg={t:`${r.added} cost code${r.added===1?'':'s'} made from the Procurement list${r.linked?`, ${r.linked} PO${r.linked===1?'':'s'} linked to theirs`:''}. Check the budgets and add the codes the list doesn’t cover.`};render();return}
+  if(a==='cc-scan'){ccScan();return}});
+
+/* ---------- Monthly WIP: a snapshot of the job for each month, saved once the month has ended and then locked ----------
+   S.wip (project/wip) = {snaps:[{m:'YYYY-MM',at,by,auto,d:{…}}]}. Each holds revenue claimed to date, cost to date, forecast final
+   revenue and cost, forecast margin, % complete (cost to date ÷ forecast cost), earned revenue (forecast revenue × % complete),
+   over (+) / under (−) claimed (claimed − earned), and the forecast by cost code. The month just ended is saved by itself the first
+   time someone who can edit opens Overview or Cost to complete in the new month (or with Save now); saved months can't be changed. */
+function wipDoc(){if(!S.wip||typeof S.wip!=='object')S.wip={};if(!Array.isArray(S.wip.snaps))S.wip.snaps=[];return S.wip}
+const wipPrevMonth=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const wipMonthEnd=k=>{const [y,m]=k.split('-').map(Number);return lbuYmd(new Date(y,m,0))};
+function wipNow(){const c=calc();const K=ccTable(c);const fcRev=c.revised;const pc=c.fcCost?Math.min(Math.max(c.costToDate/c.fcCost,0),1):0;const earned=fcRev*pc;
+  return {contract:c.contract,vApp:c.vApp,vUn:c.vUn,fcRev,claimed:c.invoiced,ret:c.retention,costToDate:c.costToDate,fcCost:c.fcCost,gp:c.gp,gpPct:c.gpPct,pc,earned,ou:c.invoiced-earned,mtd:c.invoiced-c.costToDate,
+    alw:c.alw?c.alw.add:0,codes:K.rows.filter(r=>r.x||r.ff).map(r=>({id:r.id,code:r.code||'',name:r.name||'',budget:r.budget||0,com:r.com||0,inv:r.inv||0,allow:r.allowance||0,ff:r.ff||0}))}}
+/* the month just ended is due when the job had started by then and it isn't saved yet */
+function wipDue(){const k=wipPrevMonth();const st=S.info.startDate||'';if(st&&st>wipMonthEnd(k))return null;const any=Object.keys(S.orders).length||((S.llog&&S.llog.rows)||[]).length||claimDoc().hist.length;if(!any)return null;
+  return wipDoc().snaps.some(s=>s.m===k)?null:k}
+function wipSave(k,auto){const W=wipDoc();if(W.snaps.some(s=>s.m===k))return false;const me=window.__me?(window.__me.name||window.__me.email||''):'';
+  W.snaps.push({m:k,at:Date.now(),by:me,auto:!!auto,d:wipNow()});W.snaps.sort((a,b)=>a.m<b.m?-1:1);persist('project/wip');return true}
+let WIP_AUTO=null;
+function wipAuto(){if(WIP_AUTO===PID||typeof roView!=='function'||roView('cost'))return;const k=wipDue();if(!k)return;WIP_AUTO=PID;setTimeout(()=>{if(wipDue()===k&&wipSave(k,true)&&(UI.view==='cost'||UI.view==='overview'))render()},1500)}
+function wipPanel(){const W=wipDoc();const ro=roView('cost');const S2=W.snaps.slice().sort((a,b)=>a.m<b.m?1:-1);const now=wipNow();const due=wipDue();const shut=COLL.has('ctcwip');
+  const cols=[{lab:'Now',sub:'live, not saved',d:now,live:1},...S2.slice(0,UI.wipAll?S2.length:4).map(s=>({lab:monthLabel(s.m),sub:`🔒 ${s.auto?'saved by itself':'saved'} ${new Date(s.at).toLocaleDateString('en-AU',{day:'numeric',month:'short'})}${s.by?' · '+s.by:''}`,d:s.d,s}))];
+  const prevOf=i=>cols[i+1]&&cols[i+1].d;
+  /* the third item: which way is good (+1 up, −1 down, 0 neither), for the colour of the change */
+  const M=[['Revenue claimed to date','claimed','$',0],['Cost to date','costToDate','$',0],['Forecast final revenue','fcRev','$',1],['Forecast final cost','fcCost','$',-1],['Forecast margin','gp','$',1],['Forecast margin %','gpPct','%',1],['% complete (cost to date ÷ forecast cost)','pc','%',0],['Earned revenue','earned','$',0],['Over (+) / under (−) claimed','ou','$',0],['Margin to date (claimed − cost to date)','mtd','$',1]];
+  const f=(t,v)=>t==='%'?pct(v||0):money(v||0);const dl=(t,a,b,g)=>{if(b==null)return '';const x=(a||0)-(b||0);if(Math.abs(x)<(t==='%'?0.0005:1))return '<div class="hint">no change</div>';const cl=!g?'':x*g>0?'pos':'neg';return `<div class="hint ${cl}">${x>0?'+':'−'}${t==='%'?pct(Math.abs(x)):money(Math.abs(x))}</div>`};
+  const head=`<div class="sec-head"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="tog-sub" data-v="ctcwip" aria-expanded="${!shut}" aria-label="${shut?'Show':'Minimise'} monthly WIP">${shut?'▸':'▾'}</button>Monthly WIP</h3>
+    <p class="hint" style="margin:2px 0 0;max-width:820px">A snapshot for each month, saved once the month has ended and then locked, so this month can be compared with the last. Each change is against the month before.</p></div>
+    ${!ro&&due?`<div class="toolbar"><button class="btn primary" data-act="wip-save" data-v="${due}">Save the ${monthLabel(due)} WIP now</button></div>`:''}</div>`;
+  if(shut)return `<div class="panel wip-panel">${head}</div>`;
+  const tbl=`<div class="tw"><table class="wip-t"><thead><tr><th></th>${cols.map(c=>`<th class="n">${esc(c.lab)}<div class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">${esc(c.sub)}</div></th>`).join('')}</tr></thead><tbody>
+    ${M.map(([l,k,t,g])=>`<tr${k==='ou'?' class="wip-ou"':''}><td>${l}</td>${cols.map((c,i)=>`<td class="n money ${k==='ou'||k==='gp'||k==='mtd'?((c.d[k]||0)<0?'neg':''):''}">${f(t,c.d[k])}${dl(t,c.d[k],prevOf(i)?prevOf(i)[k]:null,g)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const codes=S2.length?(()=>{const last=S2[0];const ids=[...new Set([...now.codes.map(x=>x.id),...last.d.codes.map(x=>x.id)])];const g=(L,id)=>L.find(x=>x.id===id)||null;
+    const R=ids.map(id=>{const a=g(now.codes,id),b=g(last.d.codes,id);const nm=(a||b);return {nm:[nm.code,nm.name].filter(Boolean).join(' · '),a:a?a.ff:0,b:b?b.ff:0}}).filter(r=>Math.abs(r.a-r.b)>=1);
+    return `<details class="wip-codes"${UI.wipCodes?' open':''}><summary class="hint">Forecast final cost by cost code: now against ${monthLabel(last.m)} (${R.length} changed)</summary>${R.length?`<div class="tw"><table><thead><tr><th>Cost code</th><th class="n">${monthLabel(last.m)}</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.nm)}</td><td class="n money">${money(r.b)}</td><td class="n money">${money(r.a)}</td><td class="n money ${r.a>r.b?'neg':'pos'}">${r.a>r.b?'+':'−'}${money(Math.abs(r.a-r.b))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No cost code has changed.</p>'}</details>`})():'';
+  return `<div class="panel wip-panel">${head}${tbl}${S2.length>4&&!UI.wipAll?`<button class="btn ghost" data-act="wip-all">Show all ${S2.length} months</button>`:''}${codes}
+    ${S2.length?'':`<p class="hint" style="margin:8px 0 0">No month saved yet.${due?` The ${monthLabel(due)} WIP is saved by itself the first time Overview or Cost to complete is opened (or press Save now).`:` The first one is saved after ${fmtDate(wipMonthEnd(new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0')))}.`}</p>`}
+    ${S2.length&&window.__me&&window.__me.role==='admin'&&!ro?`<p class="hint" style="margin:8px 0 0">Saved months are locked. As an admin you can remove the latest one if it was saved by mistake: ${(()=>{const arm=UI.wipDelAt&&Date.now()-UI.wipDelAt<6000;return `<button class="btn ${arm?'armed':'ghost'}" data-act="wip-del" data-v="${S2[0].m}">${arm?'Confirm: remove '+monthLabel(S2[0].m):'Remove '+monthLabel(S2[0].m)}</button>`})()}</p>`:''}</div>`}
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('wip-codes'))UI.wipCodes=d.open},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="wip-"]');if(!b)return;const a=b.dataset.act;
+  if(a==='wip-all'){UI.wipAll=1;render();return}
+  if(roView('cost'))return;
+  if(a==='wip-save'){if(wipSave(b.dataset.v,false))render();return}
+  if(a==='wip-del'){if(!(window.__me&&window.__me.role==='admin'))return;if(!(UI.wipDelAt&&Date.now()-UI.wipDelAt<6000)){UI.wipDelAt=Date.now();render();setTimeout(()=>{if(UI.wipDelAt&&Date.now()-UI.wipDelAt>=6000){UI.wipDelAt=0;if(UI.view==='cost')render()}},6100);return}
+    UI.wipDelAt=0;const W=wipDoc();W.snaps=W.snaps.filter(s=>s.m!==b.dataset.v);WIP_AUTO=PID;persist('project/wip');render();return}});
+
 /* ---------- Exceptions: one screen listing everything on this job that needs attention ----------
    Each check reads the job's own data (nothing is stored for the list itself), so a row clears by itself once it's fixed.
    A row that's fine as it is can be marked OK (kept in Project details, S.info.excOk, with who and when) and moves to "Marked OK".
@@ -8896,6 +9100,8 @@ const EXC_CATS=[
   ['claimcf','Claims that differ from the cash flow forecast','Progress claim vs Cash flow'],
   ['prog','Programme tasks past their date at 0%','Programme'],
   ['supp','Supplier names and contacts','MOSD headers, Orders'],
+  ['d2ddup','Day to Day invoices that belong to a PO','Orders & invoices'],
+  ['wip','Monthly WIP not saved','Cost to complete'],
   ['late','Orders late','Procurement'],
   ['hrs','Tasks forecasting over their hours','Labour & tasks'],
   ['loss','Forecast loss','Cost to complete']];
@@ -8961,6 +9167,8 @@ function excList(){const out=[];const add=(cat,key,title,detail,go,extra)=>out.p
     for(const [oid,o] of ORDS){const n=String(o.supplier||'');if(!String(o.poNo||'').trim())continue;
       if(odd(n)||odd(o.poMeta&&o.poMeta.supplier))add('supp','oname'+oid,`${poName(o)}: the supplier name looks wrong`,`“${(odd(n)?n:o.poMeta.supplier).slice(0,80)}”`,()=>goOrder(oid));
       else if(/^\s*(tbc|tba|tbd|\?+)\s*$/i.test(n))add('supp','otbc'+oid,`${poName(o)}: supplier still “${n.trim()}”`,`${o.itemDesc||''}`,()=>goOrder(oid))}});
+  safe('d2ddup',()=>{for(const v of ccD2dDup())add('d2ddup',v.oid+'|'+(v.x.ref||'')+'|'+(v.x.date||''),`Invoice ${v.x.ref||''} (${money2(v.amt)}) is in Day to Day but shows PO ${v.po}`,`It’s also counted on PO ${v.po} (its PO amount and what’s left on it). Move it onto PO ${v.po}.`,()=>goInvoice(v.oid,v.j,-1))});
+  safe('wip',()=>{const k=wipDue();if(k)add('wip',k,`The ${monthLabel(k)} WIP hasn’t been saved`,'It’s saved by itself when Overview or Cost to complete is opened by someone who can edit, or press Save now',()=>{UI.view='cost';render()})});
   safe('late',()=>{for(const [id,p] of Object.entries(S.procs||{})){if(!p||p.status==='Complete'||p.status==='Delivered'||!p.required||p.ordered)continue;const by=addDays(p.required,-7*num(p.lead));if(by>=T)continue;
     add('late',id,`${p.item||'Unnamed item'}: should have been ordered by ${fmtDate(by)}`,`To arrive ${fmtDate(p.required)}`,()=>{UI.view='procurement';render()})}});
   safe('hrs',()=>{TASK_IDS.forEach((t,i)=>{const x=taskCalc(t);if(x.varHrs<0)add('hrs',t,`${TASKS[i]}: forecast ${hrs(x.fc)} hrs against ${hrs(x.est)} estimated`,`${hrs(-x.varHrs)} hrs over`,()=>{UI.view='labour';render()})})});
@@ -9818,6 +10026,11 @@ function apply(parts,v){
     l[c]=v;if(c==='mat')delete l.matFromParts;persist('variations/'+a)}return}
   if(kind==='dwg'){if(S.dwgs[a]){S.dwgs[a][b]=v;persist('drawings/'+a)}return}
   if(kind==='ordsec'){const x=ordSecs().find(x=>x.id===a);if(x){x[b]=v;persist('project/info');if(b==='name')scheduleRender(0)}return}
+  if(kind==='ccx'){const x=ccById(a);if(x){x[b]=v;ccSave();scheduleRender(b==='kind'?0:350)}return}
+  if(kind==='ccd'){const D=ccDoc();D.d2d[a]=v;ccSave();scheduleRender(350);return}
+  if(kind==='occ'){const o=S.orders[a];if(o){if(v)o.cc=v;else delete o.cc;persist('orders/'+a);render()}return}
+  if(kind==='oscc'){const x=ordSecs().find(x=>x.id===a);if(x){if(v)x.cc=v;else delete x.cc;persist('project/info');render()}return}
+  if(kind==='mscc'){const m=S.msods[a];if(m){if(v)m.cc=v;else delete m.cc;persist('msod/'+a);render()}return}
   if(kind==='proc'&&b==='orderId'){const p=S.procs[a];if(p){if(v)p.orderId=v;else p.orderId='none';persist('procurement/'+a);scheduleRender(0)}return}
   if(kind==='ord'&&b==='parent'){const o=S.orders[a];if(!o)return;const was=o.parent;const P=v&&S.orders[v];
     /* never under itself, under a PO that's under another, or when it has POs under it (one level) */
@@ -10509,6 +10722,7 @@ delete src.sec;tgt.subs.push(src);const tto=M.to||M.t;S.tasks[M.t]=d;S.tasks[tto
     else if(kind==='pkg'){window.__sb.from('packages').delete().eq('id',id).then(({error})=>{TEAMMSG=error?'Could not delete the package: '+error.message:'Deleted the package. Its projects are now visible to everyone with “All projects” access.';loadTeam()});return}
     else if(kind==='team'){window.__sb.from('team').delete().eq('email',x).then(({error})=>{TEAMMSG=error?'Could not remove: '+error.message:'Removed '+x+'.';loadTeam()});return}
     else if(kind==='llog'){S.llog.rows.splice(+x,1);persist('project/labourlog')}
+    else if(kind==='cc'){const D=ccDoc();D.codes=D.codes.filter(c=>c.id!==id);ccSave()}
     else if(kind==='site'){delete S.site[id];SITEV++;removeDoc('site/'+id)}
     else if(kind==='pcsec'){claimDoc().secs.splice(+x,1);persist('project/claim')}
     else if(kind==='pch'){claimDoc().hist.splice(+x,1);persist('project/claim')}
@@ -10526,7 +10740,7 @@ delete src.sec;tgt.subs.push(src);const tto=M.to||M.t;S.tasks[M.t]=d;S.tasks[tto
 /* ---------- undo / redo ---------- */
 const UNDO={stack:[],redo:[],burstKey:null,burstAt:0};
 function undoSnap(){const o={};const add=(p,d)=>{if(d!==undefined&&d!==null)o[p]=JSON.stringify(d)};
-  add('project/info',S.info);add('project/invcheck',S.invchk);add('project/cashflow',S.cash);add('project/crew',S.crew);add('project/labourlog',S.llog);add('project/claim',S.claim);add('project/programme',S.prog);add('project/lbu',S.lbu);
+  add('project/info',S.info);add('project/invcheck',S.invchk);add('project/cashflow',S.cash);add('project/crew',S.crew);add('project/labourlog',S.llog);add('project/claim',S.claim);add('project/programme',S.prog);add('project/lbu',S.lbu);add('project/wip',S.wip);
   for(const [c,m] of [['variations',S.vars],['orders',S.orders],['procurement',S.procs],['msod',S.msods],['tasks',S.tasks],['apartments',S.apt],['drawings',S.dwgs],['site',S.site],['itpx',S.itpx||{}]])for(const k in m)add(c+'/'+k,m[k]);
   return o}
 const snapKey=o=>Object.keys(o).sort().map(k=>k+'='+o[k]).join('\n');
@@ -10539,7 +10753,7 @@ function undoRestore(snap){setTimeout(pcvNotify,0);
   for(const p of paths){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');
     if(snap[p]===undefined){if(MAP[c]){delete S[MAP[c]][id];removeDoc(p)}else if(p==='project/claim'){S.claim=null}continue}
     const d=JSON.parse(snap[p]);deleted.delete(p);
-    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
+    if(c==='project'){if(id==='invcheck')S.invchk=micNorm(d);else if(id==='pcview')S.pcview=d;else if(id==='programme')S.prog=normProg(d);else if(id==='lbu')S.lbu=lbuNorm(d);else if(id==='wip')S.wip=d&&typeof d==='object'?d:null;else if(id==='info')S.info=d;else if(id==='cashflow')S.cash=d;else if(id==='crew')S.crew=d;else if(id==='labourlog')S.llog=d;else if(id==='claim')S.claim=d}
     else if(c==='apartments'){S.apt[id]=normTrade(id,d);structDirty.add(id);exists.delete(p)}
     else S[MAP[c]][id]=d;
     persist(p)}
@@ -11425,7 +11639,7 @@ let unsubs=[];let PROJ_OK='';const WAITP=new Set();
 function projLoaded(){PROJ_OK=PID;if(!WAITP.size)return;const L=[...WAITP];WAITP.clear();for(const p of L){if(exists.has(p)){console.warn('Not saved: '+p+' was changed before the job had loaded; the saved version is kept');if(latest[p]!==undefined&&!isDirty(p))applyDoc(p,clone(latest[p]))}else persist(p)}scheduleRender()}
 const projReady=()=>PROJ_OK===PID;
 async function projWaitReady(ms){const t0=Date.now();while(!projReady()){if(Date.now()-t0>ms)return false;await new Promise(r=>setTimeout(r,250))}return true}
-function blankState(){Object.assign(S,{pcview:null,lbu:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
+function blankState(){Object.assign(S,{pcview:null,lbu:null,wip:null,invchk:{items:[]},prog:{start:'',days:[1,2,3,4,5],hol:[],base:false,tasks:[]},llog:{rows:[]},info:{},cash:{start:'',m:{}},crew:{rows:null},vars:{},orders:{},procs:{},msods:{},ests:{},tasks:{},apt:{},dwgs:{},site:{},notes:{},itpx:{},dreg:{},claim:null})}
 async function flushAll(){const keys=Object.keys(pending);await Promise.all(keys.map(k=>{clearTimeout(pending[k]);return flush(k)}))}
 function subscribe(){
   unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];
