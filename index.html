@@ -8262,7 +8262,46 @@ function taSave(){let ch=false;viewEl.querySelectorAll('textarea[id]').forEach(t
 function taApply(){viewEl.querySelectorAll('textarea[id]').forEach(t=>{const h=TAH[taKey(t)];if(h&&t.style.height!==h)t.style.height=h})}
 document.addEventListener('mouseup',()=>{if(viewEl.querySelector('textarea[style*="height"]'))taSave()});
 document.addEventListener('pointerup',()=>{if(viewEl.querySelector('textarea[style*="height"]'))taSave()});
+/* ---- staying in the box you're in when the page is redrawn ----
+   A box is found again after a redraw by its id, or by what it's bound to (its data-… attributes, name, label), or by where it sits.
+   When you leave a box, the browser saves it ("change") and then moves you into the box you clicked; a redraw in between removed
+   that box, which left you in no box at all. So redraws asked for while focus is moving wait a moment (setTimeout 0), and while the
+   mouse is down on a box they wait until it's let go. What you've typed in a box that saves when you leave it is kept too. */
+const FK_ATTR=n=>n.startsWith('data-')||n==='name'||n==='aria-label'||n==='placeholder'||n==='type'||n==='id';
+function focusKey(el,root){if(!el||!root||el===root||!el.isConnected||!root.contains(el)||!el.tagName)return null;
+  try{if(el.id&&root.querySelectorAll('#'+CSS.escape(el.id)).length===1)return {id:el.id};
+    let sel=el.tagName.toLowerCase(),n=0;for(const at of el.attributes)if(FK_ATTR(at.name)&&at.name!=='id'){sel+=`[${at.name}="${CSS.escape(at.value)}"]`;n++}
+    if(n){const L=[...root.querySelectorAll(sel)];return {sel,i:L.indexOf(el),n:L.length}}
+    const path=[];let x=el;while(x&&x!==root){const par=x.parentElement;if(!par)return null;path.unshift([[...par.children].indexOf(x),x.tagName]);x=par}return x===root?{path}:null}catch(e){return null}}
+function focusFind(k,root){if(!k||!root)return null;
+  try{if(k.id)return root.querySelector('#'+CSS.escape(k.id));
+    if(k.sel){const L=root.querySelectorAll(k.sel);if(L.length===k.n)return L[k.i]||null;return L.length===1?L[0]:null}
+    let x=root;for(const [i,t] of k.path){x=x.children[i];if(!x||x.tagName!==t)return null}return x}catch(e){return null}}
+const isTextBox=x=>!!x&&(x.tagName==='TEXTAREA'||(x.tagName==='INPUT'&&/^(text|search|email|tel|url|number|password|)$/.test(x.type||'')));
+document.addEventListener('change',e=>{try{if(e.target)e.target.__cmt=1}catch(_){}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter')try{if(e.target)e.target.__cmt=1}catch(_){}},true);
+function focusSave(root){const a=document.activeElement;const k=focusKey(a,root);if(!k)return null;let s0=null,s1=null;try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}return {root,a,k,s0,s1}}
+/* a box that saves when you leave it (not as you type): what you've typed is put aside while the page is redrawn, so taking the
+   old box away doesn't save half a word, and put into the new box afterwards (unless what's saved there changed meanwhile) */
+function focusHold(F){const a=F&&F.a;if(!a||!isTextBox(a)||a.dataset.b!==undefined||a.__cmt||a.value===a.defaultValue)return;F.typed=a.value;F.dv=a.defaultValue;try{a.value=a.defaultValue}catch(e){}}
+function focusRestore(F){if(!F)return null;const el=focusFind(F.k,F.root);
+  if(F.typed!=null){const put=el&&isTextBox(el)&&el.defaultValue===F.dv;if(put)el.value=F.typed;else if(F.a&&F.a.isConnected&&F.a!==el)try{F.a.value=F.typed}catch(e){}if(put||el===F.a)try{el.setSelectionRange(F.s0,F.s1)}catch(e){}}
+  if(!el)return null;const cur=document.activeElement;
+  if(el===F.a&&cur===el)return el;/* still in it */
+  if(cur&&cur!==document.body&&cur!==F.a&&cur.isConnected)return null;/* you've moved on to something else */
+  try{el.focus({preventScroll:true})}catch(e){}try{if(F.s0!=null&&el.setSelectionRange)el.setSelectionRange(F.s0,F.s1)}catch(e){}return el}
+/* the browser is in the middle of moving focus (a box's change / blur is being handled) */
+const inFocusMove=()=>{const e=window.event;return !!e&&(e.type==='change'||e.type==='blur'||e.type==='focusout')};
+/* the mouse is down on a box: redraws wait until it's let go, so the click lands in the box and selecting text by dragging works */
+const PTR={on:false,t:0,held:false,tm:0};
+document.addEventListener('pointerdown',e=>{const t=e.target&&e.target.closest&&e.target.closest('input,textarea');PTR.on=!!(t&&isTextBox(t)&&e.button===0&&viewEl&&viewEl.contains(t));PTR.t=Date.now();
+  clearTimeout(PTR.tm);if(PTR.on)PTR.tm=setTimeout(ptrEnd,3000);else if(PTR.held){PTR.held=false;setTimeout(render,0)}},true);
+function ptrEnd(){clearTimeout(PTR.tm);if(!PTR.on)return;PTR.on=false;if(PTR.held){PTR.held=false;setTimeout(render,0)}}
+document.addEventListener('pointerup',ptrEnd,true);document.addEventListener('pointercancel',ptrEnd,true);addEventListener('blur',ptrEnd);
+let RENDER_Q=false;
 function render(){
+  if(inFocusMove()){if(!RENDER_Q){RENDER_Q=true;setTimeout(()=>{RENDER_Q=false;render()},0)}return}
+  if(PTR.on&&Date.now()-PTR.t<3000){PTR.held=true;return}
   if(RD&&RD.on){RD.held=true;return}/* not while a row is being dragged: it redraws when you let go */
   if(isDateBox(document.activeElement)){DATE_HOLD=true;return}
   if(isTypeBox(document.activeElement)){TYPE_HOLD=true;try{siteLive()}catch(e){}return}
@@ -8272,22 +8311,21 @@ function render(){
   if(UI.view==='labour'||UI.view==='progress')try{syncNodeColl()}catch(e){console.error(e)}
   if(!canView(UI.view)){const f=firstView();if(f){UI.view=f;try{history.replaceState(null,'','#'+f)}catch(e){}}}
   if(!firstView()){renderChrome();MORPH_VIEW=null;MORPH_HTML='';viewEl.innerHTML='<div class="panel empty"><b>No tabs yet</b>An admin hasn’t given you access to any tabs. Ask them to choose your tabs in Team & users.</div>';return}
-  const a=document.activeElement;const id=a&&viewEl.contains(a)?a.id:null;let s0=null,s1=null;const tv=id&&a.tagName==='INPUT'?a.value:null;
-  try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}
+  const a=document.activeElement;const FS=focusSave(viewEl);const tv=FS&&a.tagName==='INPUT'?a.value:null;
   taSave();
   const tws=[...viewEl.querySelectorAll('.tw')].map(t=>[t.scrollLeft,t.scrollTop]);
   renderChrome();
   const keepSc={};viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{keepSc[el.id||('vp'+i)]=el.scrollTop});
   const html=(V[UI.view]||V.overview)()+vpickHtml()+mvtoHtml()+cptoHtml()+tmvHtml();
   /* the progress claim can run to thousands of boxes: it's updated in place rather than rebuilt */
+  focusHold(FS);
   if(UI.view==='claim'&&MORPH_VIEW==='claim'&&viewEl.firstChild){if(html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
   [...viewEl.querySelectorAll('.tw')].forEach((t,i)=>{if(tws[i]){t.scrollLeft=tws[i][0];t.scrollTop=tws[i][1]}});
   try{stkAll()}catch(e){}
-  if(id){const el=document.getElementById(id);if(el){el.focus({preventScroll:true});
-    if(el.tagName==='INPUT'&&typeof tv==='string'&&el.value!==tv&&tv.trim()!==''&&/^[\d\s$,.%-]*$/.test(tv)&&/^[\d\s$,.%-]*$/.test(el.value)&&num(tv)===num(el.value))el.value=tv;
-    try{if(s0!=null&&el.setSelectionRange)el.setSelectionRange(s0,s1)}catch(e){}}}
+  if(FS){const el=focusRestore(FS);if(el){
+    if(el.tagName==='INPUT'&&typeof tv==='string'&&el.value!==tv&&tv.trim()!==''&&/^[\d\s$,.%-]*$/.test(tv)&&/^[\d\s$,.%-]*$/.test(el.value)&&num(tv)===num(el.value)){el.value=tv;try{if(FS.s0!=null&&el.setSelectionRange)el.setSelectionRange(FS.s0,FS.s1)}catch(e){}}}}
   try{rdDecorate()}catch(e){console.error(e)}
   try{ordDetFit()}catch(e){}
   if(UI.llogFlash&&UI.view==='cashflow')try{llogShowMoved()}catch(e){}
@@ -11956,7 +11994,7 @@ function dmkDraw(){if(!DMK||!DMK.vp)return;const svg=document.getElementById('dm
   svg.setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);svg.style.width=vp.width*z+'px';svg.style.height=vp.height*z+'px';
   svg.dataset.tool=DMK.tool;const ppm=dmkPpm();const L=dmkPage();const vis=dmkVisIn(DMK.id);if(DMK.sel>=0&&L[DMK.sel]&&!vis(L[DMK.sel]))DMK.sel=-1;
   svg.innerHTML=L.map((s,i)=>vis(s)?dmkSvgShape(s,i,ppm,i===DMK.sel):'').join('')+(DMK.draft?dmkSvgShape(DMK.draft,-1,ppm,false).replace('class="dmk-s"','class="dmk-s draft"'):'')}
-function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
+function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;if(inFocusMove()){clearTimeout(DMK.barQ);DMK.barQ=setTimeout(dmkBar,0);return}const FS=focusSave(b);focusHold(FS);const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
   const tools=DMK_TOOLS.filter(([t])=>!ro||t==='pan'||t==='sel').map(([t,ic,tt])=>`<button type="button" class="dmk-tb${DMK.tool===t?' on':''}" data-dmk="tool" data-v="${t}" title="${esc(tt)}" aria-label="${esc(tt)}" aria-pressed="${DMK.tool===t}">${ic}</button>`).join('');
   const cols=DMK_COL.map(c=>`<button type="button" class="dmk-col${DMK.col===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Colour" aria-label="Colour ${c}"></button>`).join('');
   const scaleTxt=ppm?(S0.how==='ratio'&&S0.r?'1:'+S0.r:'calibrated'):'not set';
@@ -11971,6 +12009,7 @@ function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!
     ${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}
     <span style="flex:1"></span><button type="button" class="btn primary" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing): it opens anywhere, offline too">⤓ PDF with markups</button>
     ${DMK.msg?`<span class="dmk-msg" role="status">${esc(DMK.msg)}</span>`:''}`;
+  focusRestore(FS);
   if(DMK.cal)setTimeout(()=>{const i=document.getElementById('dmk_calm');if(i&&document.activeElement!==i)i.focus()},20)}
 function dmkCountBox(){const C=dmkCounts();const cur=String(DMK.cl||'').trim();const ex=cur?C.find(o=>o.name.toLowerCase()===cur.toLowerCase()):null;const sym=ex?ex.sym:DMK.sym;
   return `<span class="dmk-grp dmk-cntbox" role="group" aria-label="Count"><span class="hint">Counting</span><select class="f dmk-clsel" data-dmk="cl" aria-label="Which count">${C.map(o=>`<option value="${esc(o.name)}"${o===ex?' selected':''}>${dmkSymCh(o.sym)} ${esc(o.name)} (${o.all})</option>`).join('')}${ex?'':`<option value="" selected>${cur?esc(cur)+' (new)':'New count'}</option>`}<option value="__new">＋ New count</option></select>
@@ -11980,7 +12019,7 @@ function dmkCountBox(){const C=dmkCounts();const cur=String(DMK.cl||'').trim();c
 /* rename a count everywhere on the drawing (a name that's already used joins the two) */
 function dmkClRename(from,to){to=String(to||'').trim().slice(0,40);if(!to)return false;const A=dmkClAll(from);if(!A.length){DMK.cl=to;return true}
   if(to===dmkCl(A[0]))return false;dmkUndoPush();for(const s of A)s.lab=to;DMK.cl=to;dmkSave();return true}
-function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');if(!el)return;const d=dmkDocOf(DMK.id)||{};const L=(d.pages&&d.pages[String(DMK.n)])||[];const ppm=dmkPpm();
+function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');if(!el)return;if(inFocusMove()){clearTimeout(DMK.sideQ);DMK.sideQ=setTimeout(dmkSide,0);return}const FS=focusSave(el);focusHold(FS);const d=dmkDocOf(DMK.id)||{};const L=(d.pages&&d.pages[String(DMK.n)])||[];const ppm=dmkPpm();
   const nm={pen:'Pen',hl:'Highlight',line:'Line',arrow:'Arrow',rect:'Rectangle',ell:'Ellipse',cloud:'Cloud',text:'Text',len:'Length',area:'Area',count:'Count',cal:'Scale line'};
   const val=s=>s.t==='len'?(ppm?dmkFmt(dmkLen(s.p)/ppm,'m'):'—'):s.t==='area'?(ppm?dmkFmt(dmkArea(s.p)/ppm/ppm,'m²'):'—'):s.t==='count'?String(s.p.length/2):s.t==='text'?esc(String(s.txt||'').slice(0,40)):'';
   const ro=dmkRo();const Ls=dmkLayers(d);const vis=dmkVisIn(DMK.id,d);const act=dmkActLy();const lyName=id=>(Ls.find(l=>l.id===id)||Ls[0]).name;
@@ -12001,7 +12040,7 @@ function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');i
   el.innerHTML=`${lys}${cts}${sel&&!ro?`<div class="dmk-selp"><b>Selected: ${nm[sel.t]||sel.t}${sel.t==='count'?' · '+esc(dmkCl(sel)):''}</b>${sel.t==='count'?`<label class="hint dmk-lab">Name this count (every page)<input class="f" id="dmk_lab" value="${esc(dmkCl(sel))}" placeholder="e.g. Downlights" maxlength="40"></label>`:''}<label class="hint dmk-lab">Layer${sel.t==='count'?' (every page of this count)':''}<select class="f" data-dmkly="move">${Ls.map(l=>`<option value="${esc(l.id)}"${dmkLy(sel,Ls)===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label></div>`:''}
     <div class="dmk-hd"><h4>Markups${DMK.np>1?' · page '+DMK.n:''}</h4></div>${L.length?grp:'<p class="hint">No markups on this page yet. Pick a tool above and draw on the drawing.</p>'}
     ${tl||ta||tc?`<div class="dmk-tot"><b>Totals on this page${hidN?' (layers showing)':''}</b>${tl?`<div>Length <span>${ppm?dmkFmt(tl/ppm,'m'):'set the scale'}</span></div>`:''}${ta?`<div>Area <span>${ppm?dmkFmt(ta/ppm/ppm,'m²'):'set the scale'}</span></div>`:''}${tc?`<div>Counted <span>${tc}</span></div>`:''}</div>`:''}
-    <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${d.rev&&DMK.row.rev&&d.rev!==DMK.row.rev?` <b class="neg">Made on Rev ${esc(d.rev)}; this is Rev ${esc(DMK.row.rev)}.</b>`:''}</p>`}
+    <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${d.rev&&DMK.row.rev&&d.rev!==DMK.row.rev?` <b class="neg">Made on Rev ${esc(d.rev)}; this is Rev ${esc(DMK.row.rev)}.</b>`:''}</p>`;focusRestore(FS)}
 function dmkPt(e){const svg=document.getElementById('dmk_svg');const R=svg.getBoundingClientRect();return [(e.clientX-R.left)/DMK.z,(e.clientY-R.top)/DMK.z]}
 function dmkAdd(s){const me=window.__me||{};s.by=me.name||me.email||'';s.at=Date.now();s.id=uid('k');if(s.ly==null)s.ly=dmkActLy();if(dmkHidden(DMK.id,s.ly))dmkSetHidden(DMK.id,s.ly,false);dmkUndoPush();dmkPage().push(s);dmkSave()}
 function dmkFinish(){if(!DMK||!DMK.draft)return;const s=DMK.draft;DMK.draft=null;const p=s.p;

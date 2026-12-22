@@ -8278,15 +8278,18 @@ function focusFind(k,root){if(!k||!root)return null;
     if(k.sel){const L=root.querySelectorAll(k.sel);if(L.length===k.n)return L[k.i]||null;return L.length===1?L[0]:null}
     let x=root;for(const [i,t] of k.path){x=x.children[i];if(!x||x.tagName!==t)return null}return x}catch(e){return null}}
 const isTextBox=x=>!!x&&(x.tagName==='TEXTAREA'||(x.tagName==='INPUT'&&/^(text|search|email|tel|url|number|password|)$/.test(x.type||'')));
-/* a box that saves when you leave it keeps what you've typed when the page is redrawn under you (unless what's saved changed meanwhile) */
-function focusTyped(a,el){if(!a||!el||a===el||!isTextBox(a)||!isTextBox(el)||a.__cmt)return;if(a.value!==a.defaultValue&&el.defaultValue===a.defaultValue&&el.value!==a.value)el.value=a.value}
 document.addEventListener('change',e=>{try{if(e.target)e.target.__cmt=1}catch(_){}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter')try{if(e.target)e.target.__cmt=1}catch(_){}},true);
 function focusSave(root){const a=document.activeElement;const k=focusKey(a,root);if(!k)return null;let s0=null,s1=null;try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}return {root,a,k,s0,s1}}
-function focusRestore(F){if(!F)return null;const el=focusFind(F.k,F.root);if(!el)return null;const cur=document.activeElement;
+/* a box that saves when you leave it (not as you type): what you've typed is put aside while the page is redrawn, so taking the
+   old box away doesn't save half a word, and put into the new box afterwards (unless what's saved there changed meanwhile) */
+function focusHold(F){const a=F&&F.a;if(!a||!isTextBox(a)||a.dataset.b!==undefined||a.__cmt||a.value===a.defaultValue)return;F.typed=a.value;F.dv=a.defaultValue;try{a.value=a.defaultValue}catch(e){}}
+function focusRestore(F){if(!F)return null;const el=focusFind(F.k,F.root);
+  if(F.typed!=null){const put=el&&isTextBox(el)&&el.defaultValue===F.dv;if(put)el.value=F.typed;else if(F.a&&F.a.isConnected&&F.a!==el)try{F.a.value=F.typed}catch(e){}if(put||el===F.a)try{el.setSelectionRange(F.s0,F.s1)}catch(e){}}
+  if(!el)return null;const cur=document.activeElement;
   if(el===F.a&&cur===el)return el;/* still in it */
   if(cur&&cur!==document.body&&cur!==F.a&&cur.isConnected)return null;/* you've moved on to something else */
-  focusTyped(F.a,el);try{el.focus({preventScroll:true})}catch(e){}try{if(F.s0!=null&&el.setSelectionRange)el.setSelectionRange(F.s0,F.s1)}catch(e){}return el}
+  try{el.focus({preventScroll:true})}catch(e){}try{if(F.s0!=null&&el.setSelectionRange)el.setSelectionRange(F.s0,F.s1)}catch(e){}return el}
 /* the browser is in the middle of moving focus (a box's change / blur is being handled) */
 const inFocusMove=()=>{const e=window.event;return !!e&&(e.type==='change'||e.type==='blur'||e.type==='focusout')};
 /* the mouse is down on a box: redraws wait until it's let go, so the click lands in the box and selecting text by dragging works */
@@ -8315,6 +8318,7 @@ function render(){
   const keepSc={};viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{keepSc[el.id||('vp'+i)]=el.scrollTop});
   const html=(V[UI.view]||V.overview)()+vpickHtml()+mvtoHtml()+cptoHtml()+tmvHtml();
   /* the progress claim can run to thousands of boxes: it's updated in place rather than rebuilt */
+  focusHold(FS);
   if(UI.view==='claim'&&MORPH_VIEW==='claim'&&viewEl.firstChild){if(html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
@@ -11990,7 +11994,7 @@ function dmkDraw(){if(!DMK||!DMK.vp)return;const svg=document.getElementById('dm
   svg.setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);svg.style.width=vp.width*z+'px';svg.style.height=vp.height*z+'px';
   svg.dataset.tool=DMK.tool;const ppm=dmkPpm();const L=dmkPage();const vis=dmkVisIn(DMK.id);if(DMK.sel>=0&&L[DMK.sel]&&!vis(L[DMK.sel]))DMK.sel=-1;
   svg.innerHTML=L.map((s,i)=>vis(s)?dmkSvgShape(s,i,ppm,i===DMK.sel):'').join('')+(DMK.draft?dmkSvgShape(DMK.draft,-1,ppm,false).replace('class="dmk-s"','class="dmk-s draft"'):'')}
-function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;if(inFocusMove()){clearTimeout(DMK.barQ);DMK.barQ=setTimeout(dmkBar,0);return}const FS=focusSave(b);const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
+function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;if(inFocusMove()){clearTimeout(DMK.barQ);DMK.barQ=setTimeout(dmkBar,0);return}const FS=focusSave(b);focusHold(FS);const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
   const tools=DMK_TOOLS.filter(([t])=>!ro||t==='pan'||t==='sel').map(([t,ic,tt])=>`<button type="button" class="dmk-tb${DMK.tool===t?' on':''}" data-dmk="tool" data-v="${t}" title="${esc(tt)}" aria-label="${esc(tt)}" aria-pressed="${DMK.tool===t}">${ic}</button>`).join('');
   const cols=DMK_COL.map(c=>`<button type="button" class="dmk-col${DMK.col===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Colour" aria-label="Colour ${c}"></button>`).join('');
   const scaleTxt=ppm?(S0.how==='ratio'&&S0.r?'1:'+S0.r:'calibrated'):'not set';
@@ -12015,7 +12019,7 @@ function dmkCountBox(){const C=dmkCounts();const cur=String(DMK.cl||'').trim();c
 /* rename a count everywhere on the drawing (a name that's already used joins the two) */
 function dmkClRename(from,to){to=String(to||'').trim().slice(0,40);if(!to)return false;const A=dmkClAll(from);if(!A.length){DMK.cl=to;return true}
   if(to===dmkCl(A[0]))return false;dmkUndoPush();for(const s of A)s.lab=to;DMK.cl=to;dmkSave();return true}
-function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');if(!el)return;if(inFocusMove()){clearTimeout(DMK.sideQ);DMK.sideQ=setTimeout(dmkSide,0);return}const FS=focusSave(el);const d=dmkDocOf(DMK.id)||{};const L=(d.pages&&d.pages[String(DMK.n)])||[];const ppm=dmkPpm();
+function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');if(!el)return;if(inFocusMove()){clearTimeout(DMK.sideQ);DMK.sideQ=setTimeout(dmkSide,0);return}const FS=focusSave(el);focusHold(FS);const d=dmkDocOf(DMK.id)||{};const L=(d.pages&&d.pages[String(DMK.n)])||[];const ppm=dmkPpm();
   const nm={pen:'Pen',hl:'Highlight',line:'Line',arrow:'Arrow',rect:'Rectangle',ell:'Ellipse',cloud:'Cloud',text:'Text',len:'Length',area:'Area',count:'Count',cal:'Scale line'};
   const val=s=>s.t==='len'?(ppm?dmkFmt(dmkLen(s.p)/ppm,'m'):'—'):s.t==='area'?(ppm?dmkFmt(dmkArea(s.p)/ppm/ppm,'m²'):'—'):s.t==='count'?String(s.p.length/2):s.t==='text'?esc(String(s.txt||'').slice(0,40)):'';
   const ro=dmkRo();const Ls=dmkLayers(d);const vis=dmkVisIn(DMK.id,d);const act=dmkActLy();const lyName=id=>(Ls.find(l=>l.id===id)||Ls[0]).name;
