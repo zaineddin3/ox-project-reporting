@@ -1165,6 +1165,41 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmk-ct .hint{font-size:11px;padding-left:19px}
 .dmk-sw{font-style:normal;width:14px;text-align:center;font-size:13px}
 .dmk-hdb{display:flex;gap:4px;align-items:center}
+.dmk-hdb{display:flex;gap:4px;align-items:center}
+.dmk-body{position:relative}
+.dmk-bar,.dmk-bot,.dmk-zf,.dmk-side,.dmk-menu{touch-action:manipulation}
+.dmk-bot:empty,.dmk-zf:empty{display:none}
+.dmk-bot{background:var(--surface);color:var(--ink);box-shadow:0 -1px 0 var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;font-size:13px}
+.dmk-botrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;justify-content:center}
+.dmk-botrow .dmk-grp{border-left:0;padding:0;flex-wrap:wrap}
+.dmk-compact .dmk-bar{gap:6px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top,0px));flex-wrap:wrap}
+.dmk-compact .dmk-name{flex:1;min-width:0;max-width:none}.dmk-compact .dmk-name .hint{display:none}
+.dmk-compact .dmk-pages{border-left:0;padding:0}
+.dmk-compact .dmk-tb{min-width:40px;height:40px;font-size:17px}
+.dmk-compact .dmk-col{width:26px;height:26px}
+.dmk-bot .dmk-w{width:auto!important;flex:none;min-width:64px;max-width:80px}
+.dmk-bot .dmk-grp{gap:4px}
+.dmk-compact .dmk-bot .btn.ghost{min-width:36px;min-height:36px;font-size:17px;padding:4px 6px}
+.dmk-compact .dmk-cnh{display:none}
+.dmk-compact #dmk_cln{width:120px!important}
+.dmk-compact .dmk-sptip{text-align:center}
+.dmk-x1{min-width:38px;padding:6px 10px}
+.dmk-scchip{white-space:nowrap}.dmk-scchip.warn{color:var(--warn-ink,#a35a00)}.dmk-scchip.on{background:var(--sunk)}
+.dmk-pdf1{white-space:nowrap}
+.dmk-more{flex-basis:100%;display:flex;justify-content:center;padding-top:2px}.dmk-more .dmk-grp{border-left:0}
+.dmk-compact:not(.dmk-sheet) .dmk-zf{right:302px}
+.dmk-syms{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.dmk-bot .dmk-tools{justify-content:center;flex-wrap:wrap}
+.dmk-bot .dmk-clsel{max-width:200px}
+.dmk-zf{position:absolute;right:12px;bottom:12px;z-index:4;display:flex;flex-direction:column;gap:8px;align-items:center}
+.dmk-zb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+.dmk-zb.dmk-zfit{font-size:12px;font-weight:700}
+.dmk-zvf{font-size:11px;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;padding:1px 6px}
+.dmk-sheet .dmk-side{display:block;position:absolute;top:0;right:0;bottom:0;width:min(340px,88vw);z-index:6;transform:translateX(105%);transition:transform .2s ease;box-shadow:-6px 0 20px rgba(0,0,0,.3);padding-top:40px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.dmk-sheet.dmk-panon .dmk-side{transform:none}
+.dmk-shx{position:absolute;top:6px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:var(--sunk);color:inherit;font-size:16px;cursor:pointer}
+.dmk-panb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-reduced-motion:reduce){.dmk-sheet .dmk-side{transition:none}}
 .dmk-carry{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:var(--warn-bg,#fff4e0);border:1px solid var(--warn,#f08c00)}.dmk-carry p{margin:3px 0 6px}
 .dr-carry{font-size:11px;padding:1px 6px;border-radius:9px;background:var(--warn-bg,#fff4e0);color:var(--warn-ink,#a35a00);white-space:nowrap;margin-left:4px}
 .to-it.to-zrow{grid-template-columns:22px minmax(0,1fr) auto auto auto}
@@ -12107,7 +12142,7 @@ function dmkBox(s,G){G=G||dmkGeo(s,0);const X=[],Y=[];for(const L of G.lines)for
 /* ---- the viewer ---- */
 async function dmkOpen(id){const r=drFind(id);if(!r)return;dmkClose();
   const el=document.createElement('div');el.className='dmk';el.id='dmk';el.setAttribute('role','dialog');el.setAttribute('aria-label','Mark up '+(r.no||r.title||'drawing'));
-  el.innerHTML=`<div class="dmk-bar" id="dmk_bar"></div><div class="dmk-body"><div class="dmk-scroll" id="dmk_scroll"><div class="dmk-pg" id="dmk_pg"><canvas id="dmk_cv"></canvas><svg id="dmk_svg" xmlns="http://www.w3.org/2000/svg"></svg></div><p class="dmk-load" id="dmk_load">Opening the drawing…</p></div><aside class="dmk-side" id="dmk_side"></aside></div>`;
+  el.innerHTML=`<div class="dmk-bar" id="dmk_bar"></div><div class="dmk-body"><div class="dmk-scroll" id="dmk_scroll"><div class="dmk-pg" id="dmk_pg"><canvas id="dmk_cv"></canvas><svg id="dmk_svg" xmlns="http://www.w3.org/2000/svg"></svg></div><p class="dmk-load" id="dmk_load">Opening the drawing…</p></div><div class="dmk-zf" id="dmk_zf"></div><aside class="dmk-side" id="dmk_side"></aside></div><div class="dmk-bot" id="dmk_bot"></div>`;
   document.body.appendChild(el);document.body.classList.add('dmk-open');
   DMK={id,row:r,el,n:1,np:1,z:1,tool:dmkRo()?'pan':'sel',col:DMK_COL[0],w:2,sym:'o',cl:'',ly:'',draft:null,sel:-1,undo:[],redo:[],pdf:null,vp:null,cal:null,msg:'',closed:false};
   dmkBar();dmkSide();dmkWire();
@@ -12132,28 +12167,44 @@ function dmkDraw(){if(!DMK||!DMK.vp)return;const svg=document.getElementById('dm
   svg.setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);svg.style.width=vp.width*z+'px';svg.style.height=vp.height*z+'px';
   svg.dataset.tool=DMK.tool;const ppm=dmkPpm();const L=dmkPage();const vis=dmkVisIn(DMK.id);if(DMK.sel>=0&&L[DMK.sel]&&!vis(L[DMK.sel]))DMK.sel=-1;
   svg.innerHTML=L.map((s,i)=>s.t==='space'&&vis(s)?dmkSvgShape(s,i,ppm,i===DMK.sel):'').join('')+L.map((s,i)=>s.t!=='space'&&vis(s)?dmkSvgShape(s,i,ppm,i===DMK.sel):'').join('')+(DMK.draft?dmkSvgShape(DMK.draft,-1,ppm,false).replace('class="dmk-s"','class="dmk-s draft"'):'')}
-function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;if(inFocusMove()){clearTimeout(DMK.barQ);DMK.barQ=setTimeout(dmkBar,0);return}const FS=focusSave(b);focusHold(FS);const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
+/* phones and tablets: a short bar on top (close, drawing, pages, scale, the side panel, PDF), every tool along the bottom where the
+   thumb is, zoom buttons over the drawing (and two fingers pinch to zoom and move it); on narrow screens the side panel slides in */
+const DMK_MQC=window.matchMedia?matchMedia('(max-width:900px),(pointer:coarse) and (max-width:1366px)'):null;
+const DMK_MQS=window.matchMedia?matchMedia('(max-width:999px)'):null;
+const dmkCompact=()=>!!(DMK_MQC&&DMK_MQC.matches);
+const dmkSheet=()=>!!(DMK_MQS&&DMK_MQS.matches);
+function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!b)return;if(inFocusMove()){clearTimeout(DMK.barQ);DMK.barQ=setTimeout(dmkBar,0);return}
+  const bot=document.getElementById('dmk_bot'),zf=document.getElementById('dmk_zf');const cmp=dmkCompact(),sh=dmkSheet();
+  DMK.el.classList.toggle('dmk-compact',cmp);DMK.el.classList.toggle('dmk-sheet',sh);DMK.el.classList.toggle('dmk-panon',sh&&!!DMK.panel);
+  const FS=focusSave(b);focusHold(FS);const FS2=bot?focusSave(bot):null;focusHold(FS2);
+  const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
   const tools=DMK_TOOLS.filter(([t])=>!ro||t==='pan'||t==='sel').map(([t,ic,tt])=>`<button type="button" class="dmk-tb${DMK.tool===t?' on':''}" data-dmk="tool" data-v="${t}" title="${esc(tt)}" aria-label="${esc(tt)}" aria-pressed="${DMK.tool===t}">${ic}</button>`).join('');
   const cols=DMK_COL.map(c=>`<button type="button" class="dmk-col${DMK.col===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Colour" aria-label="Colour ${c}"></button>`).join('');
   const scaleTxt=ppm?(S0.how==='ratio'&&S0.r?'1:'+S0.r:'calibrated'):'not set';
-  b.innerHTML=`<button type="button" class="btn" data-dmk="close">✕ Close</button><b class="dmk-name" title="${esc(drName(r))}">${esc(r.no||'')}${r.rev?' · Rev '+esc(r.rev):''} <span class="hint">${esc(r.title||'')}</span></b>
-    ${DMK.np>1?`<span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="pg" data-v="-1"${DMK.n<=1?' disabled':''} aria-label="Previous page">‹</button><span class="hint">Page ${DMK.n} of ${DMK.np}</span><button type="button" class="btn ghost" data-dmk="pg" data-v="1"${DMK.n>=DMK.np?' disabled':''} aria-label="Next page">›</button></span>`:''}
-    <span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><span class="hint dmk-zv">${Math.round(DMK.z*100)}%</span><button type="button" class="btn ghost" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="btn ghost" data-dmk="fit">Fit</button></span>
-    <span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>
-    ${!ro&&DMK.tool==='count'?dmkCountBox():''}${!ro&&DMK.tool==='space'?'<span class="dmk-grp hint dmk-sptip">Click each corner and double-click to finish, or drag a rectangle. Then name it on the right.</span>':''}
-    ${ro?'<span class="hint">View only</span>':`<span class="dmk-grp" role="group" aria-label="Colour">${cols}<select class="f dmk-w" data-dmk="w" aria-label="Line width">${[1,2,3,5,8].map(v=>`<option value="${v}"${+DMK.w===v?' selected':''}>${v} pt</option>`).join('')}</select></span>
-    <span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="undo"${DMK.undo.length?'':' disabled'} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="btn ghost" data-dmk="redo"${DMK.redo.length?'':' disabled'} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="btn ghost" data-dmk="del"${DMK.sel>=0?'':' disabled'} title="Delete the selected markup (Delete key)" aria-label="Delete selected">🗑</button></span>`}
-    <span class="dmk-grp dmk-scale"><span class="hint">Scale</span>${ro?`<b>${esc(scaleTxt)}</b>`:`<span class="hint">1:</span><input class="f num" id="dmk_ratio" data-dmk="ratio" inputmode="decimal" value="${esc(S0.how==='ratio'&&S0.r?String(S0.r):'')}" placeholder="${ppm&&S0.how!=='ratio'?'cal.':'100'}" aria-label="Drawing scale 1 to" style="width:64px">`}${ppm?'':'<span class="hint dmk-warn">set it to measure</span>'}</span>
-    ${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}
-    <span style="flex:1"></span><button type="button" class="btn primary" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing): it opens anywhere, offline too">⤓ PDF with markups</button>
-    ${DMK.msg?`<span class="dmk-msg" role="status">${esc(DMK.msg)}</span>`:''}`;
-  focusRestore(FS);
+  const close=cmp?'<button type="button" class="btn dmk-x1" data-dmk="close" aria-label="Close">✕</button>':'<button type="button" class="btn" data-dmk="close">✕ Close</button>';
+  const name=`<b class="dmk-name" title="${esc(drName(r))}">${esc(r.no||'')}${r.rev?' · Rev '+esc(r.rev):''} <span class="hint">${esc(r.title||'')}</span></b>`;
+  const pages=DMK.np>1?`<span class="dmk-grp dmk-pages"><button type="button" class="btn ghost" data-dmk="pg" data-v="-1"${DMK.n<=1?' disabled':''} aria-label="Previous page">‹</button><span class="hint">${cmp?`${DMK.n}/${DMK.np}`:`Page ${DMK.n} of ${DMK.np}`}</span><button type="button" class="btn ghost" data-dmk="pg" data-v="1"${DMK.n>=DMK.np?' disabled':''} aria-label="Next page">›</button></span>`:'';
+  const zoom=`<span class="dmk-grp dmk-zoom"><button type="button" class="btn ghost" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><span class="hint dmk-zv">${Math.round(DMK.z*100)}%</span><button type="button" class="btn ghost" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="btn ghost" data-dmk="fit">Fit</button></span>`;
+  const ctx=`${!ro&&DMK.tool==='count'?dmkCountBox():''}${!ro&&DMK.tool==='space'?`<span class="dmk-grp hint dmk-sptip">Click each corner and double-click to finish, or drag a rectangle. Then name it ${sh?'in ☰':'on the right'}.</span>`:''}${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}`;
+  const opts=ro?'<span class="hint">View only</span>':`<span class="dmk-grp" role="group" aria-label="Colour">${cols}<select class="f dmk-w" data-dmk="w" aria-label="Line width">${[1,2,3,5,8].map(v=>`<option value="${v}"${+DMK.w===v?' selected':''}>${v} pt</option>`).join('')}</select></span>
+    <span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="undo"${DMK.undo.length?'':' disabled'} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="btn ghost" data-dmk="redo"${DMK.redo.length?'':' disabled'} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="btn ghost" data-dmk="del"${DMK.sel>=0?'':' disabled'} title="Delete the selected markup (Delete key)" aria-label="Delete selected">🗑</button></span>`;
+  const scale=`<span class="dmk-grp dmk-scale"><span class="hint">Scale</span>${ro?`<b>${esc(scaleTxt)}</b>`:`<span class="hint">1:</span><input class="f num" id="dmk_ratio" data-dmk="ratio" inputmode="decimal" value="${esc(S0.how==='ratio'&&S0.r?String(S0.r):'')}" placeholder="${ppm&&S0.how!=='ratio'?'cal.':'100'}" aria-label="Drawing scale 1 to" style="width:64px">`}${ppm?'':'<span class="hint dmk-warn">set it to measure</span>'}</span>`;
+  const panel=sh?`<button type="button" class="btn${DMK.panel?' on':''} dmk-panb" data-dmk="panel" aria-pressed="${!!DMK.panel}" title="Layers, spaces, counts and markups" aria-label="Layers, spaces, counts and markups">☰</button>`:'';
+  const msg=DMK.msg?`<span class="dmk-msg" role="status">${esc(DMK.msg)}</span>`:'';
+  if(cmp&&bot&&zf){
+    const chip=`<button type="button" class="btn ghost dmk-scchip${ppm?'':' warn'}${DMK.more?' on':''}" data-dmk="more" aria-expanded="${!!DMK.more}" title="Drawing scale">${ppm?esc(scaleTxt):'Scale?'}</button>`;
+    b.innerHTML=`${close}${name}${pages}${chip}${panel}<button type="button" class="btn primary dmk-pdf1" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing)" aria-label="Download the PDF with markups">⤓ PDF</button>${DMK.more?`<div class="dmk-more">${scale}</div>`:''}`;
+    bot.innerHTML=`${msg?`<div class="dmk-botrow">${msg}</div>`:''}${ctx?`<div class="dmk-botrow dmk-ctx">${ctx}</div>`:''}<div class="dmk-botrow"><span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${opts}</div>`;
+    zf.innerHTML=`<button type="button" class="dmk-zb" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="dmk-zb" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><button type="button" class="dmk-zb dmk-zfit" data-dmk="fit" aria-label="Fit to the screen">Fit</button><span class="dmk-zv dmk-zvf">${Math.round(DMK.z*100)}%</span>`}
+  else{if(bot)bot.innerHTML='';if(zf)zf.innerHTML='';
+    b.innerHTML=`${close}${name}${pages}${zoom}<span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${ctx}${opts}${scale}<span style="flex:1"></span>${panel}<button type="button" class="btn primary" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing): it opens anywhere, offline too">⤓ PDF with markups</button>${msg}`}
+  focusRestore(FS);focusRestore(FS2);
   if(DMK.cal)setTimeout(()=>{const i=document.getElementById('dmk_calm');if(i&&document.activeElement!==i)i.focus()},20)}
 function dmkCountBox(){const C=dmkCounts();const cur=String(DMK.cl||'').trim();const ex=cur?C.find(o=>o.name.toLowerCase()===cur.toLowerCase()):null;const sym=ex?ex.sym:DMK.sym;
   return `<span class="dmk-grp dmk-cntbox" role="group" aria-label="Count"><span class="hint">Counting</span><select class="f dmk-clsel" data-dmk="cl" aria-label="Which count">${C.map(o=>`<option value="${esc(o.name)}"${o===ex?' selected':''}>${dmkSymCh(o.sym)} ${esc(o.name)} (${o.all})</option>`).join('')}${ex?'':`<option value="" selected>${cur?esc(cur)+' (new)':'New count'}</option>`}<option value="__new">＋ New count</option></select>
     <input class="f" id="dmk_cln" value="${esc(cur)}" placeholder="Name, e.g. Downlights" aria-label="Name of this count" maxlength="40" style="width:150px">
-    ${DMK_SYM.map(([k,ic,nm])=>`<button type="button" class="dmk-tb dmk-sym${sym===k?' on':''}" data-dmk="sym" data-v="${k}" title="${nm}" aria-label="Symbol: ${nm}" aria-pressed="${sym===k}" style="color:${sym===k?'#fff':esc(ex?ex.c:DMK.col)}">${ic}</button>`).join('')}
-    <b class="dmk-cn" title="On this page${ex&&ex.all!==ex.pg?' ('+ex.all+' on the whole drawing)':''}">${ex?ex.pg:0}</b><span class="hint dmk-cnh">right-click a mark to take it off</span></span>`}
+    <span class="dmk-syms">${DMK_SYM.map(([k,ic,nm])=>`<button type="button" class="dmk-tb dmk-sym${sym===k?' on':''}" data-dmk="sym" data-v="${k}" title="${nm}" aria-label="Symbol: ${nm}" aria-pressed="${sym===k}" style="color:${sym===k?'#fff':esc(ex?ex.c:DMK.col)}">${ic}</button>`).join('')}
+    <b class="dmk-cn" title="On this page${ex&&ex.all!==ex.pg?' ('+ex.all+' on the whole drawing)':''}">${ex?ex.pg:0}</b><span class="hint dmk-cnh">right-click a mark to take it off</span></span></span>`}
 /* rename a count everywhere on the drawing (a name that's already used joins the two) */
 function dmkClRename(from,to){to=String(to||'').trim().slice(0,40);if(!to)return false;const A=dmkClAll(from);if(!A.length){DMK.cl=to;return true}
   if(to===dmkCl(A[0]))return false;dmkUndoPush();for(const s of A)s.lab=to;DMK.cl=to;dmkSave();return true}
@@ -12190,7 +12241,7 @@ function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');i
   const inSp=sel&&sel.t!=='space'?dmkSpOf(sel,L):'';
   const CR=dmkCarried(DMK.row);const ck=!CR&&d.carry&&d.carry.ok&&d.carry.to===DMK.row.rev?d.carry:null;
   const carry=CR?`<div class="dmk-carry" role="status"><b>Carried over from Rev ${esc(CR.from)}</b><p class="hint">These ${all} markup${all===1?' was':'s were'} made on Rev ${esc(CR.from)} and ${all===1?'has':'have'} moved to Rev ${esc(CR.to)}. Check they still line up with what changed.</p>${ro?'':'<button type="button" class="btn dmk-sm" data-dmk="carryok">✓ Checked, they line up</button>'}</div>`:'';
-  el.innerHTML=`${carry}${lys}${sps}${cts}${sel&&sel.t==='space'?'':sel&&!ro?`<div class="dmk-selp"><b>Selected: ${nm[sel.t]||sel.t}${sel.t==='count'?' · '+esc(dmkCl(sel)):''}</b>${inSp?`<div class="hint">In: ${esc(inSp)}</div>`:''}${sel.t==='count'?`<label class="hint dmk-lab">Name this count (every page)<input class="f" id="dmk_lab" value="${esc(dmkCl(sel))}" placeholder="e.g. Downlights" maxlength="40"></label>`:''}<label class="hint dmk-lab">Layer${sel.t==='count'?' (every page of this count)':''}<select class="f" data-dmkly="move">${Ls.map(l=>`<option value="${esc(l.id)}"${dmkLy(sel,Ls)===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label></div>`:''}
+  el.innerHTML=`${dmkSheet()?'<button type="button" class="dmk-shx" data-dmk="panel" aria-label="Close the panel">✕</button>':''}${carry}${lys}${sps}${cts}${sel&&sel.t==='space'?'':sel&&!ro?`<div class="dmk-selp"><b>Selected: ${nm[sel.t]||sel.t}${sel.t==='count'?' · '+esc(dmkCl(sel)):''}</b>${inSp?`<div class="hint">In: ${esc(inSp)}</div>`:''}${sel.t==='count'?`<label class="hint dmk-lab">Name this count (every page)<input class="f" id="dmk_lab" value="${esc(dmkCl(sel))}" placeholder="e.g. Downlights" maxlength="40"></label>`:''}<label class="hint dmk-lab">Layer${sel.t==='count'?' (every page of this count)':''}<select class="f" data-dmkly="move">${Ls.map(l=>`<option value="${esc(l.id)}"${dmkLy(sel,Ls)===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label></div>`:''}
     <div class="dmk-hd"><h4>Markups${DMK.np>1?' · page '+DMK.n:''}</h4></div>${L.some(q=>q.t!=='space')?grp:'<p class="hint">No markups on this page yet. Pick a tool above and draw on the drawing.</p>'}
     ${tl||ta||tc?`<div class="dmk-tot"><b>Totals on this page${hidN?' (layers showing)':''}</b>${tl?`<div>Length <span>${ppm?dmkFmt(tl/ppm,'m'):'set the scale'}</span></div>`:''}${ta?`<div>Area <span>${ppm?dmkFmt(ta/ppm/ppm,'m²'):'set the scale'}</span></div>`:''}${tc?`<div>Counted <span>${tc}</span></div>`:''}</div>`:''}
     <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${CR?` <b class="neg">Made on Rev ${esc(CR.from)}; this is Rev ${esc(CR.to)}.</b>`:ck?` Carried over from Rev ${esc(ck.from)}${ck.by?`, checked by ${esc(ck.by)}`:''}.`:''}</p>`;focusRestore(FS);
@@ -12206,14 +12257,16 @@ function dmkFinish(){if(!DMK||!DMK.draft)return;const s=DMK.draft;DMK.draft=null
 function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const sc=el.querySelector('#dmk_scroll');let drag=null,space=false;
   el.addEventListener('click',e=>{const b=e.target.closest('[data-dmk]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT')return;const a=b.dataset.dmk,v=b.dataset.v;
     if(a==='close'){dmkClose();return}
+    if(a==='panel'){DMK.panel=!DMK.panel;dmkBar();if(DMK.panel)dmkSide();return}
+    if(a==='more'){DMK.more=!DMK.more;dmkBar();if(DMK.more)setTimeout(()=>{const i=document.getElementById('dmk_ratio');if(i)i.focus()},30);return}
     if(a==='tool'){dmkFinish();DMK.tool=v;DMK.sel=-1;DMK.cnt=null;if(v!=='cal')DMK.cal=null;dmkDraw();dmkBar();dmkSide();return}
     if(a==='col'){DMK.col=v;if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s){dmkUndoPush();if(s.t==='count')for(const q of dmkClAll(dmkCl(s)))q.c=v;else s.c=v;dmkSave();dmkDraw();dmkSide()}}
       else if(DMK.tool==='count'&&!dmkRo()){const A=dmkClAll(DMK.cl);if(A.length){dmkUndoPush();for(const q of A)q.c=v;dmkSave();dmkDraw();dmkSide()}}dmkBar();return}
     if(a==='sym'){if(dmkRo())return;DMK.sym=v;const A=dmkClAll(DMK.cl);if(A.length){dmkUndoPush();for(const q of A)q.sym=v;dmkSave();dmkDraw();dmkSide()}dmkBar();return}
-    if(a==='clpick'){if(dmkRo())return;dmkFinish();const o=dmkClFind(v);DMK.tool='count';DMK.cl=o?o.name:v;if(o){DMK.sym=o.sym;DMK.col=o.c}DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
+    if(a==='clpick'){if(dmkRo())return;dmkFinish();if(dmkSheet())DMK.panel=false;const o=dmkClFind(v);DMK.tool='count';DMK.cl=o?o.name:v;if(o){DMK.sym=o.sym;DMK.col=o.c}DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
     if(a==='carryok'){if(dmkRo())return;const CR=dmkCarried(DMK.row);if(!CR)return;const d=dmkEnsure(DMK.id);const me=window.__me||{};d.carry={from:CR.from,to:CR.to,ok:1,by:me.name||me.email||'',okAt:Date.now()};dmkSave();dmkSide();dmkBar();return}
     if(a==='speye'){dmkSetHidden(DMK.id,DMK_SPK,!dmkHidden(DMK.id,DMK_SPK));const s=dmkPage()[DMK.sel];if(s&&s.t==='space')DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
-    if(a==='spnew'){if(dmkRo())return;dmkFinish();DMK.tool='space';DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
+    if(a==='spnew'){if(dmkRo())return;dmkFinish();if(dmkSheet())DMK.panel=false;DMK.tool='space';DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
     if(a==='spdel'){if(dmkRo())return;const L=dmkPage();const i=+v;if(!L[i]||L[i].t!=='space')return;DMK.sel=i;dmkDel();return}
     if(a==='spcsv'){dmkSpCsv();return}
     if(a==='lyeye'){const h=!dmkHidden(DMK.id,v);dmkSetHidden(DMK.id,v,h);dmkDraw();dmkBar();dmkSide();return}
@@ -12227,7 +12280,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(a==='zoom'){dmkZoom(DMK.z*(+v));return}if(a==='fit'){dmkRenderPage(true);return}
     if(a==='undo'){dmkUndo(true);return}if(a==='redo'){dmkUndo(false);return}
     if(a==='del'){dmkDel();return}
-    if(a==='pick'){DMK.sel=+v;DMK.tool='sel';dmkDraw();dmkBar();dmkSide();return}
+    if(a==='pick'){DMK.sel=+v;DMK.tool='sel';if(dmkSheet())DMK.panel=false;dmkDraw();dmkBar();dmkSide();return}
     if(a==='calx'){DMK.cal=null;dmkBar();return}
     if(a==='calok'){dmkCalSet();return}
     if(a==='pdf'){dmkPdf();return}});
@@ -12243,10 +12296,25 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(t.dataset.dmkly==='move'){if(dmkRo())return;const s=dmkPage()[DMK.sel];if(!s)return;dmkLayersEdit();dmkUndoPush();for(const q of s.t==='count'?dmkClAll(dmkCl(s)):[s])q.ly=t.value;if(dmkHidden(DMK.id,t.value))DMK.sel=-1;dmkSave();dmkDraw();dmkBar();dmkSide();return}});
   el.addEventListener('keydown',e=>{if(e.target.id==='dmk_calm'&&e.key==='Enter'){e.preventDefault();dmkCalSet()}
     if((e.target.id==='dmk_cln'||e.target.id==='dmk_lab'||e.target.dataset.dmkly==='name'||e.target.dataset.dmksp==='name')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+  /* touch: two fingers pinch to zoom and move the drawing (whatever the first finger had just started is taken back); on a phone the
+     side panel closes when the drawing is tapped */
+  const TCH=new Map();let pin=null,t0=null;
+  el.addEventListener('pointerdown',e=>{if(DMK&&DMK.panel&&dmkSheet()&&e.target.closest&&e.target.closest('#dmk_scroll')){DMK.panel=false;dmkBar();e.stopPropagation();e.preventDefault()}},true);
+  svg.addEventListener('pointerdown',e=>{if(!DMK||e.pointerType!=='touch')return;TCH.set(e.pointerId,[e.clientX,e.clientY]);
+    if(TCH.size===1){t0={u:DMK.undo.length,draft:DMK.draft?JSON.stringify(DMK.draft):null,sel:DMK.sel,cal:DMK.cal};return}
+    e.stopImmediatePropagation();e.preventDefault();if(pin||TCH.size!==2)return;
+    if(t0){if(DMK.undo.length>t0.u){dmkUndo(true);DMK.redo.pop()}DMK.draft=t0.draft?JSON.parse(t0.draft):null;DMK.cal=t0.cal;DMK.sel=t0.sel;drag=null;dmkDraw();dmkBar();dmkSide()}
+    const [a,b2]=[...TCH.values()];pin={d:Math.hypot(a[0]-b2[0],a[1]-b2[1])||1,mx:(a[0]+b2[0])/2,my:(a[1]+b2[1])/2}});
+  svg.addEventListener('pointermove',e=>{if(!pin||!TCH.has(e.pointerId))return;e.stopImmediatePropagation();TCH.set(e.pointerId,[e.clientX,e.clientY]);if(TCH.size<2)return;
+    const [a,b2]=[...TCH.values()];const d=Math.hypot(a[0]-b2[0],a[1]-b2[1])||1,mx=(a[0]+b2[0])/2,my=(a[1]+b2[1])/2;const R=sc.getBoundingClientRect();
+    dmkZoom(DMK.z*d/pin.d,mx-R.left,my-R.top);sc.scrollLeft-=mx-pin.mx;sc.scrollTop-=my-pin.my;pin.d=d;pin.mx=mx;pin.my=my});
+  const tEnd=e=>{if(!TCH.has(e.pointerId))return;TCH.delete(e.pointerId);if(pin){e.stopImmediatePropagation();if(TCH.size<2){pin=null;drag=null}}if(!TCH.size)t0=null};
+  svg.addEventListener('pointerup',tEnd);svg.addEventListener('pointercancel',tEnd);
+  const mq=()=>{if(DMK&&!DMK.closed){dmkBar();dmkSide();if(DMK.vp)dmkZoom(DMK.z)}};for(const m of [DMK_MQC,DMK_MQS])if(m&&m.addEventListener)m.addEventListener('change',mq);DMK.mq=mq;
   svg.addEventListener('pointerdown',e=>{if(!DMK||!DMK.vp||e.button>0)return;const [x,y]=dmkPt(e);const T=space?'pan':DMK.tool;const ro=dmkRo();
     if(T==='pan'||(ro&&T!=='sel')){drag={pan:1,sx:e.clientX,sy:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};svg.setPointerCapture(e.pointerId);return}
     if(T==='sel'){const g=e.target.closest&&e.target.closest('.dmk-s');const k=g?+g.dataset.k:-1;DMK.sel=k;dmkDraw();dmkBar();dmkSide();
-      if(k>=0&&!ro){drag={move:1,x,y,k,pushed:false};svg.setPointerCapture(e.pointerId)}return}
+      if(k>=0&&!ro){drag={move:1,x,y,k,pushed:false};svg.setPointerCapture(e.pointerId)}else if(k<0&&e.pointerType==='touch'){drag={pan:1,sx:e.clientX,sy:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};svg.setPointerCapture(e.pointerId)}return}
     if(ro)return;
     if(T==='text'){e.preventDefault();dmkText(x,y);return}
     if(T==='count'){if(!String(DMK.cl||'').trim())DMK.cl=dmkClNew();const s=dmkClOnPage();
@@ -12291,7 +12359,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();dmkUndo(!e.shiftKey);return}
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();dmkUndo(false);return}};
   document.addEventListener('keydown',DMK.key,true);document.addEventListener('keyup',DMK.key,true);
-  const fin=DMK;const obs=new MutationObserver(()=>{if(!document.body.contains(fin.el)){document.removeEventListener('keydown',fin.key,true);document.removeEventListener('keyup',fin.key,true);obs.disconnect()}});obs.observe(document.body,{childList:true})}
+  const fin=DMK;const obs=new MutationObserver(()=>{if(!document.body.contains(fin.el)){for(const m of [DMK_MQC,DMK_MQS])if(m&&m.removeEventListener&&fin.mq)m.removeEventListener('change',fin.mq);document.removeEventListener('keydown',fin.key,true);document.removeEventListener('keyup',fin.key,true);obs.disconnect()}});obs.observe(document.body,{childList:true})}
 function dmkZoom(z,cx,cy){if(!DMK||!DMK.vp)return;const sc=document.getElementById('dmk_scroll');const z0=DMK.z;z=Math.max(0.1,Math.min(8,z));if(Math.abs(z-z0)<1e-3)return;
   if(cx==null){cx=sc.clientWidth/2;cy=sc.clientHeight/2}const px=(sc.scrollLeft+cx)/z0,py=(sc.scrollTop+cy)/z0;DMK.z=z;
   const pg=document.getElementById('dmk_pg');pg.style.width=DMK.vp.width*z+'px';pg.style.height=DMK.vp.height*z+'px';const cv=document.getElementById('dmk_cv');cv.style.width=DMK.vp.width*z+'px';cv.style.height=DMK.vp.height*z+'px';
