@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1c2732">
+<title>Site sign in</title>
+<link rel="icon" href="../icons/icon-192.png">
+<script src="../config.js"></script>
+<style>
+:root{--navy:#1c2732;--or:#b5541c;--or2:#e2884d;--ink:#1c2732;--mut:#5d6670;--line:#d6d0c7;--bg:#f4f1ec;--ok:#2f7d4f;--bad:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 16px}
+header .brand{font-weight:800;letter-spacing:.04em;font-size:13px;color:var(--or2)}
+header h1{margin:4px 0 0;font-size:22px;line-height:1.2}
+header .addr{margin-top:4px;color:#c9d1da;font-size:14px}
+main{max-width:480px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom,0px))}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+input{width:100%;font:inherit;font-size:18px;padding:12px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid rgba(226,136,77,.45);border-color:var(--or)}
+.f{margin-bottom:14px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+button{font:inherit;font-weight:800;font-size:19px;border-radius:12px;padding:16px 10px;border:0;cursor:pointer;touch-action:manipulation}
+.in{background:var(--or);color:#fff}
+.out{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btns.was-in .out{background:var(--navy);color:#fff}
+.btns.was-in .in{background:#fff;color:var(--or);border:2px solid var(--or)}
+button:disabled{opacity:.55;cursor:default}
+.state{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#eef2f6;font-size:15px}
+.msg{margin-top:12px;font-size:15px}
+.err{color:var(--bad);font-weight:600}
+.done{text-align:center;padding:26px 16px}
+.tick{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:46px;color:#fff;background:var(--ok)}
+.tick.out{background:var(--navy)}
+.done h2{margin:0 0 4px;font-size:24px}
+.done .when{font-size:20px;font-weight:700}
+.done .who{color:var(--mut);margin-top:4px}
+.link{background:none;color:var(--or);font-size:16px;font-weight:700;padding:10px;margin-top:14px;text-decoration:underline}
+.small{color:var(--mut);font-size:13px;margin-top:16px;text-align:center}
+.bad{border-color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="brand">OXFORD ELECTRICAL · SITE SIGN IN</div><h1 id="job">Checking the code…</h1><div class="addr" id="addr"></div></header>
+<main>
+  <div class="card" id="form" hidden>
+    <p class="state" id="state" hidden></p>
+    <div class="f"><label for="name">Your full name</label><input id="name" autocomplete="name" autocapitalize="words" maxlength="60" placeholder="First and last name"></div>
+    <div class="f"><label for="co">Company</label><input id="co" autocomplete="organization" autocapitalize="words" maxlength="60" placeholder="e.g. Oxford Electrical, or your labour hire company"></div>
+    <div class="btns" id="btns"><button class="in" id="bin" type="button">Sign in</button><button class="out" id="bout" type="button">Sign out</button></div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <p class="hint">Your name and company are remembered on this phone. If you let it, your phone’s location is saved with each sign in and out.</p>
+  </div>
+  <div class="card done" id="done" hidden>
+    <div class="tick" id="tick">✓</div>
+    <h2 id="dh">Signed in</h2>
+    <div class="when" id="dwhen"></div>
+    <div class="who" id="dwho"></div>
+    <button class="link" id="again" type="button">Back</button>
+  </div>
+  <div class="card" id="bad" hidden><p class="err" id="badmsg"></p><p class="hint">Ask your supervisor for the current sign-in code for this job.</p></div>
+  <p class="small">Sign in when you arrive on site and sign out when you leave.</p>
+</main>
+<script>
+(function(){
+  'use strict';
+  var C = window.OX_CONFIG || {};
+  var FN = (C.supabaseUrl || '') + '/functions/v1/signin';
+  var $ = function(id){ return document.getElementById(id); };
+  // the job and its code come after # in the link, so they aren't sent to the web host
+  var q = new URLSearchParams((location.hash || '').replace(/^#/, '') || location.search);
+  var P = q.get('p') || '', K = q.get('k') || '';
+  var store = { get: function(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set: function(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
+  var dev = store.get('oxsi_dev');
+  if (!dev) { dev = ''; var a = new Uint8Array(18); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function(_, i){ a[i] = Math.random() * 256; }); for (var i = 0; i < a.length; i++) dev += 'abcdefghijklmnopqrstuvwxyz0123456789'[a[i] % 36]; store.set('oxsi_dev', dev); }
+  var busy = false, last = null;
+  function t(iso){ var d = new Date(iso); return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); }
+  function day(iso){ var d = new Date(iso), n = new Date(); if (d.toDateString() === n.toDateString()) return 'today'; var y = new Date(n); y.setDate(n.getDate() - 1); if (d.toDateString() === y.toDateString()) return 'yesterday'; return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function call(body){
+    body.p = P; body.k = K; body.device = dev;
+    return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.supabaseAnonKey || '' }, body: JSON.stringify(body), cache: 'no-store' })
+      .then(function(r){ return r.json().catch(function(){ return { error: 'Couldn’t reach the sign-in register just now. Try again in a minute.' }; }); });
+  }
+  function bad(m){ $('form').hidden = true; $('done').hidden = true; $('bad').hidden = false; $('badmsg').textContent = m; $('job').textContent = 'Site sign in'; }
+  function showState(){
+    var s = $('state');
+    if (last && last.at) { s.hidden = false; s.textContent = (last.kind === 'in' ? 'You signed in ' : 'You signed out ') + day(last.at) + ' at ' + t(last.at) + (last.name ? ' as ' + last.name : '') + '.'; }
+    else s.hidden = true;
+    $('btns').className = 'btns' + (last && last.kind === 'in' && day(last.at) === 'today' ? ' was-in' : '');
+  }
+  function where(){
+    return new Promise(function(res){
+      if (!navigator.geolocation) return res(null);
+      var done = false, fin = function(v){ if (!done) { done = true; res(v); } };
+      setTimeout(function(){ fin(null); }, 6000);
+      try { navigator.geolocation.getCurrentPosition(function(p){ fin({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); }, function(){ fin(null); }, { enableHighAccuracy: true, timeout: 5500, maximumAge: 60000 }); } catch(e){ fin(null); }
+    });
+  }
+  function sign(kind){
+    if (busy) return;
+    var name = $('name').value.replace(/\s+/g, ' ').trim(), co = $('co').value.replace(/\s+/g, ' ').trim();
+    $('name').classList.remove('bad'); $('msg').textContent = ''; $('msg').className = 'msg';
+    if (name.length < 2 || name.indexOf(' ') < 0) { $('name').classList.add('bad'); $('name').focus(); $('msg').className = 'msg err'; $('msg').textContent = 'Type your first and last name.'; return; }
+    store.set('oxsi_name', name); store.set('oxsi_co', co);
+    busy = true; $('bin').disabled = $('bout').disabled = true; $('msg').textContent = (kind === 'in' ? 'Signing in' : 'Signing out') + '…';
+    where().then(function(g){
+      var b = { action: 'sign', kind: kind, name: name, company: co };
+      if (g) { b.lat = g.lat; b.lng = g.lng; b.acc = g.acc; }
+      return call(b);
+    }).then(function(r){
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn’t sign ' + kind + '. Try again.');
+      last = { kind: kind, at: r.at, name: r.who || name };
+      $('form').hidden = true; $('done').hidden = false;
+      $('tick').className = 'tick' + (kind === 'out' ? ' out' : ''); $('tick').textContent = kind === 'out' ? '👋' : '✓';
+      $('dh').textContent = kind === 'in' ? 'Signed in' : 'Signed out';
+      $('dwhen').textContent = t(r.at) + ' ' + day(r.at);
+      $('dwho').textContent = (r.who || name) + (co ? ' · ' + co : '');
+    }).catch(function(e){
+      $('msg').className = 'msg err';
+      $('msg').textContent = navigator.onLine === false ? 'No signal. Try again when you have signal: you haven’t been signed ' + kind + ' yet.' : (e && e.message) || 'Something went wrong. Try again.';
+    }).then(function(){ busy = false; $('bin').disabled = $('bout').disabled = false; });
+  }
+  // another job's code scanned while this page is open: start again with that job
+  addEventListener('hashchange', function(){ location.reload(); });
+  $('bin').onclick = function(){ sign('in'); };
+  $('bout').onclick = function(){ sign('out'); };
+  $('again').onclick = function(){ $('done').hidden = true; $('form').hidden = false; $('msg').textContent = ''; showState(); };
+  $('name').value = store.get('oxsi_name') || ''; $('co').value = store.get('oxsi_co') || '';
+  if (!C.supabaseUrl) return bad('This page isn’t set up yet.');
+  if (!P || !K) return bad('This link is missing the job’s code. Scan the QR code on site again.');
+  call({ action: 'info' }).then(function(r){
+    if (!r || !r.ok) return bad((r && r.error) || 'This sign-in code isn’t working.');
+    $('job').textContent = [r.jobNo, r.jobName].filter(Boolean).join(' · ') || 'Site sign in';
+    $('addr').textContent = r.addr || '';
+    document.title = 'Sign in · ' + (r.jobNo || r.jobName || 'site');
+    last = r.last || null; showState();
+    $('form').hidden = false;
+    if (!$('name').value) $('name').focus();
+  }).catch(function(){ bad(navigator.onLine === false ? 'No signal. Open this page again when you have signal.' : 'Couldn’t reach the sign-in register just now. Try again in a minute.'); });
+})();
+</script>
+</body>
+</html>

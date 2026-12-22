@@ -694,15 +694,18 @@ export async function handle(req, deps) {
   const pid = String((b && b.project) || '');
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(pid)) return json({ error: 'Unknown project.' }, 400);
   const [ok, sc] = await Promise.all([deps.canSee(jwt, pid).catch(() => false), deps.scope(jwt).catch(() => '')]);
-  if (!ok || sc === 'packages') return json({ error: 'You don’t have access to this project’s sign-ins.' }, 403);
+  if (!ok) return json({ error: 'You don’t have access to this project’s sign-ins.' }, 403);
   const now = deps.now ? deps.now() : Date.now();
   const act = String(b.action || '');
+  // people invited to the job through a package see everything that's been pulled; pulling, linking and settings stay with the Oxford team
+  const ro = sc === 'packages';
+  if (ro && !['status', 'events', 'regget', 'itpget', 'itpdoc', 'itpimg'].includes(act)) return json({ error: 'Only the Oxford team can pull from Dashpivot or change the link. You can see everything that’s been pulled.' }, 403);
   try {
     if (act === 'status') {
       const row = await deps.db.get(pid);
       if (!row) return json({ linked: false });
       const source = /^https:/i.test(row.url) ? 'flowsite' : 'claude';
-      return json({ linked: true, source, host: source === 'flowsite' ? (() => { try { return new URL(row.url).hostname; } catch { return ''; } })() : '', username: source === 'flowsite' ? row.username : '', filter: row.filter || '', updatedAt: row.updated_at, fetchedAt: row.fetched_at, lastError: row.last_error || '', apps: appsOf(row.cache) });
+      return json({ linked: true, source, host: source === 'flowsite' ? (() => { try { return new URL(row.url).hostname; } catch { return ''; } })() : '', username: source === 'flowsite' ? row.username : '', filter: row.filter || '', updatedAt: row.updated_at, fetchedAt: row.fetched_at, lastError: row.last_error || '', apps: appsOf(row.cache), readonly: ro });
     }
     if (act === 'unlink') { await deps.db.del(pid); return json({ linked: false }); }
     if (act === 'save') {
@@ -725,7 +728,7 @@ export async function handle(req, deps) {
     }
     if (act === 'events') {
       const row = await deps.db.get(pid);
-      if (!row) return json({ linked: false });
+      if (!row) return json({ linked: false, readonly: ro });
       const age = row.fetched_at ? now - Date.parse(row.fetched_at) : Infinity;
       let C = row.cache; let err = '';
       // rows filled by Pull from Dashpivot (url "pull:…", or "claude:…" from the old daily pull) have no file to read: they're used as saved

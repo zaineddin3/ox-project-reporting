@@ -461,7 +461,9 @@ export async function handle(req, deps) {
     const pid = String(b.project || '');
     if (!ID.test(pid)) return json({ error: 'Unknown project.' }, 400);
     const [ok, sc] = await Promise.all([deps.canSee(jwt, pid).catch(() => false), deps.scope(jwt).catch(() => '')]);
-    if (!ok || sc === 'packages') return json({ error: 'You don’t have access to this project’s drawings.' }, 403);
+    if (!ok) return json({ error: 'You don’t have access to this project’s drawings.' }, 403);
+    // people invited to the job through a package open the drawings synced from Aconex; syncing and settings stay with the Oxford team
+    if (sc === 'packages' && !['file', 'raw'].includes(act)) return json({ error: 'Only the Oxford team can sync with Aconex or change its settings. You can open every drawing that’s been synced.' }, 403);
     const jobs = await deps.projects(); const job = jobs.find((j) => j.id === pid) || { id: pid, name: '', addr: '' };
     if (!(await deps.ax.configured())) return json({ error: 'No Aconex account is signed in yet. Press Sign in with Aconex in the Drawings tab.' }, 400);
     if (act === 'projects') {
