@@ -8271,6 +8271,9 @@ function collapseAllTasks(view){let ch=false;const add=k=>{if(!COLL.has(k)){COLL
     (td.items||[]).forEach((it,j)=>{if(it.subs&&it.subs.length){add('t'+t+'_'+j);subs(t,it,String(j))}})}
   if(ch)saveColl()}
 const ALL_TABS=()=>[...VIEWS_LIST,['team','Team & users']];
+/* the menu, the tab choices in Team & users and the To Do list's links show the tabs in alphabetical order (Invoice approvals sits
+   above the projects); the order above is still the one used to choose the tab someone lands on */
+const tabSort=L=>L.slice().sort((a,b)=>a[1].localeCompare(b[1],'en',{sensitivity:'base'}));
 /* tabs column: "key" = can edit, "key:v" = view only, missing = hidden, null = every tab, can edit */
 function tabMap(v){if(v==null)return null;const m={};for(const x of String(v).split(',').map(x=>x.trim()).filter(Boolean)){const [k,f]=x.split(':');m[k]=f==='v'?'v':'e'}return m}
 function myTabs(){const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null)return null;const m=tabMap(me.tabs);const s=new Set(Object.keys(m));if(s.has('claim'))s.add('pcview');if(s.has('labour')&&!('lbu' in m))s.add('lbu');if(s.has('overview')&&!('exceptions' in m))s.add('exceptions');return s}
@@ -8369,7 +8372,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(UI.ia&&b.closest('.rail')&&(b.dataset.act==='nav'||b.dataset.act==='proj'))iaShow(false)},true);
 function renderChrome(){
   if(bootHold()){document.getElementById('ptree').innerHTML='';document.getElementById('pname').textContent='';document.getElementById('pmeta').innerHTML='';return}
-  const navFor=pid=>(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canView(k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${!UI.ia&&pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}${k==='exceptions'&&pid===PID?(()=>{const n=excCount();return n?`<span class="nav-badge" title="${n} open">${n}</span>`:''})():''}</button>`).join('');
+  const navFor=pid=>tabSort(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canView(k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${!UI.ia&&pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}${k==='exceptions'&&pid===PID?(()=>{const n=excCount();return n?`<span class="nav-badge" title="${n} open">${n}</span>`:''})():''}</button>`).join('');
   const list=projList();
   const one=list.length<2;
   const headRow=x=>{const open=isOpenProj(x.id);
@@ -13146,7 +13149,7 @@ async function setTempPw(email,pw){const sb=window.__sb;let {data,error}=await s
   if(error)return /could not find the function|schema cache|admin_set_password/i.test(error.message)?'Temporary passwords need a one-time database update first. Ask Claude to apply “supabase-temp-password.sql”.':'Could not set the password: '+error.message;
   if(data==='no_account')return 'Their account isn’t ready yet. Try again in a minute.';
   TEAMSHARE={email,pw};return 'Temporary password set for '+email+'. Copy the message below and send it to them from your own email (Outlook) or Teams.'}
-const PICK_TABS=()=>[...ALL_TABS().filter(x=>x[0]!=='history'),['ia','Invoice approvals']];
+const PICK_TABS=()=>[['ia','Invoice approvals'],...tabSort(ALL_TABS().filter(x=>x[0]!=='history'))];
 function tabsLabel(u){if(u.tabs==null)return u.scope==='packages'&&u.role!=='admin'?'Tabs: all · no Invoice approvals':'Tabs: all';const m=tabMap(u.tabs);delete m.ia;const n=Object.keys(m).length,v=Object.values(m).filter(x=>x==='v').length;return `Tabs: ${n} of ${ALL_TABS().length}${v?` · ${v} view only`:''}${tabMap(u.tabs).ia?' · Invoice approvals':''}`}
 function tabsPicker(u){const m=tabMap(u.tabs);const em=esc(u.email);const pk=u.scope==='packages';const lv=k=>!m?(k==='ia'&&pk?'h':'e'):m[k]||'h';
   return `<tr class="sel"><td colspan="9"><div class="tabs-pick"><div class="sec-head" style="margin:0 0 8px"><div><b>What ${esc(u.name||u.email)} can do on each tab</b><p class="hint" style="margin:2px 0 0"><b>Can edit</b>: they can make changes. <b>View only</b>: they can look but not change anything. <b>Hidden</b>: they don’t see the tab. Changes apply the next time they open or refresh the app. Admins can always edit every tab.${pk?' People in a package only see Invoice approvals when it’s set to <b>Can use</b> here.':''}</p></div>
@@ -13821,7 +13824,7 @@ function tdSave(){const d=tdDoc();if(!d)return;d.updated=Date.now();const me=nbM
 function tdHtml(ro){const d=tdDoc();const ed=!!UI.tdEdit&&!ro;
   if(!d)return `<section class="td-panel" aria-label="To-do list"><div class="td-head"><b class="td-title">To-do list</b><span style="flex:1"></span><button type="button" class="btn" data-nb="todo">Hide</button></div><p class="hint">No to-do list for this project yet.</p>${ro?'':'<p><button type="button" class="btn primary" data-nb="tdnew">Start a to-do list</button></p>'}</section>`;
   const its=Array.isArray(d.items)?d.items:[];const G=Array.isArray(d.groups)&&d.groups.length?d.groups:TD_GROUPS;const n=its.filter(it=>tdDone(it)).length;
-  const tabOpts=v=>`<option value="">(no link)</option>`+VIEWS_LIST.filter(([k])=>k!=='notes').map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
+  const tabOpts=v=>`<option value="">(no link)</option>`+tabSort(VIEWS_LIST.filter(([k])=>k!=='notes')).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
   const row=it=>{const id=esc(it.id);const done=tdDone(it);const at=it.done&&it.done.at;const fq=TD_FREQ.find(([k])=>k===(it.freq||''));
     if(ed)return `<tr class="td-edrow" data-tdrow="${id}"><td class="td-c"><div class="td-mv"><span class="td-grip" draggable="true" data-tdgrip="${id}" title="Drag to move" aria-hidden="true">⠿</span><button type="button" class="td-mvb" id="tdmv_${id}_up" data-nb="tdup" data-id="${id}" title="Move up" aria-label="Move “${esc(String(it.task||'task').slice(0,60))}” up">▲</button><button type="button" class="td-mvb" id="tdmv_${id}_dn" data-nb="tddn" data-id="${id}" title="Move down" aria-label="Move “${esc(String(it.task||'task').slice(0,60))}” down">▼</button></div></td><td><textarea class="td-in" id="td_${id}_task" data-td="${id}|task" rows="2" aria-label="Task">${esc(it.task||'')}</textarea></td>
       <td><input class="td-in" id="td_${id}_when" data-td="${id}|when" value="${esc(it.when||'')}" aria-label="When"><select class="td-in" id="td_${id}_freq" data-td="${id}|freq" aria-label="Tick clears">${TD_FREQ.map(([k,l])=>`<option value="${k}"${k===(it.freq||'')?' selected':''}>${l}</option>`).join('')}</select></td>
