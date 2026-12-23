@@ -1173,6 +1173,10 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cf-tbl thead th.cf-mon{z-index:3;background:var(--soft)}.cf-tbl tfoot td.cf-mon{background:var(--soft)}
 .cf-tbl td .cur{width:140px;max-width:100%;margin-left:auto}.cf-tbl td.cf-act .act-warn{text-align:left}
 .cf-tbl .pc-chip{display:inline-block;margin:1px 0 1px 3px}.pc-early{font-style:normal;opacity:.7;font-size:10.5px}
+.boot-wait{display:flex;align-items:center;gap:10px;color:var(--muted);padding:22px}
+.boot-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:bootspin .8s linear infinite}
+@keyframes bootspin{to{transform:rotate(360deg)}}.tabs-opt.tabs-ia{border-style:dashed}
+.sg-mode{display:inline-flex;flex-wrap:wrap;gap:6px;width:fit-content;max-width:100%}.qr-card a.btn{text-decoration:none;color:inherit}.sg-src{font-size:10.5px;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--muted);font-weight:600}.fc-steps{margin:4px 0 0;padding-left:20px}.fc-steps li{margin:2px 0}
 .pc-igncell{width:70px;text-align:center}.pc-igncell input{width:18px;height:18px;cursor:pointer}.pc-ign{font-style:italic}
 .dmk-hdb{display:flex;gap:4px;align-items:center}
 .dmk-body{position:relative}
@@ -5027,8 +5031,8 @@ function siteLive(){if(UI.view!=='site'||(UI.siteTab||'day')!=='day'||!viewEl)re
     if(ro)el.querySelectorAll('input[data-b],select[data-b],textarea[data-b]').forEach(x=>x.disabled=true)}}
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-  return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours are kept here as a record. Week by task puts each person’s week on task lines, and the labour cost log takes that week’s hours from it. QR sign-in gives the job a code that workers scan with their phone to sign in and out.')}${off}
-  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['wk','Week by task'],['ts','Timesheet'],['qr','QR sign-in'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
+  return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours are kept here as a record. Week by task puts each person’s week on task lines, and the labour cost log takes that week’s hours from it. Sign-in: each job uses a QR code that workers scan with their phone, the face sign-in tablet at the gate, or both.')}${off}
+  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['wk','Week by task'],['ts','Timesheet'],['qr','Sign-in'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
   ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():tab==='wk'?wkPanel():tab==='qr'?qrPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
@@ -8249,7 +8253,19 @@ const viewEl=document.getElementById('view');
 let rTimer=null;
 function scheduleRender(ms=60){clearTimeout(rTimer);rTimer=setTimeout(render,ms)}
 const canAddProject=()=>!(HOSTED&&window.__me&&window.__me.role!=='admin'&&window.__me.scope==='packages');
-function projList(){const ids=new Set([...(HOSTED&&PROJ_LOADED&&!PROJ.main&&Object.keys(PROJ).some(k=>!PROJ[k].removed)?[]:['main']),...Object.keys(PROJ)]);if(!(HOSTED&&PROJ_LOADED&&PID==='main'&&!ids.has('main')))ids.add(PID);
+const pkgMe=()=>!!(HOSTED&&window.__me&&window.__me.role!=='admin'&&window.__me.scope==='packages');
+/* someone whose access is limited (a package, or only some tabs): nothing shows until their access and their projects are known */
+const limitedMe=()=>{const me=window.__me;return !!(me&&me.role!=='admin'&&(me.scope==='packages'||me.tabs!=null))};
+let BOOT_GIVEUP=false,BOOT_WAIT=false;
+/* only while the website or desktop app is starting: once it has opened, it never waits again */
+function bootHold(){if(!BOOT_WAIT||window.__mcpMode)return false;if(!window.__me||(limitedMe()&&!PROJ_LOADED&&!BOOT_GIVEUP))return true;BOOT_WAIT=false;return false}
+/* Invoice approvals: shown to people with every tab, except people in a package; anyone else sees it only when it's shared with
+   them in Team & users (their tabs) */
+function canIA(){const me=window.__me;if(!HOSTED||window.__mcpMode)return true;if(!me)return false;if(me.role==='admin')return true;
+  if(me.tabs==null)return me.scope!=='packages';return tabMap(me.tabs).ia==='e'}
+function projList(){if(pkgMe()){const ids=new Set(Object.keys(PROJ));if(PID!=='main'&&!PROJ_LOADED)ids.add(PID);if(!PROJ.main)ids.delete('main');
+    return [...ids].filter(id=>!(PROJ[id]&&PROJ[id].removed)).map(id=>({id,name:projName(id),created:PROJ[id]?.created||Date.now()})).sort((a,b)=>a.created-b.created)}
+  const ids=new Set([...(HOSTED&&PROJ_LOADED&&!PROJ.main&&Object.keys(PROJ).some(k=>!PROJ[k].removed)?[]:['main']),...Object.keys(PROJ)]);if(!(HOSTED&&PROJ_LOADED&&PID==='main'&&!ids.has('main')))ids.add(PID);
   return [...ids].filter(id=>!(PROJ[id]&&PROJ[id].removed)).map(id=>({id,name:projName(id),created:PROJ[id]?.created||(id==='main'?1:Date.now())})).sort((a,b)=>a.created-b.created)}
 let PROJ_LOADED=false;
 let PEXP;try{PEXP=JSON.parse(localStorage.getItem('ox_pexp')||'null')}catch(e){}if(!PEXP||typeof PEXP!=='object')PEXP={};
@@ -8329,7 +8345,7 @@ function iaUrlFor(href){try{const u=new URL(href);if(/(^|\.)github\.io$/i.test(u
 const IA_URL=iaUrlFor(location.href);
 const iaFrameOk=()=>HOSTED||!(window.claude&&window.claude.use);
 const IA_IC='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>';
-const iaLink=()=>`<button class="proj ia-link${UI.ia?' cur':''}" data-ia="open" aria-current="${UI.ia?'page':'false'}" title="Invoice Approvals: read, file, check and approve supplier invoices">${IA_IC}<span class="pn">Invoice approvals</span></button>`;
+const iaLink=()=>!canIA()?'':`<button class="proj ia-link${UI.ia?' cur':''}" data-ia="open" aria-current="${UI.ia?'page':'false'}" title="Invoice Approvals: read, file, check and approve supplier invoices">${IA_IC}<span class="pn">Invoice approvals</span></button>`;
 /* Invoice Approvals keeps itself up to date: invoices/ is copied from its own repository every few minutes (tools/ia_sync.py, run by
    GitHub Actions), with the version in invoices/ox-version.json. The tab loads that version; when a newer one appears it reloads by
    itself while the tab is closed, and while it's open offers Reload now (and reloads when it's closed), so nothing typed is lost. */
@@ -8342,7 +8358,7 @@ function iaBar(){const w=document.getElementById('iaWrap');if(!w)return;let b=w.
   b.innerHTML='<span>Invoice approvals has been updated.</span> <button class="btn primary" type="button" data-ia="reload">Reload it now</button> <span class="hint">Or it reloads by itself when you leave this tab.</span>'}
 async function iaCheck(){if(!document.getElementById('iaFrame'))return;const v=await iaVer();if(!v||v===IAV.ver||v===IAV.want)return;
   IAV.want=v;if(!UI.ia)iaLoad(v);else iaBar()}
-function iaShow(on){UI.ia=!!on;document.body.classList.toggle('ia-on',UI.ia);const w=document.getElementById('iaWrap');
+function iaShow(on){if(on&&!canIA())on=false;UI.ia=!!on;document.body.classList.toggle('ia-on',UI.ia);const w=document.getElementById('iaWrap');
   if(!UI.ia&&IAV.want&&IAV.want!==IAV.ver)iaLoad(IAV.want);
   if(UI.ia&&w&&w.dataset.ready)iaCheck();
   if(UI.ia&&w&&!w.dataset.ready){w.dataset.ready='1';w.innerHTML=iaFrameOk()
@@ -8359,6 +8375,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   /* a project, or one of its tabs, closes it (it stays loaded for next time) */
   if(UI.ia&&b.closest('.rail')&&(b.dataset.act==='nav'||b.dataset.act==='proj'))iaShow(false)},true);
 function renderChrome(){
+  if(bootHold()){document.getElementById('ptree').innerHTML='';document.getElementById('pname').textContent='';document.getElementById('pmeta').innerHTML='';return}
   const navFor=pid=>(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canView(k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${!UI.ia&&pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}${k==='exceptions'&&pid===PID?(()=>{const n=excCount();return n?`<span class="nav-badge" title="${n} open">${n}</span>`:''})():''}</button>`).join('');
   const list=projList();
   const one=list.length<2;
@@ -8571,6 +8588,8 @@ function render(){
   if(nbIn(document.activeElement)||window.__nbInking){NB_HOLD=true;return}try{nbSaveNow()}catch(e){}
   syncTasks();
   if(UI.view==='labour'||UI.view==='progress')try{syncNodeColl()}catch(e){console.error(e)}
+  if(bootHold()){renderChrome();MORPH_VIEW=null;MORPH_HTML='';if(!viewEl.querySelector('.boot-wait'))viewEl.innerHTML='<div class="panel boot-wait" role="status"><span class="boot-spin" aria-hidden="true"></span>Opening Project Reporting…</div>';return}
+  if(UI.ia&&!canIA())iaShow(false);
   if(!canView(UI.view)){const f=firstView();if(f){UI.view=f;try{history.replaceState(null,'','#'+f)}catch(e){}}}
   if(!firstView()){renderChrome();MORPH_VIEW=null;MORPH_HTML='';viewEl.innerHTML='<div class="panel empty"><b>No tabs yet</b>An admin hasn’t given you access to any tabs. Ask them to choose your tabs in Team & users.</div>';return}
   const a=document.activeElement;const FS=focusSave(viewEl);const tv=FS&&a.tagName==='INPUT'?a.value:null;
@@ -9391,7 +9410,7 @@ function wkNames(mon){const s=new Set();for(const t of Object.values(S.site))if(
 /* the week's sign-ins: hours on site per person per day (Dashpivot and the app's own QR sign-in) */
 function wkSignins(mon){const out=new Map();const add=(name,cat,i,h,src)=>{const k=wkKey(name);const p=out.get(k)||{name,cat,src,h:WK_DAYS.map(()=>0)};p.h[i]+=h;if(cat==='hire')p.cat='hire';out.set(k,p)};
   try{const W=tsBuild(mon);for(const R of W.rows)if(R.p)R.cells.forEach((c,i)=>{if(c.s.on>0)add(R.name,R.sec==='hire'?'hire':'ox',i,c.s.on,'Dashpivot')})}catch(e){}
-  try{for(const p of qrPeople(mon))p.h.forEach((h,i)=>{if(h>0)add(p.name,p.cat||'ox',i,h,'QR sign-in')})}catch(e){}
+  try{for(const p of qrPeople(mon))p.h.forEach((h,i)=>{if(h>0)add(p.name,p.cat||'ox',i,h,'Sign-in')})}catch(e){}
   return [...out.values()]}
 function wkFill(mon,brk){const days=WK_DAYS.map((_,i)=>isoAddDays(mon,i));let n=0;
   for(const p of wkSignins(mon)){p.h.forEach((h,i)=>{if(h<=0)return;const d=days[i];const has=Object.values(S.site).some(t=>t&&t.kind==='time'&&t.date===d&&wkKey(t.who)===wkKey(p.name));if(has)return;
@@ -9504,10 +9523,52 @@ async function qrLoad(mon){const pid=PID;const w=QR.W[mon]=Object.assign(QR.W[mo
     else{const r=await window.__sb.from('site_signins').select('id,name,company,kind,at,lat,lng,acc,device').eq('project',pid).gte('at',a).lt('at',b).order('at',{ascending:true}).limit(5000);if(r.error)throw r.error;rows=r.data||[]}
     if(QR.pid!==pid)return;const sig=(rows||[]).map(x=>x.id).join(',');const ch=sig!==w.sig||!!w.err;Object.assign(w,{rows:rows||[],sig,err:'',busy:false,at:Date.now()});if(ch)qrRender()}
   catch(e){const m=String(e&&(e.message||e.code)||e);const was=w.err;w.err=/site_signins|42P01|does not exist|PGRST20|schema cache|relation/i.test(m)?'off':m;w.busy=false;w.at=Date.now();if(was!==w.err)qrRender()}}
+/* ---------- Face sign-in at the gate (Site diary & hours → Sign-in) ----------
+   Each job chooses how its workers sign in: the QR code above, the Sign In and Out face tablet at the gate (sign-in-out/ on the
+   website), or both (S.info.signin = 'qr' | 'face' | 'both'; 'qr' until chosen). The tablet keeps its sites, registered people (face
+   measurements only, given with their consent) and sign-ins in sio_records. A job is linked to one of the tablet's sites
+   (S.info.face = {site, name}; the site record carries the job too, so people in the job's package can read its sign-ins and no
+   others). The tablet's sign-ins for that site are read a week at a time and counted exactly like QR sign-ins. */
+const SIO_URL='https://zaineddin3.github.io/ox-project-reporting/sign-in-out/';
+const sgMode=()=>{const m=S.info&&S.info.signin;return m==='face'||m==='both'?m:'qr'};
+const sgQr=()=>sgMode()!=='face',sgFace=()=>sgMode()!=='qr';
+const faceSite=()=>{const f=S.info&&S.info.face;return f&&typeof f==='object'&&typeof f.site==='string'&&f.site?f:null};
+const FACE={pid:'',W:{},sites:null,sitesAt:0,sitesBusy:false,sitesErr:''};
+async function sioSelect(kind,where){/* the tablet's records, through the website's sign-in or (Claude page) the connector */
+  if(window.__mcpMode){const w=where.map(([c,op,v])=>`${c==='site'?"data->>'siteId'":"(data->>'ts')"} ${op} ${dpcLit(String(v))}`).join(' and ');
+    return await window.__dpSql(`select id, data from public.sio_records where kind = ${dpcLit(kind)} and not deleted${w?' and '+w:''} order by updated_at limit 5000`)}
+  let q=window.__sb.from('sio_records').select('id,data').eq('kind',kind).eq('deleted',false);
+  for(const [c,op,v] of where){const col=c==='site'?'data->>siteId':'data->>ts';q=op==='='?q.eq(col,String(v)):op==='>='?q.gte(col,String(v)):q.lt(col,String(v))}
+  const r=await q.limit(5000);if(r.error)throw r.error;return r.data||[]}
+const sioOff=e=>/sio_records|42P01|does not exist|PGRST20|schema cache|relation/i.test(String(e&&(e.message||e.code)||e));
+function faceSites(){if(!qrCan())return null;if(!FACE.sitesBusy&&(!FACE.sites||Date.now()-FACE.sitesAt>60000)){FACE.sitesBusy=true;
+    sioSelect('site',[]).then(r=>{FACE.sites=(r||[]).map(x=>({id:x.id,name:(x.data&&x.data.name)||'Site',project:x.data&&x.data.project||'',job:x.data&&x.data.job||'',addr:x.data&&x.data.address||''})).sort((a,b)=>a.name.localeCompare(b.name));FACE.sitesErr=''},
+      e=>{FACE.sites=FACE.sites||[];FACE.sitesErr=sioOff(e)?'off':String(e&&e.message||e)}).finally(()=>{FACE.sitesBusy=false;FACE.sitesAt=Date.now();qrRender()})}
+  return FACE.sites}
+function faceWeek(mon){if(FACE.pid!==PID){FACE.pid=PID;FACE.W={}}const f=faceSite();if(!f||!qrCan())return {rows:[],at:Date.now()};const key=f.site+'|'+mon;const w=FACE.W[key];
+  if(!w||(!w.busy&&Date.now()-(w.at||0)>60000))faceLoad(mon,f.site);return FACE.W[key]}
+async function faceLoad(mon,site){const pid=PID;const key=site+'|'+mon;const w=FACE.W[key]=Object.assign(FACE.W[key]||{rows:[]},{busy:true});
+  const a=new Date(mon+'T00:00:00').getTime(),b=new Date(isoAddDays(mon,7)+'T00:00:00').getTime();
+  try{const r=await sioSelect('log',[['site','=',site],['ts','>=',a],['ts','<',b]]);if(FACE.pid!==pid)return;
+    /* the same shape as a QR sign-in, so both count the same way */
+    const rows=(r||[]).map(x=>{const d=x.data||{};const t=Number(d.ts);const L=d.loc||{};return isFinite(t)&&(d.action==='in'||d.action==='out')?{id:'f'+x.id,name:d.name||'',company:d.company||'',kind:d.action,at:new Date(t).toISOString(),lat:L.lat??null,lng:L.lng??null,acc:L.acc??null,device:'face',src:'face'}:null}).filter(Boolean).sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
+    const sig=rows.map(x=>x.id).join(',');const ch=sig!==w.sig||!!w.err;Object.assign(w,{rows,sig,err:'',busy:false,at:Date.now()});if(ch)qrRender()}
+  catch(e){const was=w.err;w.err=sioOff(e)?'off':String(e&&(e.message||e.code)||e);w.busy=false;w.at=Date.now();if(was!==w.err)qrRender()}}
+/* link this job to one of the tablet's sites (and unlink any other site that pointed at it) */
+async function faceLink(siteId){const L=FACE.sites||[];const x=L.find(s=>s.id===siteId);const job=[S.info.job,PROJ[PID]?.name||S.info.name].filter(Boolean).join(' ');
+  try{const sb=window.__sb;if(window.__mcpMode||!sb)throw new Error('Link the tablet from the website or desktop app.');
+    const cur=await sb.from('sio_records').select('id,data').eq('kind','site').eq('deleted',false);if(cur.error)throw cur.error;
+    for(const r of cur.data||[]){const d=r.data||{};const mine=r.id===siteId;if(!mine&&d.project!==PID)continue;
+      const nd=Object.assign({},d,mine?{project:PID,job}:{project:'',job:''});const u=await sb.from('sio_records').update({data:nd}).eq('kind','site').eq('id',r.id);if(u.error)throw u.error}
+    undoRecord();S.info.face=siteId?{site:siteId,name:x?x.name:'Site'}:null;persist('project/info');FACE.W={};FACE.sitesAt=0;
+    UI.qrMsg=siteId?`Linked to the tablet’s site “${x?x.name:siteId}”. Sign-ins there now show here.`:'Unlinked from the gate tablet.'}
+  catch(e){UI.qrMsg='Couldn’t link the tablet: '+(sioOff(e)?'the sign-in tablet isn’t set up on the server yet.':/permission|policy|row-level/i.test(String(e&&e.message))?'only Oxford staff can link a tablet.':String(e&&e.message||e))}
+  render()}
 /* each person's week from the sign-ins: per day, time on site from each sign in to the next sign out (a sign out with no sign in, or a
    second sign in, is flagged). A day with no sign out counts nothing until it's given an "out at" time here. Company "Oxford" (or
    none) counts as Oxford labour; any other company as labour hire. */
-function qrPeople(mon){if(!S.info||!S.info.qr)return [];const w=qrWeek(mon)||{rows:[]};const days=WK_DAYS.map((_,i)=>isoAddDays(mon,i));const adj=S.info.qrAdj||{};const P=new Map();const today=todayISO();
+function qrPeople(mon){const qOn=!!(S.info&&S.info.qr)&&sgQr(),fOn=!!faceSite()&&sgFace();if(!qOn&&!fOn)return [];
+  const w={rows:[...(qOn?(qrWeek(mon)||{}).rows||[]:[]),...(fOn?(faceWeek(mon)||{}).rows||[]:[])]};const days=WK_DAYS.map((_,i)=>isoAddDays(mon,i));const adj=S.info.qrAdj||{};const P=new Map();const today=todayISO();
   for(const r of w.rows||[]){const t=Date.parse(r.at);if(isNaN(t))continue;const i=days.indexOf(qrDay(t));if(i<0)continue;const k=wkKey(r.name);if(!k)continue;
     const p=P.get(k)||{name:String(r.name||'').trim().replace(/\s+/g,' '),company:'',key:k,cat:'ox',h:days.map(()=>0),D:days.map(()=>[])};if(r.company)p.company=String(r.company).trim();p.D[i].push({kind:r.kind,t,r});P.set(k,p)}
   for(const p of P.values()){p.cat=!p.company||/oxford/i.test(p.company)?'ox':'hire';
@@ -9519,8 +9580,19 @@ function qrPeople(mon){if(!S.info||!S.info.qr)return [];const w=qrWeek(mon)||{ro
   return [...P.values()].sort((a,b)=>a.name.localeCompare(b.name))}
 const qrWhere=r=>r&&r.lat!=null&&r.lng!=null?`<a class="qr-pin" href="https://www.google.com/maps?q=${Number(r.lat).toFixed(6)},${Number(r.lng).toFixed(6)}" target="_blank" rel="noopener" title="Where the phone was${r.acc!=null?' (to within '+Math.round(r.acc)+' m)':''}">📍</a>`:'';
 function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();const date=UI.qrDate||todayISO();const mon=tsMonday(date);const today=todayISO();
-  const w=q?qrWeek(mon)||{rows:[],busy:true}:{rows:[]};const P=q?qrPeople(mon):[];const di=WK_DAYS.findIndex((_,i)=>isoAddDays(mon,i)===date);
-  if(q&&!window.qrcode)qrLib().then(qrRender,()=>{UI.qrMsg='The QR code maker didn’t load. Check your connection and reload.';qrRender()});
+  const mode=sgMode(),qOn=sgQr(),fOn=sgFace(),fs=faceSite();
+  const wq=q&&qOn?qrWeek(mon)||{rows:[],busy:true}:{rows:[]};const wf=fs&&fOn?faceWeek(mon)||{rows:[],busy:true}:{rows:[]};
+  const w={rows:[...(wq.rows||[]),...(wf.rows||[])],busy:!!(wq.busy||wf.busy),sig:(wq.sig||'')+(wf.sig||''),err:qOn&&q?wq.err:''};const P=(q&&qOn)||(fs&&fOn)?qrPeople(mon):[];
+  const modeBar=`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>How workers sign in on this job</h3><p class="hint">Choose for each job. Sign-ins from both count the same way: on site now, hours by day and week, and Week by task.</p></div></div>
+    <div class="seg sg-mode" role="group" aria-label="How workers sign in">${[['qr','QR code (their phone)'],['face','Face (tablet at the gate)'],['both','Both']].map(([v,l])=>`<button class="seg-b${mode===v?' on':''}" data-act="sg-mode" data-v="${v}" aria-pressed="${mode===v}"${ro?' disabled':''}>${l}</button>`).join('')}</div></div>`;
+  const sites=fOn?faceSites():null;const fErr=fOn&&(FACE.sitesErr==='off'||wf.err==='off')?'off':fOn?(wf.err||''):'';
+  const faceCard=!fOn?'':`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>Face sign-in at the gate</h3><p class="hint">A tablet at the site entry runs <b>Sign In and Out</b>. Each worker is registered on it once (after agreeing to it; only face measurements are kept, no photo), then signs in and out by looking at it.</p></div>
+    <div class="toolbar"><a class="btn" href="${SIO_URL}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
+    ${fErr==='off'?'<p class="banner warn">The sign-in tablet isn’t set up on the server yet, so its sign-ins can’t be shown here.</p>':fErr?`<p class="banner warn">Couldn’t read the tablet’s sign-ins: ${esc(fErr)}</p>`:''}
+    ${fs?`<p style="margin:0 0 8px">Linked to the tablet’s site <b>${esc(fs.name)}</b>.${ro?'':` <button class="btn ghost" data-act="fc-unlink">Unlink</button>`}</p>`:`<p class="hint" style="margin:0 0 8px"><b>Not linked to a tablet yet.</b></p>`}
+    ${ro||!qrCan()?'':sites&&sites.length?`<div class="toolbar"><label class="hint" for="fc_site">${fs?'Change to':'The tablet’s site for this job'}</label><select class="f" id="fc_site" data-fcsite style="min-width:220px"><option value="">Choose a site…</option>${sites.map(x=>`<option value="${esc(x.id)}"${fs&&fs.site===x.id?' selected':''}>${esc(x.name)}${x.project&&x.project!==PID?' (linked to '+esc(x.job||'another job')+')':''}</option>`).join('')}</select></div>`:sites?`<ol class="hint fc-steps"><li>On the tablet, open <b>Sign In and Out</b> (button above) and add it to the home screen.</li><li>In its Admin (🔒), add this job’s site under <b>Sites</b> and connect <b>Settings → Sync</b> with an Oxford team email.</li><li>Come back here and choose that site.</li></ol>`:'<p class="hint">Reading the tablet’s sites…</p>'}</div>`;const di=WK_DAYS.findIndex((_,i)=>isoAddDays(mon,i)===date);
+  /* the code maker loads once; if it can't (no signal), it waits half a minute before trying again rather than redrawing the page in a loop */
+  if(q&&qOn&&!window.qrcode&&!(QR.libErr&&Date.now()-QR.libErr<30000))qrLib().then(qrRender,()=>{QR.libErr=Date.now();UI.qrMsg='The QR code maker didn’t load. Check your connection and reload.';qrRender()});
   const msg=UI.qrMsg?`<p class="banner">${esc(UI.qrMsg)}</p>`:'';
   const off=q&&w.err==='off'?`<p class="banner warn">The sign-in register isn’t switched on on the server yet, so sign-ins can’t be shown here. The code and poster are ready; sign-ins appear here once it’s on.</p>`:q&&w.err?`<p class="banner warn">Couldn’t read the sign-ins: ${esc(w.err)}</p>`:'';
   const code=!q?`<div class="qr-code qr-none"><p><b>No sign-in code for this job yet.</b></p><p class="hint">Make one, print the poster and put it up at the site entry. Workers scan it with their phone camera, type their name and company, and tap Sign in when they arrive and Sign out when they leave. No app or login needed.</p>${ro?'':`<button class="btn primary" data-act="qr-make">Make this job’s sign-in code</button>`}</div>`
@@ -9528,18 +9600,19 @@ function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();con
       <div class="qr-side"><p class="hint" style="margin-top:0">Workers scan this with their phone camera, type their name and company, and tap <b>Sign in</b> when they arrive and <b>Sign out</b> when they leave. No app or login needed.</p>
       <div class="toolbar"><button class="btn primary" data-act="qr-pdf">🖨 Poster PDF</button><button class="btn" data-act="qr-copy">Copy link</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open sign-in page</a></div>
       <p class="hint">Code made ${esc(fmtDate(qrDay(Date.parse(q.at)||Date.now())))}${q.by?' by '+esc(q.by):''}.${ro?'':` <button class="btn${UI.qrNew?' danger':' ghost'}" data-act="qr-new">${UI.qrNew?'Click again to replace it: printed posters stop working':'Replace the code'}</button>`}</p></div></div>`;
-  if(!q)return `<div class="panel site-card qr-card"><div class="sec-head"><div><h3>QR sign-in</h3></div></div>${msg}${code}</div>`;
+  const qrCard=!qOn?'':!q?`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>QR sign-in</h3></div></div>${code}</div>`:`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>QR sign-in</h3><p class="hint">Each job has its own code. Sign-ins are recorded with the server’s time and can’t be changed; a missing sign out can be given a time here.</p></div></div>${off}${code}</div>`;
+  if(!((q&&qOn)||(fs&&fOn)))return modeBar+msg+qrCard+faceCard;
   const shift=n=>isoAddDays(date,n);
   const nav=`<div class="site-date"><button class="btn" data-act="qr-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="qr_date" data-qrdate value="${esc(date)}" aria-label="Date"><button class="btn" data-act="qr-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==today?`<button class="btn ghost" data-act="qr-go" data-v="${today}">Today</button>`:''}<button class="btn ghost" data-act="qr-ref" title="Read the sign-ins again">↻ Refresh</button></div>`;
   const D=di<0?[]:P.filter(p=>p.days[di].n);const now=date===today?D.filter(p=>p.days[di].open):[];
   const dayRows=D.map(p=>{const x=p.days[di];const lastIn=[...x.ev].reverse().find(e=>e.kind==='in');const lastOut=[...x.ev].reverse().find(e=>e.kind==='out');
     const out=x.open?(date<today?`<input class="f qr-adj" type="time" step="900" data-qradj="${esc(x.fk)}" value="" aria-label="${esc(p.name)} out at"${ro?' disabled':''} title="No sign out: type when they left to count the day">`:'<b class="qr-on">On site</b>'):x.fix?`${esc(x.fix)} <span class="hint">(typed here)</span>${ro?'':` <button class="btn ghost" data-act="qr-unadj" data-v="${esc(x.fk)}" title="Clear the typed time">✕</button>`}`:esc(qrT(x.last));
     const evs=x.ev.length>2?`<div class="hint">${x.ev.map(e=>(e.kind==='in'?'in ':'out ')+qrT(e.t)).join(' · ')}</div>`:'';
-    return `<tr${x.odd?' class="qr-odd"':''}><td><b>${esc(p.name)}</b>${evs}${x.odd?'<div class="hint warn-t">Signed in twice, or out without signing in</div>':''}</td><td>${esc(p.company||'—')}</td><td>${esc(qrT(x.first))} ${qrWhere(lastIn&&lastIn.r)}</td><td>${out} ${x.open?'':qrWhere(lastOut&&lastOut.r)}</td><td class="n">${x.h?hrsNice(x.h):'–'}</td></tr>`}).join('');
+    return `<tr${x.odd?' class="qr-odd"':''}><td><b>${esc(p.name)}</b>${evs}${x.odd?'<div class="hint warn-t">Signed in twice, or out without signing in</div>':''}</td><td>${esc(p.company||'—')}</td><td>${esc(qrT(x.first))} ${qrWhere(lastIn&&lastIn.r)}${mode==='both'?(x.ev.some(e=>e.r&&e.r.src==='face')?' <span class="sg-src" title="Signed in at the gate tablet">face</span>':' <span class="sg-src" title="Signed in with the QR code">QR</span>'):''}</td><td>${out} ${x.open?'':qrWhere(lastOut&&lastOut.r)}</td><td class="n">${x.h?hrsNice(x.h):'–'}</td></tr>`}).join('');
   const days=WK_DAYS.map((_,i)=>isoAddDays(mon,i));
   const wkRowsH=P.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.company||'—')}</td>${p.days.map((x,i)=>`<td class="n${x.open&&x.d<today?' qr-miss':''}${x.d===date?' qr-sel':''}" title="${x.n?esc([x.first?'in '+qrT(x.first):'',x.open?(x.d<today?'no sign out':'on site'):x.last?'out '+qrT(x.last):''].filter(Boolean).join(', ')):''}">${x.h?hrsNice(x.h):x.open?(x.d<today?'<span class="warn-t">no out</span>':'on'):'–'}</td>`).join('')}<td class="n"><b>${p.tot?hrsNice(p.tot):'–'}</b></td></tr>`).join('');
   const miss=P.reduce((a,p)=>a+p.days.filter(x=>x.open&&x.d<today).length,0);
-  return `<div class="panel site-card qr-card"><div class="sec-head"><div><h3>QR sign-in</h3><p class="hint">Each job has its own code. Sign-ins are recorded with the server’s time and can’t be changed; a missing sign out can be given a time here.</p></div></div>${msg}${off}${code}</div>
+  return `${modeBar}${msg}${qrCard}${faceCard}
   <div class="panel site-card qr-card"><div class="sec-head"><div><h3>Sign-ins by day</h3>${date===today?`<p class="hint"><b>${now.length}</b> on site now${now.length?': '+now.map(p=>esc(p.name)).join(', '):''}</p>`:''}</div></div>${nav}
     ${w.busy&&!w.sig&&!w.err?'<p class="hint">Reading the sign-ins…</p>':D.length?`<div class="tw"><table class="qr-t"><thead><tr><th>Name</th><th>Company</th><th>In</th><th>Out</th><th class="n">Hours</th></tr></thead><tbody>${dayRows}</tbody></table></div>`:`<p class="hint">No one signed in on ${esc(fmtDate(date))}.</p>`}</div>
   <div class="panel site-card qr-card"><div class="sec-head"><div><h3>Week of ${esc(fmtDate(mon))}</h3><p class="hint">Hours on site from sign in to sign out, with no break taken off.${miss?` <span class="warn-t">${miss} day${miss===1?'':'s'} with no sign out (counted as nothing until a time is typed on that day).</span>`:''}</p></div><div class="toolbar"><button class="btn" data-act="qr-wk" data-v="${mon}">Week by task ›</button></div></div>
@@ -9565,16 +9638,20 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dat
 document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='site'||UI.siteTab!=='qr')return;
   if(t.dataset.qrdate!==undefined){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){UI.qrDate=t.value;render()}return}
   if(t.dataset.qradj!==undefined){if(roView('site'))return;const v=t.value;if(!/^\d{1,2}:\d{2}$/.test(v))return;undoRecord();S.info.qrAdj=Object.assign({},S.info.qrAdj||{},{[t.dataset.qradj]:v});persist('project/info');render()}});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="qr-"]');if(!b||UI.view!=='site')return;const a=b.dataset.act;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-mode"]');if(!b||UI.view!=='site'||roView('site'))return;const v=b.dataset.v;if(!['qr','face','both'].includes(v)||sgMode()===v)return;
+  undoRecord();S.info.signin=v;persist('project/info');UI.qrMsg=v==='qr'?'This job now uses the QR code only.':v==='face'?'This job now uses face sign-in at the gate tablet only.':'This job now uses the QR code and the gate tablet.';render()});
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.dataset.fcsite===undefined||UI.view!=='site'||roView('site'))return;if(t.value)faceLink(t.value)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="qr-"],[data-act^="fc-"]');if(!b||UI.view!=='site')return;const a=b.dataset.act;
   if(a!=='qr-new')UI.qrNew=false;
   if(a==='qr-go'){UI.qrDate=b.dataset.v;UI.qrMsg='';render();return}
-  if(a==='qr-ref'){const w=QR.W[tsMonday(UI.qrDate||todayISO())];if(w)w.at=0;UI.qrMsg='';render();return}
+  if(a==='qr-ref'){const w=QR.W[tsMonday(UI.qrDate||todayISO())];if(w)w.at=0;for(const k in FACE.W)FACE.W[k].at=0;FACE.sitesAt=0;UI.qrMsg='';render();return}
   if(a==='qr-wk'){UI.wkMon=b.dataset.v;UI.siteTab='wk';render();return}
   if(a==='qr-pdf'){qrPoster();return}
   if(a==='qr-copy'){const u=qrUrl();const done=()=>{UI.qrMsg='Link copied. Anyone with it can sign in to this job, so share it only with the crew.';render()};
     try{navigator.clipboard.writeText(u).then(done,()=>{UI.qrMsg='Copy didn’t work here. Use Open sign-in page and copy the address.';render()})}catch(err){UI.qrMsg='Copy didn’t work here. Use Open sign-in page and copy the address.';render()}return}
   if(roView('site'))return;
   if(a==='qr-make'){undoRecord();qrMake();UI.qrMsg='';render();return}
+  if(a==='fc-unlink'){faceLink('');return}
   if(a==='qr-new'){if(!UI.qrNew){UI.qrNew=true;render();setTimeout(()=>{if(UI.qrNew){UI.qrNew=false;render()}},8000);return}UI.qrNew=false;undoRecord();qrMake();UI.qrMsg='New code made. Print the new poster: the old one no longer works.';render();return}
   if(a==='qr-unadj'){undoRecord();const A=Object.assign({},S.info.qrAdj||{});delete A[b.dataset.v];S.info.qrAdj=A;persist('project/info');render();return}});
 
@@ -13076,17 +13153,19 @@ async function setTempPw(email,pw){const sb=window.__sb;let {data,error}=await s
   if(error)return /could not find the function|schema cache|admin_set_password/i.test(error.message)?'Temporary passwords need a one-time database update first. Ask Claude to apply “supabase-temp-password.sql”.':'Could not set the password: '+error.message;
   if(data==='no_account')return 'Their account isn’t ready yet. Try again in a minute.';
   TEAMSHARE={email,pw};return 'Temporary password set for '+email+'. Copy the message below and send it to them from your own email (Outlook) or Teams.'}
-function tabsLabel(u){if(u.tabs==null)return 'Tabs: all';const m=tabMap(u.tabs);const n=Object.keys(m).length,v=Object.values(m).filter(x=>x==='v').length;return `Tabs: ${n} of ${ALL_TABS().length}${v?` · ${v} view only`:''}`}
-function tabsPicker(u){const m=tabMap(u.tabs);const em=esc(u.email);const lv=k=>!m?'e':m[k]||'h';
-  return `<tr class="sel"><td colspan="9"><div class="tabs-pick"><div class="sec-head" style="margin:0 0 8px"><div><b>What ${esc(u.name||u.email)} can do on each tab</b><p class="hint" style="margin:2px 0 0"><b>Can edit</b>: they can make changes. <b>View only</b>: they can look but not change anything. <b>Hidden</b>: they don’t see the tab. Changes apply the next time they open or refresh the app. Admins can always edit every tab.</p></div>
+const PICK_TABS=()=>[...ALL_TABS().filter(x=>x[0]!=='history'),['ia','Invoice approvals']];
+function tabsLabel(u){if(u.tabs==null)return u.scope==='packages'&&u.role!=='admin'?'Tabs: all · no Invoice approvals':'Tabs: all';const m=tabMap(u.tabs);delete m.ia;const n=Object.keys(m).length,v=Object.values(m).filter(x=>x==='v').length;return `Tabs: ${n} of ${ALL_TABS().length}${v?` · ${v} view only`:''}${tabMap(u.tabs).ia?' · Invoice approvals':''}`}
+function tabsPicker(u){const m=tabMap(u.tabs);const em=esc(u.email);const pk=u.scope==='packages';const lv=k=>!m?(k==='ia'&&pk?'h':'e'):m[k]||'h';
+  return `<tr class="sel"><td colspan="9"><div class="tabs-pick"><div class="sec-head" style="margin:0 0 8px"><div><b>What ${esc(u.name||u.email)} can do on each tab</b><p class="hint" style="margin:2px 0 0"><b>Can edit</b>: they can make changes. <b>View only</b>: they can look but not change anything. <b>Hidden</b>: they don’t see the tab. Changes apply the next time they open or refresh the app. Admins can always edit every tab.${pk?' People in a package only see Invoice approvals when it’s set to <b>Can use</b> here.':''}</p></div>
     <div class="toolbar"><button class="btn ghost" type="button" data-tabsall="${em}" data-v="e">All can edit</button><button class="btn ghost" type="button" data-tabsall="${em}" data-v="v">All view only</button><button class="btn ghost" type="button" data-tabsall="${em}" data-v="h">Hide all</button><button class="btn" type="button" data-tabsfor="">Done</button></div></div>
-    <div class="tabs-grid">${ALL_TABS().filter(x=>x[0]!=='history').map(([k,l])=>{const v=k==='team'&&lv(k)==='e'?'v':lv(k);return `<label class="tabs-opt lv-${v}"><span style="flex:1;min-width:0">${esc(l)}</span><select class="f" data-tabsel="${em}" data-k="${k}" aria-label="${esc(l)}">${(k==='team'?[['v','View only'],['h','Hidden']]:[['e','Can edit'],['v','View only'],['h','Hidden']]).map(([o,t])=>`<option value="${o}" ${v===o?'selected':''}>${t}</option>`).join('')}</select></label>`}).join('')}</div></div></td></tr>`}
-async function saveTabs(email,map){const all=ALL_TABS().filter(x=>x[0]!=='history').map(x=>x[0]);if(map.team==='e')map.team='v';const val=all.every(k=>map[k]==='e'||(k==='team'&&map[k]==='v'))?null:all.filter(k=>map[k]&&map[k]!=='h').map(k=>map[k]==='v'&&k!=='team'?k+':v':k).join(',');
-  const u=(TEAM||[]).find(x=>x.email===email);const {error}=await window.__sb.from('team').update({tabs:val}).eq('email',email);
+    <div class="tabs-grid">${PICK_TABS().map(([k,l])=>{const v=k==='team'&&lv(k)==='e'?'v':k==='ia'&&lv(k)==='v'?'e':lv(k);return `<label class="tabs-opt lv-${v}${k==='ia'?' tabs-ia':''}"><span style="flex:1;min-width:0">${esc(l)}</span><select class="f" data-tabsel="${em}" data-k="${k}" aria-label="${esc(l)}">${(k==='team'?[['v','View only'],['h','Hidden']]:k==='ia'?[['e','Can use'],['h','Hidden']]:[['e','Can edit'],['v','View only'],['h','Hidden']]).map(([o,t])=>`<option value="${o}" ${v===o?'selected':''}>${t}</option>`).join('')}</select></label>`}).join('')}</div></div></td></tr>`}
+async function saveTabs(email,map){const all=PICK_TABS().map(x=>x[0]);if(map.team==='e')map.team='v';if(map.ia==='v')map.ia='e';const u=(TEAM||[]).find(x=>x.email===email);
+  /* "every tab" is saved as no list; someone in a package always gets a list, so Invoice approvals stays off unless it's chosen */
+  const val=all.every(k=>map[k]==='e'||(k==='team'&&map[k]==='v'))&&!(u&&u.scope==='packages')?null:all.filter(k=>map[k]&&map[k]!=='h').map(k=>map[k]==='v'&&k!=='team'?k+':v':k).join(',');const {error}=await window.__sb.from('team').update({tabs:val}).eq('email',email);
   if(error){TEAMMSG=/column .*tabs|tabs.*does not exist|schema cache/i.test(error.message)?'Tab choices need a one-time database update first. Ask Claude to apply “supabase-tabs.sql”.':'Could not save tabs: '+error.message;render();return}
-  if(u)u.tabs=val;TEAMMSG=(u&&(u.name||u.email)||email)+(()=>{if(val===null)return ' can edit all tabs.';if(!val)return ' can’t open any tabs yet.';const m=tabMap(val),n=Object.keys(m).length,v=Object.entries(m).filter(([k,x])=>x==='v'&&k!=='team').length;return ' can open '+n+' tab'+(n===1?'':'s')+(v?', '+v+' of them view only':'')+'.'})();render()}
+  if(u)u.tabs=val;TEAMMSG=(u&&(u.name||u.email)||email)+(()=>{if(val===null)return ' can edit all tabs.';if(!val)return ' can’t open any tabs yet.';const m=tabMap(val);const ia=!!m.ia;delete m.ia;const n=Object.keys(m).length,v=Object.entries(m).filter(([k,x])=>x==='v'&&k!=='team').length;return ' can open '+n+' tab'+(n===1?'':'s')+(v?', '+v+' of them view only':'')+(ia?', and Invoice approvals':'')+'.'})();render()}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-tabsfor],[data-tabsall]');if(!t)return;
-  if(t.dataset.tabsall!==undefined){const em=t.dataset.tabsall;const m={};ALL_TABS().filter(x=>x[0]!=='history').forEach(([k])=>m[k]=t.dataset.v);saveTabs(em,m);return}
+  if(t.dataset.tabsall!==undefined){const em=t.dataset.tabsall;const m={};const u=(TEAM||[]).find(x=>x.email===em);PICK_TABS().forEach(([k])=>m[k]=t.dataset.v);if(u&&u.scope==='packages'&&t.dataset.v!=='h'){const was=tabMap(u.tabs);m.ia=was&&was.ia?'e':'h'}saveTabs(em,m);return}
   UI.tabsFor=t.dataset.tabsfor&&UI.tabsFor!==t.dataset.tabsfor?t.dataset.tabsfor:null;render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.tabsel===undefined)return;const em=t.dataset.tabsel;const m={};
   document.querySelectorAll('select[data-tabsel]').forEach(x=>{if(x.dataset.tabsel===em)m[x.dataset.k]=x.value});saveTabs(em,m)});
@@ -13231,7 +13310,7 @@ async function hostedBoot(startStore,offline){
   if(meErr&&offIsNet(meErr)){try{meRow=JSON.parse(localStorage.getItem('ox_me_'+myEmail)||'null')}catch(e){}if(meRow)meErr=null}
   else if(meRow){try{localStorage.setItem('ox_me_'+myEmail,JSON.stringify(meRow))}catch(e){}}
   OFF.user=myEmail;
-  if(meErr){document.getElementById('banner').innerHTML='<div class="banner">Could not check your access: '+esc(meErr.message)+'. Has supabase-setup.sql been run?</div>';setSave('error','No connection');return}
+  if(meErr){BOOT_WAIT=false;document.getElementById('banner').innerHTML='<div class="banner">Could not check your access: '+esc(meErr.message)+'. Has supabase-setup.sql been run?</div>';setSave('error','No connection');return}
   if(!meRow){noAccess(sb,myEmail);setSave('local');document.getElementById('savepill').textContent='No access';return}
   window.__me=meRow;
   document.getElementById('whoami').innerHTML=`<div class="who">${esc(session.user.email||'')}<button class="addproj" id="chpw" type="button">Change password</button><button class="addproj" id="signout" type="button">Sign out</button>${window.oxDesktop?'<button class="addproj" id="oxsettings" type="button">Connection settings</button>':''}</div>`;
@@ -13239,7 +13318,9 @@ async function hostedBoot(startStore,offline){
   let wantPw=false;try{wantPw=sessionStorage.getItem('ox_setpw')==='1'}catch(e){}
   if(wantPw||/[?&]setpw=1/.test(location.search)||!(session.user.user_metadata&&session.user.user_metadata.pw_set))passwordScreen(sb);if(window.oxDesktop)document.getElementById('oxsettings').onclick=()=>window.oxDesktop.openSettings();
   assets=makeSbAssets(sb);downloads=downloads||browserDownloads;
-  startStore(makeSbDb(sb));render();
+  startStore(makeSbDb(sb));render();if(window.__iaWant){window.__iaWant=0;iaShow(true)}
+  /* no signal: don't keep someone with limited access waiting for the project list; what's saved on this device shows */
+  setTimeout(()=>{if(!PROJ_LOADED&&!BOOT_GIVEUP){BOOT_GIVEUP=true;render()}},navigator.onLine===false?0:8000);
 }
 
 /* ---------- boot ---------- */
@@ -13947,7 +14028,7 @@ document.addEventListener('pointerup',nbBoxEnd);document.addEventListener('point
 setTimeout(()=>{try{dpAutoStart()}catch(e){}},2000);
 (function(){
   let h=(location.hash||'').slice(1);if(h==='apartments')h='subcontractors';if(VIEWS_LIST.some(v=>v[0]===h))UI.view=h;
-  render();if(h==='invoices')iaShow(true);setSave('saving');document.getElementById('savepill').textContent='Connecting';
+  if(HOSTED)BOOT_WAIT=true;render();if(h==='invoices'){if(HOSTED)window.__iaWant=1;else iaShow(true)}setSave('saving');document.getElementById('savepill').textContent='Connecting';
   const timeout=setTimeout(()=>{if(!db)offline()},12000);
   function offline(){
     setSave('local');
@@ -13966,7 +14047,7 @@ setTimeout(()=>{try{dpAutoStart()}catch(e){}},2000);
   function startStore(d){
     db=d;setSave('saved');
     db.collection('projects').onSnapshot(sn=>{for(const k in PROJ)if(!isDirty('projects/'+k))delete PROJ[k];for(const d of sn.docs)if(!isDirty('projects/'+d.id))PROJ[d.id]=clone(d.data());
-      if(!sn.metadata.fromCache)PROJ_LOADED=true;
+      if(!sn.metadata.fromCache)PROJ_LOADED=true;else if(navigator.onLine===false)BOOT_GIVEUP=true;
       if(PID!=='main'&&!PROJ[PID]&&!isDirty('projects/'+PID)&&!sn.metadata.fromCache){PID='main';try{localStorage.setItem('ox_pid','main')}catch(e){}blankState();subscribe()}
       if(HOSTED&&PROJ_LOADED&&!projList().some(x=>x.id===PID)){const f=projList()[0];if(f)switchProject(f.id)}
       if(HOSTED&&PROJ_LOADED&&!canAddProject()&&!projList().length)document.getElementById('banner').innerHTML='<div class="banner">No projects have been shared with you yet. Ask an admin to add you to a package.</div>';

@@ -116,7 +116,8 @@
   .list{list-style:none;margin:0;padding:0}
   .list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .list li:last-child{border-bottom:0}
-  .avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#e2e8f0;flex:none}
+  .avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#e2e8f0;flex:none;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#475569}
+  .consent{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;font-size:13px}.consent p{margin:0 0 8px}
   .grow{flex:1;min-width:120px}
   .name{font-weight:600}
   .sub{font-size:13px;color:var(--muted)}
@@ -263,6 +264,15 @@
             <input type="text" id="regName" placeholder="e.g. Sarah Ahmed" autocomplete="off">
             <label for="regEmp">ID / staff number (optional)</label>
             <input type="text" id="regEmp" placeholder="e.g. EMP-0042" autocomplete="off">
+            <label for="regCo">Company</label>
+            <input type="text" id="regCo" placeholder="Oxford, or their labour hire company" autocomplete="off">
+            <div class="consent" id="regConsentBox">
+              <p><b>Before registering, read this to the person:</b> Oxford Electrical Group will keep measurements of your face (not a photo)
+              so this tablet can recognise you when you sign in and out of its sites. They're used only for site sign-in and the site's
+              time records, kept on Oxford's own system, and deleted when you're removed from the list or ask for them to be deleted.
+              You don't have to agree: ask a supervisor to sign you in and out instead.</p>
+              <label class="switch"><input type="checkbox" id="regConsent"> The person has agreed</label>
+            </div>
             <h3>Face samples: <span id="sampleCount">0</span> (3–5 needed)</h3>
             <p class="note">Turn your head slightly between captures. Good, even lighting works best.</p>
             <div class="row">
@@ -467,6 +477,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Could not save — device storage is full or blocked'); } }
   };
   let people = store.get('fc_people', []);
+  if (people.some(p => p.photo)) { people.forEach(p => { if (p.photo) { delete p.photo; p.photoRemoved = true; } }); store.set('fc_people', people); }
   let log = store.get('fc_log', []);
   let settings = Object.assign({ threshold: 0.5, stableFrames: 2, cooldown: 60, requireBlink: false, midnightReset: true, sound: true,
     locRecord: true, locRequire: false, fence: false, sites: null, kioskSite: 'auto', camera: 'user', wake: true, lockMinutes: 3 }, store.get('fc_settings', {}));
@@ -693,7 +704,7 @@
       log.push({ id: trId, ts: nowTs() - 1, deviceTs: Date.now() - 1, timeSource: timeTrusted() ? 'server' : 'device', personId: person.id, name: person.name, empId: person.empId || '', action: 'out', confidence: null,
         method: 'auto (moved site)', loc: lc.loc, siteId: prev.siteId, siteName: prev.siteName });
     }
-    const entry = { id: uid(), ts: nowTs(), deviceTs: Date.now(), timeSource: timeTrusted() ? 'server' : 'device', personId: person.id, name: person.name, empId: person.empId || '', action, confidence, method, loc: lc.loc,
+    const entry = { id: uid(), ts: nowTs(), deviceTs: Date.now(), timeSource: timeTrusted() ? 'server' : 'device', personId: person.id, name: person.name, empId: person.empId || '', company: person.company || '', action, confidence, method, loc: lc.loc,
       siteId: site?.id || null, siteName: site?.name || '' };
     log.push(entry); saveLog(); dirty('log', entry.id);
     lastAction[person.id] = Date.now(); // cooldown uses the device's own running clock
@@ -1052,22 +1063,24 @@
   }
   function resetRegistration() {
     samples = []; editingId = null;
-    $('#regName').value = ''; $('#regEmp').value = ''; $('#regName').disabled = false;
+    $('#regName').value = ''; $('#regEmp').value = ''; $('#regCo').value = ''; $('#regConsent').checked = false; $('#regConsentBox').hidden = false; $('#regName').disabled = false;
     $('#regTitle').textContent = 'Register a person'; $('#saveBtn').textContent = 'Save person';
     renderSamples();
   }
   function savePerson() {
-    const name = $('#regName').value.trim(), empId = $('#regEmp').value.trim();
+    const name = $('#regName').value.trim(), empId = $('#regEmp').value.trim(), company = $('#regCo').value.trim();
     if (!name) { toast('Enter a name'); $('#regName').focus(); return; }
+    if (!editingId && !$('#regConsent').checked) { toast('Read the notice to the person and tick that they agreed'); $('#regConsent').focus(); return; }
     if (editingId) {
       const p = people.find(p => p.id === editingId);
       p.descriptors = [...p.descriptors, ...samples.map(s => Array.from(s.descriptor))].slice(-10);
-      p.empId = empId; toast(`Updated ${p.name}`);
+      p.empId = empId; p.company = company; delete p.photo; toast(`Updated ${p.name}`);
     } else {
       if (empId && people.some(p => p.empId && p.empId.toLowerCase() === empId.toLowerCase())) { toast('That ID is already in use'); return; }
       const now = nowTs();
-      people.push({ id: uid(), name, empId, descriptors: samples.map(s => Array.from(s.descriptor)), photo: samples[0].thumb, createdAt: now,
-        inductedAt: now, inductedBy: currentUser?.name || '' });
+      // face measurements only: no photo is kept
+      people.push({ id: uid(), name, empId, company, descriptors: samples.map(s => Array.from(s.descriptor)), createdAt: now,
+        inductedAt: now, inductedBy: currentUser?.name || '', consentAt: now, consentBy: currentUser?.name || '', consentV: 1 });
       toast(`${name} registered — inducted ${fmtStamp(now)}`);
     }
     dirty('person', editingId || people[people.length - 1].id);
@@ -1075,7 +1088,8 @@
   }
 
   // ---------- admin rendering ----------
-  const personRow = (p, right) => `<li><img class="avatar" src="${p.photo || ''}" alt=""><div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.empId || '')}</div></div>${right}</li>`;
+  const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const personRow = (p, right) => `<li><span class="avatar" aria-hidden="true">${esc(initials(p.name))}</span><div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${esc([p.company, p.empId].filter(Boolean).join(' · '))}</div></div>${right}</li>`;
   function renderAdmin() {
     if (view !== 'admin') return;
     if (tab === 'dash') renderDash();
@@ -1321,7 +1335,7 @@
     const need = { delete: 'people', manual: 'people', samples: 'register' }[b.dataset.act];
     if (need && !can(need)) { toast('You don\'t have access to do that'); return; }
     if (b.dataset.act === 'delete') armConfirm(b, () => { people = people.filter(x => x.id !== p.id); savePeople(); dirty('person', p.id); rebuildMatcher(); renderPeople(); toast(`${p.name} deleted`); });
-    if (b.dataset.act === 'samples') { resetRegistration(); editingId = p.id; $('#regName').value = p.name; $('#regName').disabled = true; $('#regEmp').value = p.empId || ''; $('#regTitle').textContent = `Add samples for ${p.name}`; $('#saveBtn').textContent = 'Save samples'; renderSamples(); showTab('register'); }
+    if (b.dataset.act === 'samples') { resetRegistration(); editingId = p.id; $('#regName').value = p.name; $('#regName').disabled = true; $('#regEmp').value = p.empId || ''; $('#regCo').value = p.company || ''; $('#regConsentBox').hidden = true; $('#regTitle').textContent = `Add samples for ${p.name}`; $('#saveBtn').textContent = 'Save samples'; renderSamples(); showTab('register'); }
     if (b.dataset.act === 'manual') { const act = isIn(p.id) ? 'out' : 'in'; if (record(p, act, null, `manual (${currentUser.name})`)) toast(`${p.name} signed ${act} manually`); renderPeople(); }
   });
   $('#logDate').addEventListener('change', renderLog);
@@ -1471,6 +1485,8 @@
     users.forEach(x => dirty('user', x.id, true)); (settings.sites || []).forEach(x => dirty('site', x.id, true));
     dirty('settings', 'shared');
   }
+  // people whose photo was dropped here: upload them again so the synced copy has no photo either
+  if (people.some(p => p.photoRemoved)) { people.forEach(p => { if (p.photoRemoved) { delete p.photoRemoved; dirty('person', p.id, true); } }); store.set('fc_people', people); store.set('sio_outbox', outbox); }
   function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
   async function syncNow() {
     if (!sb || !sbUser || syncing) { renderSyncStatus(); return; }
@@ -1528,6 +1544,7 @@
     if (seen[k] === r.updated_at) return false;
     seen[k] = r.updated_at;
     const rec = { ...(r.data || {}), id: r.id };
+    if (r.kind === 'person' && rec.photo) delete rec.photo;
     if (r.kind === 'person') upsertInto(people, rec, r.deleted);
     else if (r.kind === 'user') upsertInto(users, rec, r.deleted);
     else if (r.kind === 'site') { settings.sites = settings.sites || []; upsertInto(settings.sites, rec, r.deleted); }
