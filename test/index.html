@@ -1165,6 +1165,8 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmk-ct .hint{font-size:11px;padding-left:19px}
 .dmk-sw{font-style:normal;width:14px;text-align:center;font-size:13px}
 .dmk-hdb{display:flex;gap:4px;align-items:center}
+.pc-igncell{width:70px;text-align:center}.pc-igncell input{width:18px;height:18px;cursor:pointer}.pc-ign{font-style:italic}
+.dmk-hdb{display:flex;gap:4px;align-items:center}
 .dmk-body{position:relative}
 .dmk-bar,.dmk-bot,.dmk-zf,.dmk-side,.dmk-menu{touch-action:manipulation}
 .dmk-bot:empty,.dmk-zf:empty{display:none}
@@ -1199,11 +1201,6 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmk-shx{position:absolute;top:6px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:var(--sunk);color:inherit;font-size:16px;cursor:pointer}
 .dmk-panb.on{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-reduced-motion:reduce){.dmk-sheet .dmk-side{transition:none}}
-.dmk-menu{position:absolute;z-index:30;min-width:220px;max-width:320px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;font-size:13px}
-.dmk-mi{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}
-.dmk-mi:hover,.dmk-mi:focus{background:var(--sunk);outline:none}.dmk-mi.main{font-weight:700}.dmk-mi.neg{color:var(--neg,#c92a2a)}.dmk-mi i{font-style:normal;width:14px;text-align:center}.dmk-mi .hint{margin-left:auto}
-.dmk-mh{font-size:11px;font-weight:700;color:var(--muted,#888);padding:6px 10px 2px;display:flex;gap:6px;align-items:center}.dmk-mh i{font-style:normal}
-.dmk-mh+.dmk-mi.main{margin-top:2px}
 .dmk-carry{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:var(--warn-bg,#fff4e0);border:1px solid var(--warn,#f08c00)}.dmk-carry p{margin:3px 0 6px}
 .dr-carry{font-size:11px;padding:1px 6px;border-radius:9px;background:var(--warn-bg,#fff4e0);color:var(--warn-ink,#a35a00);white-space:nowrap;margin-left:4px}
 .to-it.to-zrow{grid-template-columns:22px minmax(0,1fr) auto auto auto}
@@ -3806,10 +3803,14 @@ V.procurement=()=>{
 };
 
 /* the month's progress claims: approved amount, or the submitted amount while it waits */
-function pcMonthAmt(k){const H=claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k);return H.length?H.reduce((t,h)=>t+pcAmt(h),0):null}
+function pcMonthAmt(k){if(cashNoPc(k))return null;return pcMonthRaw(k)}
+function pcMonthRaw(k){const H=claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k);return H.length?H.reduce((t,h)=>t+pcAmt(h),0):null}
+/* a month ticked "Ignore claims" in Cash flow: its progress claims are left out (hidden, no retention) and its forecast is used instead */
+const cashNoPc=k=>!!(S.cash&&S.cash.m&&S.cash.m[k]&&S.cash.m[k].noPc);
 /* retention held on the progress claims dated in month k: each claim's amount (approved once approved, otherwise submitted) × its retention % */
-function pcMonthRet(k){return claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k).reduce((t,h)=>t+pcRet(h),0)}
-function pcMonth(k){const H=claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k);if(!H.length)return '';return H.map(h=>`<span class="pc-chip ${pcApproved(h)?'ok':h.status==='Amending'?'amend':''}" title="${esc((pcApproved(h)?'Approved':h.status||'Submitted')+(pcApproved(h)?'':' · counted at the submitted amount until it’s approved'))}">${esc(pcName(h))} ${money(pcAmt(h))}</span>`).join(' ')}
+function pcMonthRet(k){if(cashNoPc(k))return 0;return claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k).reduce((t,h)=>t+pcRet(h),0)}
+function pcMonth(k){const H=claimDoc().hist.filter(h=>(h.date||'').slice(0,7)===k);if(!H.length)return '';
+  if(cashNoPc(k))return `<span class="hint pc-ign" title="Ticked “Ignore claims”: ${esc(H.map(h=>pcName(h)+' '+money(pcAmt(h))).join(', '))} left out; the forecast is used">${H.length} claim${H.length===1?'':'s'} ignored</span>`;return H.map(h=>`<span class="pc-chip ${pcApproved(h)?'ok':h.status==='Amending'?'amend':''}" title="${esc((pcApproved(h)?'Approved':h.status||'Submitted')+(pcApproved(h)?'':' · counted at the submitted amount until it’s approved'))}">${esc(pcName(h))} ${money(pcAmt(h))}</span>`).join(' ')}
 /* the contract sum: the contract works in Progress claim, or the contract value in Project details when there are none */
 const pcContractSum=T=>T.c.sum>0.005?T.c.sum:num(S.info.contract);
 function pcCashPanel(){const d=claimDoc();const H=d.hist;
@@ -3891,11 +3892,11 @@ V.cashflow=()=>{
   ${pcCashPanel()}
   <div class="panel chart">${cashChart()}</div>
   ${rrPanel()}
-  <div class="tw tall"><table style="min-width:1600px"><thead><tr><th>Month</th><th class="n" title="Your forecast of what you’ll claim each month. Used until a progress claim is submitted for that month">Progress claim (forecast)</th><th title="Each progress claim you submit lands in its month: the approved amount once approved, otherwise the submitted amount. Once there is one, it replaces the forecast for that month">Progress claims</th><th class="n" title="From after the 25th of the month before up to the 25th of this month: labour for the weeks ending then (labour cost log, at the bottom of this page), plus invoices dated then (Orders & invoices)">Forecast cost</th><th class="n" title="Type the month’s actual cost; cumulative costs then use it instead of the forecast">Actual costs</th><th class="n">Cumulative claims</th><th class="n" title="Cumulative claims less the retention held on them: each progress claim’s retention (its amount × its retention % in Progress claims) comes off in the claim’s month. Forecast claims have no retention taken off until they’re claimed">Cumulative claims ex retention</th><th class="n" title="Retention held to date on the progress claims: each claim’s retention % (Progress claims) of its amount, the approved amount once it’s approved, otherwise the submitted amount. Forecast claims have none until they’re claimed">Retention held</th><th class="n">Cumulative costs</th><th class="n" title="Cumulative claims minus cumulative costs, with the retention still in the claims">Margin including Retention</th><th class="n" title="Cumulative claims ex retention minus cumulative costs">Margin after retention</th></tr></thead><tbody>
+  <div class="tw tall"><table style="min-width:1600px"><thead><tr><th>Month</th><th class="n" title="Your forecast of what you’ll claim each month. Used until a progress claim is submitted for that month">Progress claim (forecast)</th><th class="c" title="Tick a month to leave out its progress claims: they're hidden, their retention isn't taken off, and the month's forecast is used, so the cumulative claims, margins, chart and Overview work from the forecast">Ignore claims</th><th title="Each progress claim you submit lands in its month: the approved amount once approved, otherwise the submitted amount. Once there is one, it replaces the forecast for that month">Progress claims</th><th class="n" title="From after the 25th of the month before up to the 25th of this month: labour for the weeks ending then (labour cost log, at the bottom of this page), plus invoices dated then (Orders & invoices)">Forecast cost</th><th class="n" title="Type the month’s actual cost; cumulative costs then use it instead of the forecast">Actual costs</th><th class="n">Cumulative claims</th><th class="n" title="Cumulative claims less the retention held on them: each progress claim’s retention (its amount × its retention % in Progress claims) comes off in the claim’s month. Forecast claims have no retention taken off until they’re claimed">Cumulative claims ex retention</th><th class="n" title="Retention held to date on the progress claims: each claim’s retention % (Progress claims) of its amount, the approved amount once it’s approved, otherwise the submitted amount. Forecast claims have none until they’re claimed">Retention held</th><th class="n">Cumulative costs</th><th class="n" title="Cumulative claims minus cumulative costs, with the retention still in the claims">Margin including Retention</th><th class="n" title="Cumulative claims ex retention minus cumulative costs">Margin after retention</th></tr></thead><tbody>
   ${ms.map(k=>{const r=S.cash.m[k]||{};const PA=pcMonthAmt(k);const CL=PA!=null?PA:num(r.sales);cs+=CL;if(CL)STC=true;const RT=PA!=null?pcMonthRet(k):0;cr+=RT;/* a submitted claim replaces that month's forecast */const used=cashCostUsed(k,r,A,FC);const man=r.act!==undefined&&String(r.act).trim()!=='';cc+=used;const src=man?'actual':'forecast';if(used||man)ST=true;/* cumulative columns start at the first month with a forecast or actual cost */
     /* cumulative claims build only from submitted claims, cumulative costs only from actual costs typed in */
-    return `<tr><td>${monthLabel(k)}${k===tm?' <span class="tag">this month</span>':''}</td><td style="width:150px"><div class="cur ${PA!=null?'pcfc-done':''}">${inp('cash|'+k+'|sales',r.sales||'',{num:1,label:'Progress claim forecast '+k,ph:'0'})}</div>${PA!=null&&num(r.sales)?'<div class="hint" style="font-size:11px">replaced by the submitted claim</div>':''}</td><td>${pcMonth(k)}</td><td class="n money">${fcCell(k)}</td><td style="width:160px">${actCell(k,r)}</td><td class="n money">${STC?money(cs)+(CL?`<div class="hint" style="font-size:11px">+${kmoney(CL)} ${PA!=null?'claim':'forecast'}</div>`:''):'<span class="hint">—</span>'}</td><td class="n money" title="${STC?`${money(cs)} cumulative claims − ${money(cr)} retention held`:''}">${STC?money(cs-cr)+(RT?`<div class="hint" style="font-size:11px">−${kmoney(RT)} retention${CL?' ('+pct(RT/CL,0)+')':''}</div>`:CL?`<div class="hint" style="font-size:11px">+${kmoney(CL)} ${PA!=null?'claim':'forecast'}</div>`:''):'<span class="hint">—</span>'}</td><td class="n money" title="${STC&&RT?`${money(RT)} this month on ${money(CL)} claimed`:''}">${STC?(cr?money(cr):'<span class="hint">—</span>')+(RT?`<div class="hint" style="font-size:11px">+${kmoney(RT)} this month${CL?' ('+pct(RT/CL,0)+')':''}</div>`:''):'<span class="hint">—</span>'}</td>${ST?`<td class="n money" title="${money(used)} this month, from the ${src}">${money(cc)}${used?`<div class="hint" style="font-size:11px">+${kmoney(used)} ${src}</div>`:''}</td>`:'<td class="n hint">—</td>'}${ST?`<td class="n money ${cs-cc<0?'neg':''}" title="${money(cs)} cumulative claims − ${money(cc)} cumulative costs">${money(cs-cc)}${cs?`<div class="hint" style="font-size:11px">${pct((cs-cc)/cs,0)} of claims</div>`:''}</td>`:'<td class="n hint">—</td>'}${ST?`<td class="n money ${cs-cr-cc<0?'neg':''}" title="${money(cs-cr)} cumulative claims ex retention − ${money(cc)} cumulative costs">${money(cs-cr-cc)}</td>`:'<td class="n hint">—</td>'}</tr>`}).join('')}
-  </tbody><tfoot><tr><td>Total</td><td class="n money">${money(ms.reduce((t,k)=>t+num((S.cash.m[k]||{}).sales),0))}</td><td class="n money">${money(ms.reduce((t,k)=>t+(pcMonthAmt(k)||0),0))}</td><td class="n money">${money(ms.reduce((t,k)=>t+(FC[k]?FC[k].total:0),0))}</td><td class="n money">${money(ms.reduce((t,k)=>t+num((S.cash.m[k]||{}).act),0))}</td><td></td><td class="n money">${cr?`<span class="hint" title="Retention held on the progress claims">−${money(cr)} retention</span>`:''}</td><td class="n money" title="Retention held on the progress claims">${money(cr)}</td><td></td><td></td><td></td></tr></tfoot></table></div>
+    return `<tr><td>${monthLabel(k)}${k===tm?' <span class="tag">this month</span>':''}</td><td style="width:150px"><div class="cur ${PA!=null?'pcfc-done':''}">${inp('cash|'+k+'|sales',r.sales||'',{num:1,label:'Progress claim forecast '+k,ph:'0'})}</div>${PA!=null&&num(r.sales)?'<div class="hint" style="font-size:11px">replaced by the submitted claim</div>':''}</td><td class="c pc-igncell"><input type="checkbox" data-b="cash|${k}|noPc"${r.noPc?' checked':''} aria-label="Ignore the progress claims in ${esc(monthLabel(k))}" title="Leave out ${esc(monthLabel(k))}’s progress claims and use the forecast"></td><td>${pcMonth(k)}</td><td class="n money">${fcCell(k)}</td><td style="width:160px">${actCell(k,r)}</td><td class="n money">${STC?money(cs)+(CL?`<div class="hint" style="font-size:11px">+${kmoney(CL)} ${PA!=null?'claim':'forecast'}</div>`:''):'<span class="hint">—</span>'}</td><td class="n money" title="${STC?`${money(cs)} cumulative claims − ${money(cr)} retention held`:''}">${STC?money(cs-cr)+(RT?`<div class="hint" style="font-size:11px">−${kmoney(RT)} retention${CL?' ('+pct(RT/CL,0)+')':''}</div>`:CL?`<div class="hint" style="font-size:11px">+${kmoney(CL)} ${PA!=null?'claim':'forecast'}</div>`:''):'<span class="hint">—</span>'}</td><td class="n money" title="${STC&&RT?`${money(RT)} this month on ${money(CL)} claimed`:''}">${STC?(cr?money(cr):'<span class="hint">—</span>')+(RT?`<div class="hint" style="font-size:11px">+${kmoney(RT)} this month${CL?' ('+pct(RT/CL,0)+')':''}</div>`:''):'<span class="hint">—</span>'}</td>${ST?`<td class="n money" title="${money(used)} this month, from the ${src}">${money(cc)}${used?`<div class="hint" style="font-size:11px">+${kmoney(used)} ${src}</div>`:''}</td>`:'<td class="n hint">—</td>'}${ST?`<td class="n money ${cs-cc<0?'neg':''}" title="${money(cs)} cumulative claims − ${money(cc)} cumulative costs">${money(cs-cc)}${cs?`<div class="hint" style="font-size:11px">${pct((cs-cc)/cs,0)} of claims</div>`:''}</td>`:'<td class="n hint">—</td>'}${ST?`<td class="n money ${cs-cr-cc<0?'neg':''}" title="${money(cs-cr)} cumulative claims ex retention − ${money(cc)} cumulative costs">${money(cs-cr-cc)}</td>`:'<td class="n hint">—</td>'}</tr>`}).join('')}
+  </tbody><tfoot><tr><td>Total</td><td class="n money">${money(ms.reduce((t,k)=>t+num((S.cash.m[k]||{}).sales),0))}</td><td class="c hint">${(()=>{const n=ms.filter(cashNoPc).length;return n?n+' ignored':''})()}</td><td class="n money">${money(ms.reduce((t,k)=>t+(pcMonthAmt(k)||0),0))}</td><td class="n money">${money(ms.reduce((t,k)=>t+(FC[k]?FC[k].total:0),0))}</td><td class="n money">${money(ms.reduce((t,k)=>t+num((S.cash.m[k]||{}).act),0))}</td><td></td><td class="n money">${cr?`<span class="hint" title="Retention held on the progress claims">−${money(cr)} retention</span>`:''}</td><td class="n money" title="Retention held on the progress claims">${money(cr)}</td><td></td><td></td><td></td></tr></tfoot></table></div>
   ${(()=>{const out=Object.entries(A).filter(([k])=>!ms.includes(k));return out.length?`<p class="hint" style="margin:0">${money(out.reduce((t,[,a])=>t+a.lab+a.inv,0))} of costs are dated outside these 30 months (${out.map(([k])=>monthLabel(k)).join(', ')}). Change the start month to include them.</p>`:''})()}
   ${labourLogPanel()}</div>`;
 };
@@ -5622,8 +5623,8 @@ function msNew(type){
     hdr:{jobName:PROJ[PID]?.name||S.info.name||'',jobNo:S.info.job||''},appr:{},dockets:[],budget:'',chosen:''};
 }
 /* MOSD tiles: in the order you set (drag a tile, or ◀ ▶), else the order they were made */
-const msIds=()=>Object.keys(S.msods).sort((a,b)=>{const A=S.msods[a],B=S.msods[b];const pa=A.pos!=null&&A.pos!=='',pb=B.pos!=null&&B.pos!=='';if(pa&&pb&&num(A.pos)!==num(B.pos))return num(A.pos)-num(B.pos);if(pa!==pb)return pa?-1:1;return (A.created||0)-(B.created||0)});
-function msReorder(L){L.forEach((x,i)=>{const m=S.msods[x];if(m&&String(m.pos)!==String(i+1)){m.pos=i+1;persist('msod/'+x)}});render()}
+const msIds=()=>Object.keys(S.msods).sort((a,b)=>{const A=S.msods[a],B=S.msods[b];const pa=A.pos!=null&&A.pos!==''&&typeof A.pos!=='object',pb=B.pos!=null&&B.pos!==''&&typeof B.pos!=='object';if(pa&&pb&&num(A.pos)!==num(B.pos))return num(A.pos)-num(B.pos);if(pa!==pb)return pa?-1:1;return (A.created||0)-(B.created||0)});
+function msReorder(L){L.forEach((x,i)=>{const m=S.msods[x];if(m&&m.pos&&typeof m.pos==='object')msSpo(m);if(m&&String(m.pos)!==String(i+1)){m.pos=i+1;persist('msod/'+x)}});render()}
 const msName=m=>{if(m.name)return m.name;const same=msIds().map(x=>S.msods[x]).filter(x=>x.type===m.type);const k=same.indexOf(m);return (MS_LABEL[m.type]||'MOSD')+' MOSD'+(k>=0?' '+(k+1):'')};
 function msDesc(m,it){
   if(m.type==='submain'){const a=[it.cable,[it.from,it.to].filter(Boolean).join(' → '),[it.n?it.n+' ×':'',it.size,it.config,it.cond,it.ins].filter(Boolean).join(' ')].filter(Boolean);return a.join(' · ')}
@@ -5643,12 +5644,15 @@ function msLow(m,it){let lo=0;for(let i=0;i<m.suppliers.length;i++){const r=num(
 const msChosen=m=>{const c=m.chosen;return c!==undefined&&c!==null&&c!==''&&+c<m.suppliers.length?+c:-1};
 const msSupName=(m,i)=>i<0?'':(m.suppliers[i]||'Supplier '+(i+1));
 /* ordering from more than one supplier (m.split): each line goes to the supplier picked on it (it.sp), or else to the one with its lowest
-   quote; each supplier gets their own PO (details in m.pos[supplier]) and their own delivery requests */
+   quote; each supplier gets their own PO (details in m.spo[supplier]) and their own delivery requests */
+/* m.pos is the MOSD's place in the list (a number), so the supplier POs are kept in m.spo; ones saved in m.pos before move across */
+function msSpo(m){if(m.spo&&typeof m.spo==='object'&&!Array.isArray(m.spo)){if(m.pos&&typeof m.pos==='object'){for(const [k,v] of Object.entries(m.pos))if(!m.spo[k])m.spo[k]=v;delete m.pos}return m.spo}
+  m.spo=m.pos&&typeof m.pos==='object'&&!Array.isArray(m.pos)?m.pos:{};if(m.pos&&typeof m.pos==='object')delete m.pos;return m.spo}
 function msLowIdx(m,it){let lo=0,k=-1;for(let i=0;i<m.suppliers.length;i++){const r=num((it.r||[])[i]);if(r>0&&(!lo||r<lo)){lo=r;k=i}}return k}
 const msSplit=m=>!!(m&&m.split&&Array.isArray(m.suppliers)&&m.suppliers.length>1);
 function msLineSup(m,it){if(!msSplit(m))return msChosen(m);const s=it.sp;if(s!==undefined&&s!==null&&s!==''&&+s<m.suppliers.length)return +s;return msLowIdx(m,it)}
 function msSplitSups(m,C){C=C||msCalc(m);const out=[];for(let i=0;i<m.suppliers.length;i++)if(C.rows.some(x=>!x.it.head&&x.q>0&&x.si===i))out.push(i);return out}
-const msPoGet=(m,si)=>si==null?(m.po||{}):((m.pos||{})[si]||{});
+const msPoGet=(m,si)=>si==null?(m.po||{}):(msSpo(m)[si]||{});
 /* split order: each supplier has its own delivery request header (m.hdrs[supplier]). The supplier's own boxes (name, attention, phone,
    supplier ref, order no.) never borrow another supplier's; the job and site boxes left blank use the shared header (m.hdr) */
 const MS_HDR_SUP=['supplier','attention','phone','supplierRef','orderNo'];
@@ -5722,6 +5726,9 @@ function msPoBudget(id){const m=S.msods[id];if(!m)return;const po=m.po=m.po||{};
 /* MOSD purchase order: notes printed on the PO (site contact, delivery times, special instructions…) */
 const msPoNotes=(id,po,early)=>`<label class="po-notes" style="grid-column:1/-1">Notes on the PO <span class="hint" style="font-weight:400">— printed on the purchase order, e.g. site contact, delivery times or special instructions.${early?' They’re kept for when you raise the PO with the supplier.':' To change them on a PO that’s already raised, change them here and press Amend PO.'}</span><textarea class="f" rows="${taRows(po.notes)}" data-grow="1" id="mspo_notes_${id}" data-b="mspo|${id}|notes" aria-label="Notes on the PO" placeholder="e.g. Deliver to Gate 2, 7am–2pm. Call site manager on arrival.">${esc(po.notes||'')}</textarea></label>`;
 function msPoSplitPanel(id,m,C){const SU=msSplitSups(m,C);const B=msBudgetOrder(m);
+  /* every supplier named on the MOSD gets a card, so a PO can be raised for each one picked (lines go to it under Order from) */
+  const named=m.suppliers.map((n,i)=>String(n||'').trim()?i:-1).filter(i=>i>=0);const ALL=[...new Set([...SU,...named])].sort((a,b)=>a-b);
+  const supOpts=ALL.map(i=>[String(i),msSupName(m,i)]);
   const card=si=>{const po=msPoGet(m,si);const k='msps|'+id+'|'+si+'|';const L=poLines(m,si);const noRate=L.filter(x=>!x.rate).length;const sub=L.reduce((a,x)=>a+x.qty*x.rate,0);const fr=num(po.freight);const ex=sub+fr;
     const no=String(po.no||'').trim();let oid=no?msPoOrderId(m,no):null;if(oid&&S.orders[oid].msSup!=null&&+S.orders[oid].msSup!==si)oid=null;const pf=oid&&S.orders[oid].poFile;
     const raised=(m.poLog||[]).filter(r=>r.sup===si).slice().reverse();const nm=msSupName(m,si);
@@ -5743,10 +5750,15 @@ function msPoSplitPanel(id,m,C){const SU=msSplitSups(m,C);const B=msBudgetOrder(
         <label class="po-notes" style="grid-column:1/-1">Notes on the PO <span class="hint" style="font-weight:400">— printed on ${esc(nm)}’s purchase order.</span><textarea class="f" rows="${taRows(po.notes)}" data-grow="1" id="msps_notes_${id}_${si}" data-b="msps|${id}|${si}|notes" aria-label="Notes on ${esc(nm)}’s PO" placeholder="e.g. Deliver to Gate 2, 7am–2pm.">${esc(po.notes||'')}</textarea></label></div>
       <table class="kv" style="margin-top:10px;max-width:420px"><tbody><tr><td>Lines</td><td class="n money">${L.length}${noRate?` <span class="neg">(${noRate} with no rate)</span>`:''}</td></tr><tr><td>Materials</td><td class="n money">${money2(sub)}</td></tr><tr><td>Freight</td><td class="n money">${money2(fr)}</td></tr><tr><td><b>GST-ex total</b></td><td class="n money"><b>${money2(ex)}</b></td></tr></tbody></table>
       ${raised.length?`<div class="hint" style="margin-top:8px">${raised.slice(0,6).map(r=>{const o=r.orderId&&S.orders[r.orderId];const pf=o&&o.poFile;return `${fmtDate(r.date)} · PO ${esc(r.no||'—')} · ${money2(r.total)} ex GST · ${r.lines} lines · <b>Rev ${num(r.rev)}</b>${pf&&pf.id?' · '+poFileLinks(pf):''}${o?` · <button class="rowlink" data-act="ms-openord" data-id="${r.orderId}" style="font-weight:500;color:var(--accent)">in Orders & invoices</button>`:''}`}).join('<br>')}</div>`:''}</div>`};
-  return `<div class="panel"><div class="sec-head"><div><h3>Purchase orders · ${SU.length} supplier${SU.length===1?'':'s'}</h3><p class="hint">This MOSD is ordered from more than one supplier: each one gets their own PO with only their lines, at their rates, and each PO goes into Orders & invoices on its own.${C.none?` <b class="neg">${C.none} line${C.none===1?' has':'s have'} no supplier yet (no rates).</b>`:''}</p></div></div>
+  const empty=si=>{const nm=msSupName(m,si);return `<div class="ms-spcard ms-spempty"><div class="sec-head"><div><h3>${esc(nm)} <span class="hint" style="font-weight:400">· no lines yet</span></h3></div><button class="btn primary" disabled>Raise PO for ${esc(nm)} (PDF)</button></div>
+      <p class="hint" style="margin:0">Give ${esc(nm)} its lines: tick them in the item schedule and choose <b>Order from ${esc(nm)}</b>, pick ${esc(nm)} under <b>Order from</b> on each line, or give it the lines with no supplier above.</p></div>`};
+  const can=SU.filter(si=>poLines(m,si).length);
+  return `<div class="panel"><div class="sec-head"><div><h3>Purchase orders · ${ALL.length} supplier${ALL.length===1?'':'s'}</h3><p class="hint">This MOSD is ordered from more than one supplier: each one gets their own PO with only their lines, at their rates, and each PO goes into Orders & invoices on its own.${C.none?` <b class="neg">${C.none} line${C.none===1?' has':'s have'} no supplier yet${m.suppliers.some((n,i)=>C.rows.some(x=>x.it.r&&num(x.it.r[i])>0))?'':' (no rates)'}.</b>`:''}</p></div>
+      ${(()=>{const todo=can.filter(si=>!msSupRaised(id,si));const n=todo.length||can.length;if(can.length<2)return '';return `<button class="btn primary" data-act="ms-po-all" ${UI.msPoBusy?'disabled':''} title="${todo.length?'Raises the PO for each supplier that doesn’t have one yet, one after another':'Raises a new revision of every supplier’s PO'}">${UI.msPoBusy?'Raising…':todo.length?(todo.length===can.length?`Raise all ${n} POs (PDF)`:`Raise the other ${n} PO${n===1?'':'s'} (PDF)`):`Amend all ${n} POs (PDF)`}</button>`})()}</div>
+    ${C.none&&ALL.length?`<div class="toolbar ms-givenone"><span class="hint">Give the ${C.none} line${C.none===1?'':'s'} with no supplier to</span>${sel('msnone|'+id,'',[['','Choose a supplier'],...supOpts],{label:'Give the lines with no supplier to'})}</div>`:''}
     ${UI.msPoMsg?`<div class="banner" style="margin:0 0 10px">${esc(UI.msPoMsg)}</div>`:''}
     ${B&&B.o.budgetPo?`<div class="banner" style="margin:0 0 10px">Budget PO <b>${esc(B.o.poNo||'')}</b> is in Orders & invoices at ${money2(num(B.o.po))}. The first supplier PO you raise takes it over; the extra outside PO stays on it.</div>`:''}
-    ${SU.length?`<div class="ms-spcards">${SU.map(card).join('')}</div>`:'<p class="hint">Add rates for the suppliers, or pick a supplier on each line under <b>Order from</b>.</p>'}</div>`}
+    ${ALL.length?`<div class="ms-spcards">${ALL.map(si=>SU.includes(si)?card(si):empty(si)).join('')}</div>`:'<p class="hint">Add rates for the suppliers, or pick a supplier on each line under <b>Order from</b>.</p>'}</div>`}
 function msPoPanel(id,m,C){
   if(C.split)return msPoSplitPanel(id,m,C);
   const ch=C.ch;const po=m.po||{};const k='mspo|'+id+'|';
@@ -5765,7 +5777,8 @@ function msPoPanel(id,m,C){
         ${msPoNotes(id,po,true)}</div></div>`}
   const L=poLines(m);const noRate=L.filter(x=>!x.rate).length;const sub=L.reduce((a,x)=>a+x.qty*x.rate,0);const fr=num(po.freight);const ex=sub+fr;
   const raised=(m.poLog||[]).slice().reverse();
-  return `<div class="panel"><div class="sec-head"><div><h3>Purchase order · ${esc(msSupName(m,ch))}</h3><p class="hint">Makes a PDF purchase order with every line that has a quantity, priced at ${esc(msSupName(m,ch))}’s rates, adds it to Orders & invoices and saves the PDF on that order.</p></div>
+  const nNamed=m.suppliers.filter(n=>String(n||'').trim()).length;
+  return `<div class="panel"><div class="sec-head"><div><h3>Purchase order · ${esc(msSupName(m,ch))}</h3><p class="hint">Makes a PDF purchase order with every line that has a quantity, priced at ${esc(msSupName(m,ch))}’s rates, adds it to Orders & invoices and saves the PDF on that order.${nNamed>1?` Ordering from more than one of the ${nNamed} suppliers? <button class="rowlink" data-act="ms-split-on" style="font-weight:600;color:var(--accent)">Raise a PO for each supplier instead</button>`:''}</p></div>
     <button class="btn primary" data-act="ms-po" ${L.length&&!UI.msPoBusy?'':'disabled'}>${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no);const pf=oid&&S.orders[oid].poFile;return UI.msPoBusy?'Raising…':pf&&pf.id?'Amend PO · raise Rev '+(num(pf.rev)+1)+' (PDF)':'Raise purchase order (PDF)'})()}</button></div>
     ${(()=>{const no=String(po.no??(m.hdr?.orderNo||'')).trim();const oid=msPoOrderId(m,no);const pf=oid&&S.orders[oid].poFile;return pf&&pf.id?`<p class="hint" style="margin:0 0 10px">PO ${esc(no)} is raised at Rev ${num(pf.rev)}. Change the lines, rates or details above, then amend: a new revision PDF is made and the earlier ones are kept in the order’s history. To raise a separate PO instead, change the PO #.</p>`:''})()}
     ${UI.msPoMsg?`<div class="banner" style="margin:0 0 10px">${esc(UI.msPoMsg)}</div>`:''}
@@ -5849,9 +5862,15 @@ function msPoNoSync(oid){const o=S.orders[oid];const m=poMs(o);if(!m)return;cons
   if(msPoOrder(m,v)===oid){m.po=m.po||{};if(String(m.po.no??'')!==v){m.po.no=v;ch=true}m.hdr=m.hdr||{};if(m.hdr.orderNo!==v){m.hdr.orderNo=v;ch=true}}
   if(ch)persist('msod/'+o.fromMsod)}
 function msPoOrderId(m,no){return (m.poLog||[]).filter(r=>r.no===no&&r.orderId&&S.orders[r.orderId]).map(r=>r.orderId).pop()||null}
+const msSupRaised=(id,si)=>Object.values(S.orders).some(o=>o&&o.fromMsod===id&&o.msSup!=null&&+o.msSup===si&&o.poFile&&o.poFile.id);
+/* raise the PO for every supplier with lines, one after another: the ones not raised yet; once every supplier has one, it amends them all */
+async function msPoAll(id){const m=S.msods[id];if(!m||!msSplit(m)||UI.msPoBusy)return;const C=msCalc(m);const SU0=msSplitSups(m,C).filter(si=>poLines(m,si).length);
+  const todo=SU0.filter(si=>!msSupRaised(id,si));const SU=todo.length?todo:SU0;const done=[];
+  for(const si of SU){const n0=(m.poLog||[]).length;await msPo(id,si);const L=m.poLog||[];if(L.length===n0)break;const r=L[L.length-1];done.push(`${msSupName(m,si)} PO ${r.no||'—'}${num(r.rev)?' Rev '+num(r.rev):''}`)}
+  if(done.length)UI.msPoMsg=`Raised ${done.length} PO${done.length===1?'':'s'}: ${done.join(' · ')}. Each is in Orders & invoices with its PDF.`+(done.length<SU.length?' The rest weren’t raised: see the message above.':'');render()}
 async function msPo(id,si){
   const m=S.msods[id];if(!m)return;const split=si!=null&&si!==''&&msSplit(m);si=split?+si:null;const ch=split?si:msChosen(m);if(ch<0)return;
-  const po=split?((m.pos=m.pos||{})[si]=m.pos[si]||{}):(m.po=m.po||{});
+  const SPO=split?msSpo(m):null;const po=split?(SPO[si]=SPO[si]||{}):(m.po=m.po||{});
   const raisedBy=poRaiser(split&&po.printName==null&&m.po&&m.po.printName!=null?m.po:po);if(!raisedBy){UI.msPoMsg='Enter who is raising this order under “Raised by”.';render();setTimeout(()=>document.getElementById((split?'msps|'+id+'|'+si+'|printName':'mspo|'+id+'|printName').replace(/\|/g,'_'))?.focus?.(),30);return}
   if(!window.jspdf||!window.jspdf.jsPDF){setSave('error','PDF tool did not load. Reload the page and try again.');return}
   const L=poLines(m,split?si:undefined);const no0=String(po.no??(split?'':(m.hdr?.orderNo||''))).trim();const date=po.date||todayISO();
@@ -6133,7 +6152,7 @@ function msItems(id,m,C){
       ${keys.length?`<div class="ms-bytype-wrap"><table class="kv ms-bytype-t${TX.length?' tx':''}"><thead><tr><th>${esc(BFL)}</th><th class="n">Lines</th>${TXO.map(f=>`<th>${esc(lab(f))}</th>`).join('')}<th class="n">${esc(msSupName(m,fsi))} rate now</th><th class="n">New rate</th></tr></thead><tbody>${keys.map((k,ki)=>`<tr><td>${TX.includes(BF)?box(k,G[k],BF):(k?esc(k):'<span class="hint">(blank)</span>')}</td><td class="n">${G[k].length}</td>${TXO.map(f=>`<td>${box(k,G[k],f)}</td>`).join('')}<td class="n money">${cur(G[k])}</td><td class="n"><div class="cur"><input class="f num" id="mstr_${id}_${ki}" data-mstr="${esc(k)}" inputmode="decimal" value="${esc(UI.msTR[k]??'')}" placeholder="Rate" aria-label="Rate for ${esc(k||'blank')}" style="width:110px"></div></td></tr>`).join('')}</tbody></table></div>${dls}
       <div class="toolbar" style="margin-top:8px"><button class="btn primary" data-act="ms-bytype-apply">Apply rates to ${esc(msSupName(m,fsi))}</button><span class="hint">${UI.msFillE?'Only lines with no rate yet are filled (untick above to overwrite).':'Existing rates are overwritten (tick “only lines with no rate yet” to keep them).'}</span>${UI.msTRMsg?`<span class="hint" role="status"><b>${esc(UI.msTRMsg)}</b></span>`:''}</div>`:'<p class="hint">No lines to group.</p>'}</div>`})():'';
   const SEL=msSel(id);const nSel=msSelItems(id,m).length;
-  const selBar=`<div class="toolbar ms-selbar${nSel?' on':''}">${nSel?`<b>${nSel} row${nSel===1?'':'s'} selected</b><button class="btn" data-act="ms-sel-copy" title="Ctrl+C">Copy</button><button class="btn" data-act="ms-sel-cut" title="Ctrl+X">Cut</button><button class="btn" data-act="ms-sel-dup">Duplicate</button><span class="ms-conv" role="group" aria-label="Change the ticked rows to"><span class="hint">Make</span><button class="btn" data-act="ms-sel-conv" data-v="head" title="Change the ticked rows into headings">Heading</button><button class="btn" data-act="ms-sel-conv" data-v="sub" title="Change the ticked rows into sub-headings">Sub-heading</button><button class="btn" data-act="ms-sel-conv" data-v="line" title="Change the ticked rows into lines">Line</button></span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste" title="Ctrl+V">Paste ${UI.msClip.items.length} below</button>`:''}${(()=>{const hs=msSelItems(id,m).filter(x=>x.head);return hs.length?`<button class="btn" data-act="ms-sel-coll" data-v="1" title="Minimise the selected headings">Minimise ${hs.length} heading${hs.length===1?'':'s'}</button><button class="btn" data-act="ms-sel-coll" data-v="0">Expand</button>`:''})()}<button class="btn danger-t" data-act="ms-sel-del" title="Delete key">Delete</button><button class="btn ghost" data-act="ms-sel-none" title="Esc">Clear selection</button>`:`<span class="hint">Tick rows (Shift-click for a range, Ctrl/⌘-click to add) to copy, cut, paste, duplicate, change into headings, sub-headings or lines, minimise or delete them. Ticking a heading ticks everything under it. Ctrl+C, Ctrl+X, Ctrl+V and Delete work too.</span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste">Paste ${UI.msClip.items.length} row${UI.msClip.items.length===1?'':'s'} at the end</button>`:''}`}${UI.msSelMsg?`<span class="hint" role="status">${esc(UI.msSelMsg)}</span>`:''}</div>`;
+  const selBar=`<div class="toolbar ms-selbar${nSel?' on':''}">${nSel?`<b>${nSel} row${nSel===1?'':'s'} selected</b><button class="btn" data-act="ms-sel-copy" title="Ctrl+C">Copy</button><button class="btn" data-act="ms-sel-cut" title="Ctrl+X">Cut</button><button class="btn" data-act="ms-sel-dup">Duplicate</button>${msSplit(m)?`<span class="ms-conv" role="group" aria-label="Order the ticked lines from"><span class="hint">Order from</span>${sel('mssel|'+id,'',[['','Supplier…'],...m.suppliers.map((n,i)=>String(n||'').trim()?[String(i),String(n).trim()]:null).filter(Boolean)],{label:'Order the ticked lines from'})}</span>`:''}<span class="ms-conv" role="group" aria-label="Change the ticked rows to"><span class="hint">Make</span><button class="btn" data-act="ms-sel-conv" data-v="head" title="Change the ticked rows into headings">Heading</button><button class="btn" data-act="ms-sel-conv" data-v="sub" title="Change the ticked rows into sub-headings">Sub-heading</button><button class="btn" data-act="ms-sel-conv" data-v="line" title="Change the ticked rows into lines">Line</button></span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste" title="Ctrl+V">Paste ${UI.msClip.items.length} below</button>`:''}${(()=>{const hs=msSelItems(id,m).filter(x=>x.head);return hs.length?`<button class="btn" data-act="ms-sel-coll" data-v="1" title="Minimise the selected headings">Minimise ${hs.length} heading${hs.length===1?'':'s'}</button><button class="btn" data-act="ms-sel-coll" data-v="0">Expand</button>`:''})()}<button class="btn danger-t" data-act="ms-sel-del" title="Delete key">Delete</button><button class="btn ghost" data-act="ms-sel-none" title="Esc">Clear selection</button>`:`<span class="hint">Tick rows (Shift-click for a range, Ctrl/⌘-click to add) to copy, cut, paste, duplicate, change into headings, sub-headings or lines, minimise or delete them. Ticking a heading ticks everything under it. Ctrl+C, Ctrl+X, Ctrl+V and Delete work too.</span>${UI.msClip?`<button class="btn" data-act="ms-sel-paste">Paste ${UI.msClip.items.length} row${UI.msClip.items.length===1?'':'s'} at the end</button>`:''}`}${UI.msSelMsg?`<span class="hint" role="status">${esc(UI.msSelMsg)}</span>`:''}</div>`;
   const fill=`<div class="toolbar ms-fill"><b>Fill rate</b><span class="hint">Put one rate on every ${fOn?'line shown by the filter':'line'} for</span>${`<select class="f" id="ms_fill_s" data-ui="msFillS" aria-label="Supplier to fill" style="width:auto;min-width:170px;flex:0 0 auto">${m.suppliers.map((s,si)=>`<option value="${si}" ${si===fsi?'selected':''}>${esc(msSupName(m,si))}${si===ch?' (chosen)':''}</option>`).join('')}</select>`}
     <div class="cur"><input class="f num" id="ms_fill_v" data-ui="msFillV" inputmode="decimal" value="${esc(UI.msFillV||'')}" placeholder="Rate" aria-label="Rate to fill" style="width:110px"></div>
     <label class="hint"><input type="checkbox" data-ui-check="msFillE" ${UI.msFillE?'checked':''}> only lines with no rate yet</label>
@@ -6841,7 +6860,7 @@ function toSide(){const el=document.getElementById('toSide');if(!el){toLegStatus
     <p class="hint" style="margin:4px 0">Use the ratio if the PDF is at its printed size, or calibrate: ${TO.cal&&TO.cal.length===2?'':'click two points on the drawing a known distance apart.'}</p>
     ${TO.cal&&TO.cal.length===2?`<div class="to-row"><span class="hint">Real length</span><input class="f num" id="to_callen" placeholder="e.g. 6.0" style="width:90px"><span class="hint">m</span><button class="btn primary" data-ta="calset">Apply</button></div>`:TO.cal&&TO.cal.length===1?'<p class="hint" style="margin:0">Now click the second point.</p>':''}
     ${Object.keys(d.scale).length?`<button class="btn" data-ta="calall" style="margin-top:6px">Use this page’s scale on all pages</button>`:''}</div>`:'';
-  el.innerHTML=`${TO.learnMsg&&Date.now()-TO.learnMsg.at<15000?`<p class="hint to-learnmsg" role="status">🧠 ${esc(TO.learnMsg.t)}</p>`:''}${toRevBox(d)}${toLayerBox(d)}${TO.viewRev!=null?'':toAppliedBox(d)}${TO.viewRev!=null?'':toZoneBox(d)}${toAreaBox(d)}${toNotesBox(d)}${toChecksBox(d)}${TO.tool==='snapl'?toSnapBox(d):''}${hints[TO.tool]?`<p class="hint" style="margin:0 0 10px">${hints[TO.tool]}</p>`:''}${TO.tool==='auto'?toLibBox(d)+toAutoBox(d):''}${TO.tool==='acount'?toAcountBox(d):''}${sel}${draft}${cal}
+  putHtml(el,`${TO.learnMsg&&Date.now()-TO.learnMsg.at<15000?`<p class="hint to-learnmsg" role="status">🧠 ${esc(TO.learnMsg.t)}</p>`:''}${toRevBox(d)}${toLayerBox(d)}${TO.viewRev!=null?'':toAppliedBox(d)}${TO.viewRev!=null?'':toZoneBox(d)}${toAreaBox(d)}${toNotesBox(d)}${toChecksBox(d)}${TO.tool==='snapl'?toSnapBox(d):''}${hints[TO.tool]?`<p class="hint" style="margin:0 0 10px">${hints[TO.tool]}</p>`:''}${TO.tool==='auto'?toLibBox(d)+toAutoBox(d):''}${TO.tool==='acount'?toAcountBox(d):''}${sel}${draft}${cal}
     <div class="to-h"><h3>Items</h3><span class="hint">${scope}</span></div>
     <div class="to-list">${items||'<p class="hint" style="margin:0">Add what you want to take off, e.g. downlights (count), cable tray (length), ceiling (area).</p>'}</div>
     <div class="to-row" style="margin:8px 0 18px">${['count','length','area'].map(t=>`<button class="btn" data-ta="iadd" data-v="${t}">+ ${TO_TYPE[t]}</button>`).join('')}${d.items.length||d.marks.length?`<button class="btn ${TO.clrArm?'armed':'ghost'}" data-ta="clrto" title="Remove every item and mark on this drawing. Sections and scale are kept.">${TO.clrArm?'Confirm: clear take off':'Clear take off'}</button>`:''}</div>
@@ -6849,7 +6868,7 @@ function toSide(){const el=document.getElementById('toSide');if(!el){toLegStatus
     <div class="to-list">${zones||'<p class="hint" style="margin:0">No sections yet. Use ▭ Section to draw one, e.g. a unit, a level or a zone.</p>'}</div>
     <div class="to-row" style="margin-top:8px"><button class="btn" data-ta="tool" data-v="zone">+ Draw section</button><button class="btn" data-ta="areafind" ${TO.areas&&TO.areas.busy?'disabled':''}>✨ Find sections</button></div>
     <label class="hint to-zauto"><input type="checkbox" data-tk="zauto|" ${toZoneAutoOn()?'checked':''}><span>Count everything shown in a section when I draw it</span></label>
-    ${!sc&&d.items.some(i=>i.type!=='count')?`<p class="hint warn-t" style="margin-top:14px">Set the scale (📏) on this page so lengths and areas can be measured.</p>`:''}`;focusRestore(FS)}
+    ${!sc&&d.items.some(i=>i.type!=='count')?`<p class="hint warn-t" style="margin-top:14px">Set the scale (📏) on this page so lengths and areas can be measured.</p>`:''}`);focusRestore(FS)}
 function toSum(){const el=document.getElementById('toSum');if(!el)return;const d=dwgDoc(TO.id);if(!d)return;
   const shut=COLL.has('tosum');if(shut){const n=d.items.length;el.innerHTML=`<div class="sec-head" style="margin:0"><h3><button class="tog" data-ta="sumtog" data-v="tosum" aria-expanded="${!COLL.has('tosum')}" aria-label="${COLL.has('tosum')?'Show':'Hide'} summary">${COLL.has('tosum')?'▸':'▾'}</button>Take off summary <span class="hint" style="font-weight:400;font-family:var(--f-body);font-size:12.5px">${n} item${n===1?'':'s'}${d.zones.length?` · ${d.zones.length} section${d.zones.length===1?'':'s'}`:''}</span></h3></div>`;return}
   if(!d.items.length){el.innerHTML='<h3>Take off summary</h3><p class="hint" style="margin:0">Add items and mark them on the drawing to see quantities here.</p>';return}
@@ -8356,7 +8375,12 @@ function morphInto(root,html){const t=document.createElement('template');t.inner
   const same=(a,b)=>a.nodeType===b.nodeType&&a.nodeName===b.nodeName&&(a.nodeType!==1||(a.id||'')===(b.id||''));
   const kids=(a,b)=>{let x=a.firstChild,y=b.firstChild;
     while(y){const ny=y.nextSibling;
-      if(!x)a.appendChild(y);else if(same(x,y)){node(x,y);x=x.nextSibling}else{const nx=x.nextSibling;a.replaceChild(y,x);x=nx}
+      if(!x)a.appendChild(y);else if(same(x,y)){node(x,y);x=x.nextSibling}
+      /* the part of the page holding the box being typed in is kept: new things go in before it, things taken away before it go */
+      else if(act&&x.nodeType===1&&x.contains(act))a.insertBefore(y,x);
+      else{let k=x.nextSibling,n=0;while(k&&n<4&&!(k.nodeType===1&&k.contains(act)&&same(k,y))){k=k.nextSibling;n++}
+        if(k&&act&&k.nodeType===1&&k.contains(act)&&same(k,y)){while(x!==k){const nx=x.nextSibling;a.removeChild(x);x=nx}node(x,y);x=x.nextSibling}
+        else{const nx=x.nextSibling;a.replaceChild(y,x);x=nx}}
       y=ny}
     while(x){const nx=x.nextSibling;a.removeChild(x);x=nx}};
   const node=(x,y)=>{if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return}
@@ -8365,6 +8389,7 @@ function morphInto(root,html){const t=document.createElement('template');t.inner
     for(let i=0;i<ya.length;i++){const n=ya[i].name,v=ya[i].value;if(x.getAttribute(n)!==v)x.setAttribute(n,v)}
     const tg=x.nodeName;
     if(tg==='INPUT'){if(x.type==='file')return;if(x.type==='checkbox'||x.type==='radio'){x.checked=y.hasAttribute('checked');return}
+      if(x===act&&!x.__cmt&&isTextBox(x))return;/* what's being typed stays as it is */
       const v=y.getAttribute('value')||'';if(x.value!==v){const keep=x===act&&x.value.trim()!==''&&String(num(x.value))===String(num(v))&&/^[\d\s$,.%-]*$/.test(x.value)&&/^[\d\s$,.%-]*$/.test(v);if(!keep)x.value=v}return}
     if(tg==='TEXTAREA'){const v=y.value;if(x.value!==v&&x!==act)x.value=v;return}
     kids(x,y);
@@ -8396,10 +8421,12 @@ function focusFind(k,root){if(!k||!root)return null;
 const isTextBox=x=>!!x&&(x.tagName==='TEXTAREA'||(x.tagName==='INPUT'&&/^(text|search|email|tel|url|number|password|)$/.test(x.type||'')));
 document.addEventListener('change',e=>{try{if(e.target)e.target.__cmt=1}catch(_){}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter')try{if(e.target)e.target.__cmt=1}catch(_){}},true);
+/* put new html into a part of the page; on a phone or tablet, with a box in it being typed in, update around that box instead */
+function putHtml(el,html){const a=document.activeElement;if(TOUCH()&&el.firstChild&&a&&el.contains(a)&&isTextBox(a))morphInto(el,html);else el.innerHTML=html}
 function focusSave(root){const a=document.activeElement;const k=focusKey(a,root);if(!k)return null;let s0=null,s1=null;try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}return {root,a,k,s0,s1}}
 /* a box that saves when you leave it (not as you type): what you've typed is put aside while the page is redrawn, so taking the
    old box away doesn't save half a word, and put into the new box afterwards (unless what's saved there changed meanwhile) */
-function focusHold(F){const a=F&&F.a;if(!a||!isTextBox(a)||a.dataset.b!==undefined||a.__cmt||a.value===a.defaultValue)return;F.typed=a.value;F.dv=a.defaultValue;try{a.value=a.defaultValue}catch(e){}}
+function focusHold(F){const a=F&&F.a;if(!a||!isTextBox(a)||(TOUCH()&&F.root!==viewEl)||a.dataset.b!==undefined||a.__cmt||a.value===a.defaultValue)return;F.typed=a.value;F.dv=a.defaultValue;try{a.value=a.defaultValue}catch(e){}}
 function focusRestore(F){if(!F)return null;const el=focusFind(F.k,F.root);
   if(F.typed!=null){const put=el&&isTextBox(el)&&el.defaultValue===F.dv;if(put)el.value=F.typed;else if(F.a&&F.a.isConnected&&F.a!==el)try{F.a.value=F.typed}catch(e){}if(put||el===F.a)try{el.setSelectionRange(F.s0,F.s1)}catch(e){}}
   if(!el)return null;const cur=document.activeElement;
@@ -8434,8 +8461,11 @@ function render(){
   const keepSc={};viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{keepSc[el.id||('vp'+i)]=el.scrollTop});
   const html=(V[UI.view]||V.overview)()+vpickHtml()+mvtoHtml()+cptoHtml()+tmvHtml();
   /* the progress claim can run to thousands of boxes: it's updated in place rather than rebuilt */
-  focusHold(FS);
-  if(UI.view==='claim'&&MORPH_VIEW==='claim'&&viewEl.firstChild){if(html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;MORPH_HTML=UI.view==='claim'?html:'';
+  /* on a phone or tablet the box being typed in is never swapped for a new one (an iPhone keyboard jumps back to letters when it is):
+     the page is updated around it instead */
+  const keepBox=TOUCH()&&MORPH_VIEW===UI.view&&!!viewEl.firstChild&&!!a&&viewEl.contains(a)&&isTextBox(a);
+  if(!keepBox)focusHold(FS);
+  if((UI.view==='claim'&&MORPH_VIEW==='claim'||keepBox)&&viewEl.firstChild){if(keepBox||html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
   [...viewEl.querySelectorAll('.tw')].forEach((t,i)=>{if(tws[i]){t.scrollLeft=tws[i][0];t.scrollTop=tws[i][1]}});
@@ -9824,7 +9854,7 @@ function lbuPtabHtml(K){const P=K.P;if(!P.length)return '';
 function lbuSetMsg(E){const a=lbuPd(E.from),b=lbuPd(E.to);return !a||!b?'Enter a forecast start and end date.':b<a?'The end date is before the start date.':(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+1>36?'Only the first 36 months are forecast.':''}
 function lbuSetHtml(K){const {D,E}=K,s=D.s,P=E.P;
   const use=(k,txt)=>` · <button type="button" class="rowlink" data-act="lbu-unlink" data-v="${k}">use ${txt}</button>`;
-  const numBox=(k,lab,step,ph,src)=>`<label>${lab}<input type="number" id="lbu_s_${k}" data-lbs="${k}" min="0" step="${step}" value="${esc(s[k]??'')}"${ph!=null?` placeholder="${esc(ph)}"`:''}>${src?`<span class="hint lbu-src">${src}</span>`:''}</label>`;
+  const numBox=(k,lab,step,ph,src)=>`<label>${lab}<input type="number" inputmode="decimal" id="lbu_s_${k}" data-lbs="${k}" min="0" step="${step}" value="${esc(s[k]??'')}"${ph!=null?` placeholder="${esc(ph)}"`:''}>${src?`<span class="hint lbu-src">${src}</span>`:''}</label>`;
   const dateBox=(k,lab,val,src)=>`<label>${lab}<input type="date" id="lbu_s_${k}" data-lbs="${k}" value="${esc(val||'')}">${src?`<span class="hint lbu-src">${src}</span>`:''}</label>`;
   return `<div class="form lbu-form">
     ${numBox('contract','Contract hours (tender + variations)',1,hrs(P.contract).replace(/,/g,''),E.own.contract?`Typed in${use('contract',`the project’s ${hrs(P.contract)}`)}`:`From the project: ${hrs(P.th)} tendered (<button type="button" class="rowlink" data-act="nav" data-v="details">Project details</button>)${P.vh>=0.5?` + ${hrs(P.vh)} variation hrs (Labour &amp; tasks)`:''}`)}
@@ -10627,8 +10657,12 @@ function apply(parts,v){
     else if(kind==='msdn'){const d=m.dockets[+b];if(!d)return;d.ln=d.ln||{};if(String(v).trim())d.ln[c]=v;else delete d.ln[c]}
     else if(kind==='msgn'){const L=m.dnotes=m.dnotes||[];const n=L[+b];if(!n)return;n[c]=v}
     else if(kind==='msin'){const L=m.inotes=m.inotes||[];const n=L[+b];if(!n)return;n[c]=v}
-    else if(kind==='msps'){const P=m.pos=m.pos||{};const x=P[b]=P[b]||{};x[c]=c==='sub'?v==='1':v}
+    else if(kind==='msps'){const P=msSpo(m);const x=P[b]=P[b]||{};x[c]=c==='sub'?v==='1':v}
     else if(kind==='mshs'){const H=m.hdrs=m.hdrs||{};const x=H[b]=H[b]||{};x[c]=v}
+    else if(kind==='msnone'||kind==='mssel'){if(v===''||v==null||!(+v<m.suppliers.length))return;try{undoRecord()}catch(e){}let n=0;
+      /* the lines with no supplier yet, or the ticked lines, are ordered from the supplier picked */
+      for(const it of kind==='msnone'?m.items:msSelItems(a,m)){if(it.head)continue;if(kind==='msnone'&&msLineSup(m,it)>=0)continue;it.sp=String(v);n++}
+      UI.msPoMsg=n?`${n} line${n===1?'':'s'} now ordered from ${msSupName(m,+v)}.`:'';scheduleRender(0)}
     else return;
     persist('msod/'+a);return}
   if(kind==='proc'){if(S.procs[a]){S.procs[a][b]=v;persist('procurement/'+a)}return}
@@ -10832,6 +10866,8 @@ document.addEventListener('click',async e=>{
     if(act==='ms-add-gnote'){const L=m.dnotes=m.dnotes||[];L.push({id:uid('n'),date:todayISO(),text:''});persist('msod/'+id);render();setTimeout(()=>{const el=document.getElementById('msgn_'+id+'_'+(L.length-1)+'_text');if(el)el.focus()},60);return}
     if(act==='ms-add-note'){const d=m.dockets[UI.msd];if(!d)return;const L=msNotes(d);delete d.notes;L.push({id:uid('n'),date:todayISO(),text:''});persist('msod/'+id);render();setTimeout(()=>{const el=document.getElementById('msnt_'+id+'_'+UI.msd+'_'+(L.length-1)+'_text');if(el)el.focus()},60);return}
     if(act==='ms-po'){msPo(id,btn.dataset.v);return}
+    if(act==='ms-po-all'){msPoAll(id);return}
+    if(act==='ms-split-on'){const m=S.msods[id];if(!m)return;undoRecord();m.split=true;persist('msod/'+id);UI.msPoMsg='Each line now goes to the supplier with its lowest quote, or the one you pick under Order from; each supplier gets their own PO below.';render();return}
     if(act==='ms-po-budget'){msPoBudget(id);return}
     if(act==='ms-pdf'){msPdf(id,UI.msd,btn.dataset.v);return}
     if(act==='ms-csv'){msCsv(id);return}
@@ -10880,7 +10916,7 @@ document.addEventListener('click',async e=>{
       if(m.chosen!==''&&m.chosen!=null){const ch=+m.chosen;if(ch===si)m.chosen='';else if(ch>si)m.chosen=String(ch-1)}
       /* lines ordered from a supplier, their PO details and orders move along with the columns */
       for(const it of m.items)if(it.sp!=null&&it.sp!==''){const s2=+it.sp;if(s2===si)delete it.sp;else if(s2>si)it.sp=String(s2-1)}
-      for(const key of ['pos','hdrs'])if(m[key]){const P={};for(const [k2,v2] of Object.entries(m[key])){const s2=+k2;if(s2<si)P[s2]=v2;else if(s2>si)P[s2-1]=v2}m[key]=P}
+      msSpo(m);for(const key of ['spo','hdrs'])if(m[key]){const P={};for(const [k2,v2] of Object.entries(m[key])){const s2=+k2;if(s2<si)P[s2]=v2;else if(s2>si)P[s2-1]=v2}m[key]=P}
       for(const r of m.poLog||[])if(r.sup!=null){if(r.sup===si)delete r.sup;else if(r.sup>si)r.sup--}
       for(const [oid,o] of Object.entries(S.orders))if(o&&o.fromMsod===id&&o.msSup!=null){const s2=+o.msSup;if(s2===si)delete o.msSup;else if(s2>si)o.msSup=s2-1;persist('orders/'+oid)}
       persist('msod/'+id);render();return}
@@ -11089,7 +11125,7 @@ if(act==='ordsec-move'){const L=S.info.ordSecs=ordSecs().slice();const i=+btn.da
 if(act==='opo-notes-upd'){opoNotesSoon(btn.dataset.id,0);return}
 if(act==='opo-addr-reset'){const o=S.orders[btn.dataset.id];if(o&&o.poMeta){delete o.poMeta.siteAddr;persist('orders/'+btn.dataset.id);render()}return}
 if(act==='mspo-addr-reset'){const m=S.msods[btn.dataset.id];if(m&&m.po){delete m.po.siteAddr;persist('msod/'+btn.dataset.id);render()}return}
-if(act==='msps-addr-reset'){const [mid,si]=String(btn.dataset.id).split('|');const m=S.msods[mid];const P=m&&m.pos&&m.pos[si];if(P){delete P.siteAddr;persist('msod/'+mid);render()}return}
+if(act==='msps-addr-reset'){const [mid,si]=String(btn.dataset.id).split('|');const m=S.msods[mid];const P=m&&msSpo(m)[si];if(P){delete P.siteAddr;persist('msod/'+mid);render()}return}
 if(act==='invsel-none'){INVSEL.clear();UI.invSelTo='';render();return}
 if(act==='invsel-move'){invBulkMove(UI.invSelTo);return}
 if(act==='invsel-all'){const [w,a]=String(btn.dataset.v).split('|');const L=w==='po'?((S.orders[a]||{}).inv||[]):((isecOf(a)||{}).items||[]);if(!L.length)return;const all=L.every(x=>INVSEL.has(x));L.forEach(x=>all?INVSEL.delete(x):INVSEL.add(x));render();return}
@@ -11996,7 +12032,7 @@ function drFind(id){return drRows().find(r=>r.id===id)}
    collection dmk (one document per drawing: pages → shapes in page points; scale per page), so everyone on the job sees them, and
    "PDF with markups" prints them onto the PDF so it opens anywhere, offline included. Shapes are stored in pdf.js viewport units at
    scale 1 (points, y down from the top-left of the page as shown); the PDF export converts them back with the page's own viewport. */
-const DMK_TOOLS=[['sel','↖','Select: click a markup to change, move or delete it'],['pan','✋','Pan (or hold the space bar)'],['pen','✎','Pen'],['hl','▮','Highlighter'],['line','╱','Line'],['arrow','➚','Arrow'],['rect','▭','Rectangle'],['ell','◯','Ellipse'],['cloud','☁','Revision cloud'],['text','T','Text'],['len','📏','Measure length: click each point, double-click to finish'],['area','⬠','Measure area: click each corner, double-click to finish'],['space','▦','Space: outline a room or zone (click each corner and double-click, or drag a rectangle), then name it: counts, lengths and areas are totalled per space'],['count','#','Count: pick or name a count, then click each one (right-click to carry on with a count or take a mark off)'],['cal','⇔','Calibrate: draw along a known length, then type it']];
+const DMK_TOOLS=[['sel','↖','Select: click a markup to change, move or delete it'],['pan','✋','Pan (or hold the space bar)'],['pen','✎','Pen'],['hl','▮','Highlighter'],['line','╱','Line'],['arrow','➚','Arrow'],['rect','▭','Rectangle'],['ell','◯','Ellipse'],['cloud','☁','Revision cloud'],['text','T','Text'],['len','📏','Measure length: click each point, double-click to finish'],['area','⬠','Measure area: click each corner, double-click to finish'],['space','▦','Space: outline a room or zone (click each corner and double-click, or drag a rectangle), then name it: counts, lengths and areas are totalled per space'],['count','#','Count: pick or name a count, then click each one (right-click a mark to take it off)'],['cal','⇔','Calibrate: draw along a known length, then type it']];
 const DMK_COL=['#e03131','#1971c2','#2f9e44','#f08c00','#9c36b5','#111111'];
 const DMK_MEAS=new Set(['len','area','count']);
 const DMK_SYM=[['o','●','Circle'],['s','■','Square'],['t','▲','Triangle'],['d','◆','Diamond']];
@@ -12197,18 +12233,18 @@ function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!
   const msg=DMK.msg?`<span class="dmk-msg" role="status">${esc(DMK.msg)}</span>`:'';
   if(cmp&&bot&&zf){
     const chip=`<button type="button" class="btn ghost dmk-scchip${ppm?'':' warn'}${DMK.more?' on':''}" data-dmk="more" aria-expanded="${!!DMK.more}" title="Drawing scale">${ppm?esc(scaleTxt):'Scale?'}</button>`;
-    b.innerHTML=`${close}${name}${pages}${chip}${panel}<button type="button" class="btn primary dmk-pdf1" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing)" aria-label="Download the PDF with markups">⤓ PDF</button>${DMK.more?`<div class="dmk-more">${scale}</div>`:''}`;
-    bot.innerHTML=`${msg?`<div class="dmk-botrow">${msg}</div>`:''}${ctx?`<div class="dmk-botrow dmk-ctx">${ctx}</div>`:''}<div class="dmk-botrow"><span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${opts}</div>`;
+    putHtml(b,`${close}${name}${pages}${chip}${panel}<button type="button" class="btn primary dmk-pdf1" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing)" aria-label="Download the PDF with markups">⤓ PDF</button>${DMK.more?`<div class="dmk-more">${scale}</div>`:''}`);
+    putHtml(bot,`${msg?`<div class="dmk-botrow">${msg}</div>`:''}${ctx?`<div class="dmk-botrow dmk-ctx">${ctx}</div>`:''}<div class="dmk-botrow"><span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${opts}</div>`);
     zf.innerHTML=`<button type="button" class="dmk-zb" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="dmk-zb" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><button type="button" class="dmk-zb dmk-zfit" data-dmk="fit" aria-label="Fit to the screen">Fit</button><span class="dmk-zv dmk-zvf">${Math.round(DMK.z*100)}%</span>`}
   else{if(bot)bot.innerHTML='';if(zf)zf.innerHTML='';
-    b.innerHTML=`${close}${name}${pages}${zoom}<span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${ctx}${opts}${scale}<span style="flex:1"></span>${panel}<button type="button" class="btn primary" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing): it opens anywhere, offline too">⤓ PDF with markups</button>${msg}`}
+    putHtml(b,`${close}${name}${pages}${zoom}<span class="dmk-grp dmk-tools" role="group" aria-label="Markup tools">${tools}</span>${ctx}${opts}${scale}<span style="flex:1"></span>${panel}<button type="button" class="btn primary" data-dmk="pdf" title="Download the PDF with the markups printed on it (the layers that are showing): it opens anywhere, offline too">⤓ PDF with markups</button>${msg}`)}
   focusRestore(FS);focusRestore(FS2);
   if(DMK.cal)setTimeout(()=>{const i=document.getElementById('dmk_calm');if(i&&document.activeElement!==i)i.focus()},20)}
 function dmkCountBox(){const C=dmkCounts();const cur=String(DMK.cl||'').trim();const ex=cur?C.find(o=>o.name.toLowerCase()===cur.toLowerCase()):null;const sym=ex?ex.sym:DMK.sym;
   return `<span class="dmk-grp dmk-cntbox" role="group" aria-label="Count"><span class="hint">Counting</span><select class="f dmk-clsel" data-dmk="cl" aria-label="Which count">${C.map(o=>`<option value="${esc(o.name)}"${o===ex?' selected':''}>${dmkSymCh(o.sym)} ${esc(o.name)} (${o.all})</option>`).join('')}${ex?'':`<option value="" selected>${cur?esc(cur)+' (new)':'New count'}</option>`}<option value="__new">＋ New count</option></select>
     <input class="f" id="dmk_cln" value="${esc(cur)}" placeholder="Name, e.g. Downlights" aria-label="Name of this count" maxlength="40" style="width:150px">
     <span class="dmk-syms">${DMK_SYM.map(([k,ic,nm])=>`<button type="button" class="dmk-tb dmk-sym${sym===k?' on':''}" data-dmk="sym" data-v="${k}" title="${nm}" aria-label="Symbol: ${nm}" aria-pressed="${sym===k}" style="color:${sym===k?'#fff':esc(ex?ex.c:DMK.col)}">${ic}</button>`).join('')}
-    <b class="dmk-cn" title="On this page${ex&&ex.all!==ex.pg?' ('+ex.all+' on the whole drawing)':''}">${ex?ex.pg:0}</b><span class="hint dmk-cnh">right-click to carry on with a count or take a mark off</span></span></span>`}
+    <b class="dmk-cn" title="On this page${ex&&ex.all!==ex.pg?' ('+ex.all+' on the whole drawing)':''}">${ex?ex.pg:0}</b><span class="hint dmk-cnh">right-click a mark to take it off</span></span></span>`}
 /* rename a count everywhere on the drawing (a name that's already used joins the two) */
 function dmkClRename(from,to){to=String(to||'').trim().slice(0,40);if(!to)return false;const A=dmkClAll(from);if(!A.length){DMK.cl=to;return true}
   if(to===dmkCl(A[0]))return false;dmkUndoPush();for(const s of A)s.lab=to;DMK.cl=to;dmkSave();return true}
@@ -12245,10 +12281,10 @@ function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');i
   const inSp=sel&&sel.t!=='space'?dmkSpOf(sel,L):'';
   const CR=dmkCarried(DMK.row);const ck=!CR&&d.carry&&d.carry.ok&&d.carry.to===DMK.row.rev?d.carry:null;
   const carry=CR?`<div class="dmk-carry" role="status"><b>Carried over from Rev ${esc(CR.from)}</b><p class="hint">These ${all} markup${all===1?' was':'s were'} made on Rev ${esc(CR.from)} and ${all===1?'has':'have'} moved to Rev ${esc(CR.to)}. Check they still line up with what changed.</p>${ro?'':'<button type="button" class="btn dmk-sm" data-dmk="carryok">✓ Checked, they line up</button>'}</div>`:'';
-  el.innerHTML=`${dmkSheet()?'<button type="button" class="dmk-shx" data-dmk="panel" aria-label="Close the panel">✕</button>':''}${carry}${lys}${sps}${cts}${sel&&sel.t==='space'?'':sel&&!ro?`<div class="dmk-selp"><b>Selected: ${nm[sel.t]||sel.t}${sel.t==='count'?' · '+esc(dmkCl(sel)):''}</b>${inSp?`<div class="hint">In: ${esc(inSp)}</div>`:''}${sel.t==='count'?`<label class="hint dmk-lab">Name this count (every page)<input class="f" id="dmk_lab" value="${esc(dmkCl(sel))}" placeholder="e.g. Downlights" maxlength="40"></label>`:''}<label class="hint dmk-lab">Layer${sel.t==='count'?' (every page of this count)':''}<select class="f" data-dmkly="move">${Ls.map(l=>`<option value="${esc(l.id)}"${dmkLy(sel,Ls)===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label></div>`:''}
+  putHtml(el,`${dmkSheet()?'<button type="button" class="dmk-shx" data-dmk="panel" aria-label="Close the panel">✕</button>':''}${carry}${lys}${sps}${cts}${sel&&sel.t==='space'?'':sel&&!ro?`<div class="dmk-selp"><b>Selected: ${nm[sel.t]||sel.t}${sel.t==='count'?' · '+esc(dmkCl(sel)):''}</b>${inSp?`<div class="hint">In: ${esc(inSp)}</div>`:''}${sel.t==='count'?`<label class="hint dmk-lab">Name this count (every page)<input class="f" id="dmk_lab" value="${esc(dmkCl(sel))}" placeholder="e.g. Downlights" maxlength="40"></label>`:''}<label class="hint dmk-lab">Layer${sel.t==='count'?' (every page of this count)':''}<select class="f" data-dmkly="move">${Ls.map(l=>`<option value="${esc(l.id)}"${dmkLy(sel,Ls)===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></label></div>`:''}
     <div class="dmk-hd"><h4>Markups${DMK.np>1?' · page '+DMK.n:''}</h4></div>${L.some(q=>q.t!=='space')?grp:'<p class="hint">No markups on this page yet. Pick a tool above and draw on the drawing.</p>'}
     ${tl||ta||tc?`<div class="dmk-tot"><b>Totals on this page${hidN?' (layers showing)':''}</b>${tl?`<div>Length <span>${ppm?dmkFmt(tl/ppm,'m'):'set the scale'}</span></div>`:''}${ta?`<div>Area <span>${ppm?dmkFmt(ta/ppm/ppm,'m²'):'set the scale'}</span></div>`:''}${tc?`<div>Counted <span>${tc}</span></div>`:''}</div>`:''}
-    <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${CR?` <b class="neg">Made on Rev ${esc(CR.from)}; this is Rev ${esc(CR.to)}.</b>`:ck?` Carried over from Rev ${esc(ck.from)}${ck.by?`, checked by ${esc(ck.by)}`:''}.`:''}</p>`;focusRestore(FS);
+    <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${CR?` <b class="neg">Made on Rev ${esc(CR.from)}; this is Rev ${esc(CR.to)}.</b>`:ck?` Carried over from Rev ${esc(ck.from)}${ck.by?`, checked by ${esc(ck.by)}`:''}.`:''}</p>`);focusRestore(FS);
   if(DMK.spFocus){const id=DMK.spFocus;DMK.spFocus=null;setTimeout(()=>{const f=DMK&&DMK.el.querySelector(`[data-dmksp="name"][data-v="${CSS.escape(id)}"]`);if(f){f.focus();f.select()}},80)}}
 function dmkPt(e){const svg=document.getElementById('dmk_svg');const R=svg.getBoundingClientRect();return [(e.clientX-R.left)/DMK.z,(e.clientY-R.top)/DMK.z]}
 function dmkAdd(s){const me=window.__me||{};s.by=me.name||me.email||'';s.at=Date.now();s.id=uid('k');if(s.t==='space'){delete s.ly;if(dmkHidden(DMK.id,DMK_SPK))dmkSetHidden(DMK.id,DMK_SPK,false)}else{if(s.ly==null)s.ly=dmkActLy();if(dmkHidden(DMK.id,s.ly))dmkSetHidden(DMK.id,s.ly,false)}dmkUndoPush();dmkPage().push(s);dmkSave()}
@@ -12300,8 +12336,6 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(t.dataset.dmkly==='move'){if(dmkRo())return;const s=dmkPage()[DMK.sel];if(!s)return;dmkLayersEdit();dmkUndoPush();for(const q of s.t==='count'?dmkClAll(dmkCl(s)):[s])q.ly=t.value;if(dmkHidden(DMK.id,t.value))DMK.sel=-1;dmkSave();dmkDraw();dmkBar();dmkSide();return}});
   el.addEventListener('keydown',e=>{if(e.target.id==='dmk_calm'&&e.key==='Enter'){e.preventDefault();dmkCalSet()}
     if((e.target.id==='dmk_cln'||e.target.id==='dmk_lab'||e.target.dataset.dmkly==='name'||e.target.dataset.dmksp==='name')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
-  el.addEventListener('pointerdown',e=>{if(DMK&&DMK.menu&&!e.target.closest('#dmk_menu'))dmkMenuClose()},true);
-  sc.addEventListener('scroll',()=>{if(DMK&&DMK.menu)dmkMenuClose()});
   /* touch: two fingers pinch to zoom and move the drawing (whatever the first finger had just started is taken back); on a phone the
      side panel closes when the drawing is tapped */
   const TCH=new Map();let pin=null,t0=null;
@@ -12350,14 +12384,13 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
       if(D.t==='cal'){DMK.cal={p:D.p.slice(0,4)};DMK.draft={...D};dmkDraw();dmkBar();return}
       dmkAdd(D);dmkDraw();dmkSide();dmkBar()}};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',()=>{drag=null;if(DMK&&DMK.draft&&(!['len','area','space'].includes(DMK.draft.t)||DMK.draft.rect)){DMK.draft=null;dmkDraw()}});
-  /* right-click (like Bluebeam): carry on with a count, take a mark off, select or delete what's under the mouse */
-  svg.addEventListener('contextmenu',e=>{if(!DMK||dmkRo())return;e.preventDefault();dmkMenu(e)});
+  svg.addEventListener('contextmenu',e=>{if(!DMK||dmkRo())return;const c=e.target.closest&&e.target.closest('[data-pi]');if(!c)return;const g=c.closest('.dmk-s');if(!g||g.classList.contains('draft'))return;const k=+g.dataset.k;const L=dmkPage();const s=L[k];if(!s||s.t!=='count')return;
+    e.preventDefault();const pi=+c.dataset.pi;dmkUndoPush();s.p.splice(pi*2,2);if(!s.p.length){L.splice(k,1);if(DMK.sel===k)DMK.sel=-1;else if(DMK.sel>k)DMK.sel--}dmkSave();dmkDraw();dmkSide();dmkBar()});
   svg.addEventListener('dblclick',e=>{if(DMK&&DMK.draft&&(DMK.draft.t==='len'||DMK.draft.t==='area'||DMK.draft.t==='space')){e.preventDefault();dmkFinish()}});
   sc.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const R=sc.getBoundingClientRect();dmkZoom(DMK.z*(e.deltaY<0?1.15:1/1.15),e.clientX-R.left,e.clientY-R.top)},{passive:false});
   DMK.key=e=>{if(!DMK)return;const tg=e.target;const typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT');
     if(e.key===' '&&!typing){space=e.type==='keydown';e.preventDefault();e.stopPropagation();return}if(e.type!=='keydown'||typing)return;
     if(['Escape','Enter','Delete','Backspace'].includes(e.key)||((e.ctrlKey||e.metaKey)&&/^[zy]$/i.test(e.key)))e.stopPropagation();
-    if(e.key==='Escape'&&DMK.menu){dmkMenuClose();return}
     if(e.key==='Escape'){if(DMK.draft){DMK.draft=null;DMK.cal=null;dmkDraw();dmkBar();return}if(DMK.sel>=0){DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}dmkClose();return}
     if(e.key==='Enter'){dmkFinish();return}
     if((e.key==='Delete'||e.key==='Backspace')&&DMK.draft&&(DMK.draft.t==='len'||DMK.draft.t==='area'||DMK.draft.t==='space')&&!DMK.draft.rect&&DMK.draft.p.length>4){DMK.draft.p.splice(-4,2);dmkDraw();e.preventDefault();return}
@@ -12367,37 +12400,6 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();dmkUndo(false);return}};
   document.addEventListener('keydown',DMK.key,true);document.addEventListener('keyup',DMK.key,true);
   const fin=DMK;const obs=new MutationObserver(()=>{if(!document.body.contains(fin.el)){for(const m of [DMK_MQC,DMK_MQS])if(m&&m.removeEventListener&&fin.mq)m.removeEventListener('change',fin.mq);document.removeEventListener('keydown',fin.key,true);document.removeEventListener('keyup',fin.key,true);obs.disconnect()}});obs.observe(document.body,{childList:true})}
-function dmkMenuClose(){const m=document.getElementById('dmk_menu');if(m)m.remove();if(DMK)DMK.menu=null}
-function dmkMenu(e){dmkMenuClose();const L=dmkPage();const pt=e.target.closest&&e.target.closest('[data-pi]');const g=e.target.closest&&e.target.closest('.dmk-s');
-  const k=g&&!g.classList.contains('draft')?+g.dataset.k:-1;const s=k>=0?L[k]:null;const pi=pt&&s&&s.t==='count'?+pt.dataset.pi:-1;const nm={pen:'Pen',hl:'Highlight',line:'Line',arrow:'Arrow',rect:'Rectangle',ell:'Ellipse',cloud:'Cloud',text:'Text',len:'Length',area:'Area',count:'Count',cal:'Scale line',space:'Space'};
-  const C=dmkCounts();const it=(a,v,label,extra)=>`<button type="button" role="menuitem" class="dmk-mi${extra||''}" data-dmkm="${a}" data-v="${esc(v==null?'':String(v))}">${label}</button>`;
-  let h='';
-  if(DMK.draft&&['len','area','space'].includes(DMK.draft.t)){h+=it('fin','','✓ Finish this '+(DMK.draft.t==='len'?'length':DMK.draft.t==='area'?'area':'space'))+it('cancel','','Cancel it')}
-  else if(s&&s.t==='count'){const n=dmkCl(s);const o=C.find(x=>x.name.toLowerCase()===n.toLowerCase());
-    h+=`<div class="dmk-mh"><i style="color:${esc(s.c||'#e03131')}">${dmkSymCh(s.sym||'o')}</i>${esc(n)}${pi>=0?` · mark ${pi+1} of ${s.p.length/2}`:''}${o&&o.all!==o.pg?` · ${o.all} on the drawing`:''}</div>`;
-    h+=it('cont',n,`▶ Carry on counting ${esc(n)}`,' main');
-    if(pi>=0)h+=it('rm',k+'|'+pi,'✕ Take this mark off');
-    h+=it('sel',k,'Select this count')+it('del',k,`🗑 Delete ${esc(n)} on this page (${s.p.length/2})`,' neg')}
-  else if(s){h+=`<div class="dmk-mh">${esc(nm[s.t]||s.t)}${s.t==='space'?' · '+esc(dmkSpName(s)):''}</div>`+it('sel',k,'Select')+it('del',k,'🗑 Delete',' neg')}
-  const others=C.filter(o=>!(s&&s.t==='count'&&o.name.toLowerCase()===dmkCl(s).toLowerCase()));
-  if(!(DMK.draft&&['len','area','space'].includes(DMK.draft.t))){
-    if(others.length)h+=`<div class="dmk-mh">${s&&s.t==='count'?'Or carry on with':'Carry on counting'}</div>`+others.slice(0,10).map(o=>it('cont',o.name,`<i style="color:${esc(o.c)}">${dmkSymCh(o.sym)}</i>${esc(o.name)} <span class="hint">${o.all}</span>`)).join('');
-    h+=it('new','',C.length?'＋ New count':'＋ Start a count')}
-  const m=document.createElement('div');m.id='dmk_menu';m.className='dmk-menu';m.setAttribute('role','menu');m.innerHTML=h;DMK.el.appendChild(m);
-  const R=DMK.el.getBoundingClientRect();const mw=m.offsetWidth,mh=m.offsetHeight;let x=e.clientX-R.left,y=e.clientY-R.top;if(x+mw>R.width-6)x=Math.max(6,R.width-mw-6);if(y+mh>R.height-6)y=Math.max(6,R.height-mh-6);
-  m.style.left=x+'px';m.style.top=y+'px';DMK.menu={x:e.clientX,y:e.clientY};const f=m.querySelector('.dmk-mi');if(f)f.focus({preventScroll:true});
-  m.addEventListener('click',ev=>{const b=ev.target.closest('[data-dmkm]');if(!b)return;const a=b.dataset.dmkm,v=b.dataset.v;dmkMenuClose();dmkMenuDo(a,v)});
-  m.addEventListener('keydown',ev=>{const B=[...m.querySelectorAll('.dmk-mi')];const i=B.indexOf(document.activeElement);
-    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();ev.stopPropagation();const n=B[(i+(ev.key==='ArrowDown'?1:-1)+B.length)%B.length];if(n)n.focus()}
-    else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();dmkMenuClose()}})}
-function dmkMenuDo(a,v){if(!DMK||dmkRo())return;const L=dmkPage();
-  if(a==='cont'){dmkFinish();const o=dmkClFind(v);DMK.tool='count';DMK.cl=o?o.name:v;if(o){DMK.sym=o.sym;DMK.col=o.c}DMK.sel=-1;DMK.msg=`Counting ${DMK.cl}: click each one.`;dmkDraw();dmkBar();dmkSide();setTimeout(()=>{if(DMK&&/^Counting /.test(DMK.msg||'')){DMK.msg='';dmkBar()}},3500);return}
-  if(a==='new'){dmkFinish();DMK.tool='count';DMK.cl=dmkClNew();DMK.sel=-1;dmkDraw();dmkBar();dmkSide();setTimeout(()=>{const f=document.getElementById('dmk_cln');if(f){f.focus();f.select()}},20);return}
-  if(a==='rm'){const [k,pi]=String(v).split('|').map(Number);const s=L[k];if(!s||s.t!=='count')return;dmkUndoPush();s.p.splice(pi*2,2);if(!s.p.length){L.splice(k,1);if(DMK.sel===k)DMK.sel=-1;else if(DMK.sel>k)DMK.sel--}dmkSave();dmkDraw();dmkSide();dmkBar();return}
-  if(a==='sel'){DMK.tool='sel';DMK.sel=+v;dmkDraw();dmkBar();dmkSide();return}
-  if(a==='del'){DMK.sel=+v;dmkDel();return}
-  if(a==='fin'){dmkFinish();return}
-  if(a==='cancel'){DMK.draft=null;dmkDraw();dmkBar();return}}
 function dmkZoom(z,cx,cy){if(!DMK||!DMK.vp)return;const sc=document.getElementById('dmk_scroll');const z0=DMK.z;z=Math.max(0.1,Math.min(8,z));if(Math.abs(z-z0)<1e-3)return;
   if(cx==null){cx=sc.clientWidth/2;cy=sc.clientHeight/2}const px=(sc.scrollLeft+cx)/z0,py=(sc.scrollTop+cy)/z0;DMK.z=z;
   const pg=document.getElementById('dmk_pg');pg.style.width=DMK.vp.width*z+'px';pg.style.height=DMK.vp.height*z+'px';const cv=document.getElementById('dmk_cv');cv.style.width=DMK.vp.width*z+'px';cv.style.height=DMK.vp.height*z+'px';
