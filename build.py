@@ -4,9 +4,18 @@ src/app.html is the single source of truth. It is also published unchanged as
 the Claude artifact. This script wraps it in a full HTML document and adds the
 Supabase client and config.js so it runs on any web host.
 """
-import pathlib
+import pathlib, sys
 root = pathlib.Path(__file__).parent
 app = (root / "src" / "app.html").read_text(encoding="utf-8")
+# Stops an older copy of src/app.html from putting the replaced calculator back.
+if "['calc','Estimate hour per task']" not in app:
+    raise SystemExit("src/app.html is an older copy: it still has the old Labour Hours and Material Calculator. "
+                     "Run git pull and make your changes on the current src/app.html (the tab is now 'Estimate hour per task').")
+# Money checks: sample jobs with known answers. If any figure is wrong, nothing is written.
+sys.path.insert(0, str(root / "checks"))
+import money_checks
+if not money_checks.main(root / "src" / "app.html"):
+    raise SystemExit("Update stopped: the money checks failed, so nothing was built. The live app is unchanged.")
 head = """<!doctype html>
 <html lang="en-AU">
 <head>
