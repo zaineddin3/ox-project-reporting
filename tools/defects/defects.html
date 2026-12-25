@@ -43,6 +43,8 @@ main.w{padding-block:22px 40px}
 .keys i{width:12px;height:12px;border-radius:2px}
 .s-draft{background:#6b6e75}.s-work{background:#c24e00}.s-rejected{background:#b3001b}.s-dispute{background:#7a3db8}.s-inspect{background:#1660c4}.s-ready{background:#0b706b}.s-closed{background:#2f6f3a}.wk .s-closed{color:#fff}
 .pill{color:#fff;border-radius:4px;padding:2px 8px;font-size:14px;font-weight:600;white-space:nowrap;display:inline-block}
+.rvtile{display:flex;align-items:center;gap:14px;width:100%;text-align:start;background:var(--soft);border:0;border-left:6px solid #1660c4;border-radius:6px;padding:12px 16px;margin-bottom:12px;color:var(--ink)}
+.rvtile strong{font:700 34px/1 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}.rvtile span{font-weight:600}.rvtile .go{margin-left:auto;background:#1660c4;color:#fff;border-radius:5px;padding:7px 14px}.rvtile.on .go{background:var(--ink);color:var(--bg)}
 .tools button{flex:none}.tools{display:flex;gap:8px;margin-block:10px;flex-wrap:wrap;align-items:center}.tools #q{flex:1 1 220px;width:auto}
 .tools .tco{flex:0 1 240px;min-width:170px}.tools .tco select{min-height:44px}
 .stk{display:grid;gap:12px;align-content:start}
@@ -124,7 +126,7 @@ summary{min-height:44px;cursor:pointer;font-weight:600;padding-block:10px}
 {
 /* ---------- constants ---------- */
 const ROLE={manager:'Admin',controller:'Controller',client:'Client',subbie:'Team member',viewer:'View only'};
-const ST={draft:'Draft',work:'Work required',rejected:'Work not accepted',dispute:'In dispute',inspect:'Ready to inspect',ready:'Ready to close',closed:'Closed'};
+const ST={draft:'Draft',work:'Work required',rejected:'Work not accepted',dispute:'In dispute',inspect:'Ready for review',ready:'Ready to close',closed:'Works complete'};
 const TYPES=['Switchboards','Cabling and containment','Lighting','Emergency and exit lighting','Power and outlets','Earthing and bonding','Safety switches and protection','Fire stopping and penetrations','Data and communications','Fire and security interfaces','Labelling','Testing and commissioning','Documents and as-builts','Damage and finish'];
 const PRE=[['Circuit schedule missing or incorrect','Switchboards','Medium'],['Open pole or missing escutcheon blank','Switchboards','High'],['Switchboard not labelled to schedule','Labelling','Medium'],['Exposed live parts','Switchboards','High'],['Cable not adequately supported','Cabling and containment','Medium'],['Cable tray sharp edge or missing cover','Cabling and containment','Medium'],['Penetration not fire stopped','Fire stopping and penetrations','High'],['Luminaire not working','Lighting','Medium'],['Luminaire not aligned or not flush','Lighting','Low'],['Lighting control or sensor not operating','Lighting','Medium'],['Exit or emergency light failed test','Emergency and exit lighting','High'],['Outlet not working','Power and outlets','High'],['Outlet loose, crooked or damaged','Power and outlets','Low'],['Outlet in wrong location','Power and outlets','Medium'],['Safety switch failed trip test','Safety switches and protection','High'],['Bonding conductor missing or loose','Earthing and bonding','High'],['Data outlet not tested or labelled','Data and communications','Medium'],['Test results not supplied','Testing and commissioning','Medium'],['As-built drawings do not match site','Documents and as-builts','Low'],['Operation and maintenance manual incomplete','Documents and as-builts','Low'],['Damaged finish or missing cover plate','Damage and finish','Low']];
 const CHK={
@@ -133,14 +135,20 @@ const CHK={
 'Testing and commissioning records':['Visual inspection recorded','Earth continuity recorded','Insulation resistance recorded','Polarity recorded','Correct circuit connections recorded','Fault-loop impedance recorded','Safety switch operation recorded','Emergency lighting discharge test recorded','Test instruments in calibration','Certificate of compliance issued'],
 'Cable containment':['Supports fixed at the specified spacing','No sharp edges at tray or duct ends','Segregation kept between services','Bend radius acceptable','Cables tied and dressed','Metallic containment bonded','Penetrations fire stopped and tagged','Spare capacity as specified']};
 // label, next status, options, who may do it. The database enforces the same list.
-const M='manager',C='controller',X='subbie',L='client',FIX=[['Mark work done','inspect',{note:'What was done',photo:1},[M,C,X]],['Dispute','dispute',{note:'Reason for the dispute',req:1},[M,C,X]]];
+const M='manager',C='controller',X='subbie',L='client',AP='approver',FIX=[['Ready for review','inspect',{note:'What was done',photo:1},[M,C,X]],['Dispute','dispute',{note:'Reason for the dispute',req:1},[M,C,X]]];
 const MOVES={
 draft:[['Issue defect','work',{need:1},[M,C]]],work:FIX,rejected:FIX,
-inspect:[['Accept work','ready',{note:'Inspection note'},[M,C]],['Reject work','rejected',{note:'What still needs fixing',req:1,due:1},[M,C]]],
+inspect:[['Works done','closed',{note:'Review note'},[AP]],['Reject work','rejected',{note:'What still needs fixing',req:1,due:1},[AP]]],
 ready:[['Record client sign-off','closed',{note:'Signed off by',req:1},[M,L]],['Refuse sign-off','rejected',{note:'What still needs fixing',req:1,due:1},[M,L]]],
 dispute:[['Uphold defect','work',{note:'Reason',req:1,due:1},[M,C]],['Close, not a defect','closed',{note:'Reason',req:1},[M,L]]],
 closed:[['Reopen','work',{note:'Reason for reopening',req:1,due:1},[M,C]]]};
-const moves=d=>MOVES[d.status].filter(m=>m[3].includes(role));
+/* approvers: chosen in Team & users (admins always). The crew or person a defect is assigned to never approves their own work */
+const appr=()=>H&&H.approver?!!H.approver():role==='manager';
+const mine=d=>{const n=String(H&&H.me()||'').trim().toLowerCase(),c=String(d.co||'').trim().toLowerCase();return !!n&&!!c&&(n===c||(H.email&&String(H.email()||'').toLowerCase()===c))};
+const allowed=(m,d)=>m[3].includes(AP)?appr()&&!mine(d):m[3].includes(role);
+const moves=d=>(MOVES[d.status]||[]).filter(m=>allowed(m,d));
+const notDef=d=>{const l=[...(d.log||[])].reverse().find(l=>/^(Closed as not a defect|Works done|Signed off and closed)/.test(l.act||''));return d.status==='closed'&&!!l&&l.act==='Closed as not a defect'};
+const stl=d=>notDef(d)?'Closed, not a defect':ST[d.status];
 const ICON={register:'<path d="M4 5h16M4 12h16M4 19h10"/>',drawings:'<path d="M3 4h18v16H3zM3 12h8V4M15 20v-6h6"/>',inspections:'<path d="M4 6l2 2 3-4M12 6h8M4 16l2 2 3-4M12 16h8"/>',reports:'<path d="M5 20v-8M12 20V4M19 20v-5"/>',project:'<path d="M4 21V8l8-5 8 5v13zM9 21v-7h6v7"/>'};
 
 /* ---------- helpers ---------- */
@@ -168,7 +176,7 @@ const sel=(id,l,a,v,blank)=>fld(id,l,`<select id="${id}">${opts(a,v,blank)}</sel
 const area=(id,l,v,x='')=>fld(id,l,`<textarea id="${id}" ${x}>${esc(v)}</textarea>`);
 const chk=(id,l,v)=>`<label class="c" for="${id}"><input type="checkbox" id="${id}"${v?' checked':''}>${esc(l)}</label>`;
 const val=i=>$(i)?.type==='checkbox'?$(i).checked:($(i)?.value??'').trim();
-const pill=s=>`<span class="pill s-${s}">${ST[s]}</span>`;
+const pill=(s,d)=>`<span class="pill s-${s}">${d?stl(d):ST[s]}</span>`;
 const show=d=>{if(!d.open){d.showModal();d.scrollTop=0}};
 
 /* ---------- storage ---------- */
@@ -177,17 +185,18 @@ const fail=e=>{console.error(e);const c=e?.code,m=e?.message||'';toast(['P0001',
 async function run(name,args,quiet){const r=await B.rpc(name,args);if(!quiet)await refresh();B.flush();return r}
 
 /* ---------- state ---------- */
-let projs=[],defs=[],draws=[],insp=[],coms=[],people=[],P=null,view='register',unl=null,openId=null,sheetId=null,inspId=null,zoom=1,picking=null,selMode=false,picked=new Set(),max=200,ready=false,form=null;
+let RV={files:[],urls:[]},projs=[],defs=[],draws=[],insp=[],coms=[],people=[],P=null,view='register',unl=null,openId=null,sheetId=null,inspId=null,zoom=1,picking=null,selMode=false,picked=new Set(),max=200,ready=false,form=null;
 const F0={q:'',st:'',area:'',co:'',pri:'',src:'',over:false,sort:'Newest',group:'None'};let F={...F0};
 const num=d=>(P?.prefix||'E')+'-'+String(d.num).padStart(3,'0')+(d.sfx||'');
 const late=d=>['work','rejected'].includes(d.status)&&d.due&&d.due<today();
-const court=d=>({draft:P.manager,dispute:P.manager,inspect:P.manager,work:d.co,rejected:d.co,ready:P.approver}[d.status]||'Not set');
+const reviewers=()=>{const r=H&&H.reviewers?H.reviewers():[];return r&&r.length?r.join(', '):P.manager};
+const court=d=>({draft:P.manager,dispute:P.manager,inspect:reviewers(),work:d.co,rejected:d.co,ready:P.approver}[d.status]||'Not set');
 const D=id=>defs.find(d=>d.id===id);
 const cos=()=>coms.map(c=>c.name),coId=n=>coms.find(c=>c.name===n)?.id||null;
 const areas=()=>[...new Set([...(P?.areas||[]),...defs.map(d=>d.area).filter(Boolean)])];
 const types=()=>P?.types?.length?P.types:TYPES;
 /* ---------- sign-in, loading and live updates ---------- */
-const flat=j=>({prefix:'D',manager:'Oxford',approver:j.client||'Client',client:j.client,dlp:12,dd:{High:3,Medium:7,Low:14},...B.settings(),id:j.pid,name:j.name});
+const flat=j=>{const st=B.settings()||{};return {prefix:'D',dlp:12,dd:{High:3,Medium:7,Low:14},...st,manager:st.manager||j.co||'Oxford',client:st.client||j.client||'',approver:st.approver||st.client||j.client||'Client',no:j.no||'',addr:j.addr||'',id:j.pid,name:j.name}};
 async function reload(){const j=H.job();me={mem:[{project_id:j.pid,role:H.role(),name:H.me()}]};P=flat(j);projs=[P];ready=true;await pick()}
 async function pick(){role=H.role();RO=!['manager','controller'].includes(role);let t,first=true;
  await new Promise(done=>{B.listen(()=>{clearTimeout(t);t=setTimeout(()=>{refresh().catch(fail).then(()=>{if(first){first=false;drawFilt();done()}})},first?0:150)})})}
@@ -229,12 +238,13 @@ function drawTco(){const x=$('tco');if(!x||!P||x.contains(document.activeElement
  x.innerHTML=`<select id="f-co" aria-label="Assigned to">${opts(a,F.co,'Assigned to: everyone')}</select>`
 }
 function item(d){
- return `<div class="${selMode?'itw':''}">${selMode?`<input type="checkbox" data-c="pick" data-id="${esc(d.id)}" aria-label="Select ${num(d)}"${picked.has(d.id)?' checked':''}>`:''}<button class="it" data-a="open" data-id="${esc(d.id)}"><span class="lab">${esc(num(d))}</span><b>${esc(d.title)}</b>${pill(d.status)}<span class="m">${esc([d.area,d.spot,d.ref&&'Client ref '+d.ref].filter(Boolean).join(', '))}</span><span class="due sm">${esc(d.co||'Not assigned')}${d.status==='closed'?'':d.due?(late(d)?`<span class="bad">, ${days(d.due,today())} days overdue</span>`:', due '+fd(d.due)):''}</span></button></div>`
+ return `<div class="${selMode?'itw':''}">${selMode?`<input type="checkbox" data-c="pick" data-id="${esc(d.id)}" aria-label="Select ${num(d)}"${picked.has(d.id)?' checked':''}>`:''}<button class="it" data-a="open" data-id="${esc(d.id)}"><span class="lab">${esc(num(d))}</span><b>${esc(d.title)}</b>${pill(d.status,d)}<span class="m">${esc([d.area,d.spot,d.ref&&'Client ref '+d.ref].filter(Boolean).join(', '))}</span><span class="due sm">${esc(d.co||'Not assigned')}${d.status==='closed'?'':d.due?(late(d)?`<span class="bad">, ${days(d.due,today())} days overdue</span>`:', due '+fd(d.due)):''}</span></button></div>`
 }
 function shown(){return defs.filter(d=>match(d)).sort(SORT[F.sort])}
 function drawReg(){
  const base=defs.filter(d=>match(d,1)),c=Object.fromEntries(Object.keys(ST).map(s=>[s,base.filter(d=>d.status===s).length]));
- $('stat').innerHTML=base.length?`<div class="bar">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button class="s-${s}${F.st&&F.st!==s?' off':''}" style="flex:${c[s]}" data-a="st" data-s="${s}" aria-label="${ST[s]}, ${c[s]}">${c[s]}</button>`).join('')}</div><div class="keys">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button data-a="st" data-s="${s}" aria-pressed="${F.st===s}"><i class="s-${s}"></i>${ST[s]} ${Math.round(c[s]/base.length*100)}%</button>`).join('')}</div>`:'';
+ const rv=appr()?defs.filter(d=>d.status==='inspect'&&!mine(d)).length:0;
+ $('stat').innerHTML=(rv?`<button class="rvtile${F.st==='inspect'?' on':''}" data-a="st" data-s="inspect"><strong>${rv}</strong><span>${rv===1?'defect is':'defects are'} ready for review</span><span class="go">${F.st==='inspect'?'Show all':'Review'}</span></button>`:'')+(base.length?`<div class="bar">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button class="s-${s}${F.st&&F.st!==s?' off':''}" style="flex:${c[s]}" data-a="st" data-s="${s}" aria-label="${ST[s]}, ${c[s]}">${c[s]}</button>`).join('')}</div><div class="keys">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button data-a="st" data-s="${s}" aria-pressed="${F.st===s}"><i class="s-${s}"></i>${ST[s]} ${Math.round(c[s]/base.length*100)}%</button>`).join('')}</div>`:'');
  const on=Object.keys(F).filter(k=>!['q','sort','group','co'].includes(k)&&F[k]).length;$('fb').textContent=on?`Filter (${on})`:'Filter';$('fc').hidden=!(on||F.q||F.co);drawTco();$('rpdf').hidden=!defs.length||!downloads;
  $('selb').textContent=selMode?'Done':'Select';$('selb').hidden=!defs.length||RO;
  const r=shown(),pg=r.slice(0,max),key={Area:d=>d.area||'No area','Assigned to':d=>d.co||'Not assigned','Raised by':d=>d.src||'Not recorded',Status:d=>ST[d.status]}[F.group];
@@ -257,9 +267,10 @@ function drawDetail(){
  const keep=$('cm')?.value||'',foc=document.activeElement===$('cm');if(foc)return;
  const s=draws.find(s=>s.id===d.pin?.s),I=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
  x.innerHTML=`<div class="dh"><span class="lab">${esc(num(d))}</span><div class="row">${RO?'':`<button class="t" data-a="edit" data-id="${esc(d.id)}">Edit</button>`}<button class="t" data-a="close">Close</button></div></div><div class="db">
- <div><h2>${esc(d.title)}</h2><p>${pill(d.status)}</p></div>
+ <div><h2>${esc(d.title)}</h2><p>${pill(d.status,d)}</p></div>
  ${d.status==='closed'?`<p>Closed ${fd(ld(d.closed||d.log.at(-1).at))}, ${days(ld(d.at),ld(d.closed||d.log.at(-1).at))} days after it was raised.</p>`:`<div class="court"><span class="sm">Next action with</span><strong>${esc(court(d)||'Not set')}</strong>${d.due&&['work','rejected'].includes(d.status)?(late(d)?`Overdue by ${days(d.due,today())} days`:'Due '+fd(d.due)):''}</div>`}
  ${!moves(d).length?'':`<div class="row">${moves(d).map(([l],i)=>`<button class="b ${i?'':'p'}" data-a="move" data-i="${i}">${l}</button>`).join('')}</div>`}
+ ${d.status==='inspect'&&!moves(d).some(m=>m[1]==='closed')?`<p class="mut sm" style="margin:0">${appr()&&mine(d)?'It’s assigned to you, so someone else reviews it and marks the works done.':'Waiting for '+esc(reviewers())+' to review it and mark the works done.'}</p>`:''}
  ${d.photos?.length?`<div class="ph">${figs(d.photos)}</div>`:''}
  <dl>${I('Description',d.desc)}${I('Area',d.area)}${I('Exact spot',d.spot)}${I('Priority',d.pri)}${I('Assigned to',d.co)}${I('Raised by',d.src)}${I('Due',fd(d.due))}${I('Raised on',fd(ld(d.at)))}${I('Client reference',d.ref)}</dl>
  ${s?`<div><h3>${esc(s.name)}</h3><div class="plan" style="max-height:none"><div><img data-p="${esc(s.asset)}" alt="Drawing ${esc(s.name)}"><span class="pin s-${d.status}" style="left:${+d.pin.x}%;top:${+d.pin.y}%;line-height:28px">${+d.num}</span></div></div></div>`:''}
@@ -340,7 +351,7 @@ function closeForm(){form=null;$('dF').close();snap()}
 function projectForm(arg={},vals){
  const p=arg.id?P:null,v=vals||p||{prefix:'E',dlp:12,dd:{High:3,Medium:7,Low:14}};form={kind:'project',arg,photos:[]};
  $('dF').innerHTML=`<div class="dh"><strong>${p?'Defects set-up':'Defects set-up'}</strong><button class="t" data-a="cancelForm">Cancel</button></div><div class="db">
- <div class="grid">${inp('p-client','Client',v.client)}${inp('p-prefix','Defect number prefix',v.prefix,'text','maxlength="6"')}</div>
+ <div class="grid">${inp('p-client','Client',vals?v.client:(B.settings()||{}).client||'','text',H.job().client?`placeholder="${esc('From Project details: '+H.job().client)}"`:'')}${inp('p-prefix','Defect number prefix',v.prefix,'text','maxlength="6"')}</div>
  <div class="grid">${inp('p-manager','Defect manager (checks the work)',v.manager,'text',`placeholder="${'Your name'}"`)}${inp('p-approver','Final approver (client side)',v.approver)}${inp('p-pc','Practical completion',v.pc,'date')}${inp('p-dlp','Defects liability, months',v.dlp,'number','min="0" max="120"')}</div>
  ${area('p-areas','Site areas, one per line',vals?v.areas:(v.areas||[]).join('\n'),'rows="6" placeholder="Building A / Level 1 / Comms room&#10;Building A / Level 1 / Tenancy 3"')}<p class="mut sm" style="margin:-10px 0 0">Use " / " between levels. Filtering on Building A then includes everything under it.</p>
  ${area('p-cos','Crews and subcontractors, one per line',vals?v.cos:(v.companies||[]).join('\n'),'rows="4"')}
@@ -410,10 +421,10 @@ function drawRep(){
  if($('v-reports').contains(document.activeElement)&&document.activeElement.matches('select'))return;
  const keep=['r-scope','r-co','r-ph'].map(i=>[i,$(i)&&val(i)]);
  const open=defs.filter(d=>!['closed','draft'].includes(d.status)),cl=defs.filter(d=>d.status==='closed'),od=open.filter(late),avg=cl.length?Math.round(cl.reduce((s,d)=>s+days(ld(d.at),ld(d.closed||d.log.at(-1).at)),0)/cl.length):null;
- const insd=defs.filter(d=>d.log.some(l=>/^(Accepted|Work rejected)/.test(l.act))),fp=insd.filter(d=>d.log.find(l=>/^(Accepted|Work rejected)/.test(l.act)).act==='Accepted').length;
+ const insd=defs.filter(d=>d.log.some(l=>/^(Accepted|Works done|Work rejected)/.test(l.act))),fp=insd.filter(d=>/^(Accepted|Works done)/.test(d.log.find(l=>/^(Accepted|Works done|Work rejected)/.test(l.act)).act)).length;
  const mon=(()=>{const d=new Date(),w=(d.getDay()+6)%7;return add(-w)})(),wk=[...Array(8)].map((_,i)=>{const a=add(-7*(7-i),mon),b=add(7,a),n=f=>defs.filter(d=>{const x=f(d);return x&&ld(x)>=a&&ld(x)<b}).length;return[a,n(d=>d.at),n(d=>d.status==='closed'?d.closed||d.log.at(-1).at:0)]}),wm=Math.max(1,...wk.flatMap(w=>[w[1],w[2]]));
  const age=[['0 to 7 days',0,7],['8 to 14 days',8,14],['15 to 30 days',15,30],['Over 30 days',31,1e9]].map(([k,a,b])=>[k,open.filter(d=>{const n=days(ld(d.at),today());return n>=a&&n<=b}).length,0]);
- $('v-reports').innerHTML=`<h2>${open.length?`${open.length} open, ${od.length} overdue`:'Nothing open'}</h2><div class="kp"><div><strong>${cl.length}</strong>closed of ${defs.length}</div><div><strong>${avg??'–'}</strong>average days to close</div><div><strong>${insd.length?Math.round(fp/insd.length*100)+'%':'–'}</strong>accepted at first inspection</div></div>
+ $('v-reports').innerHTML=`<h2>${open.length?`${open.length} open, ${od.length} overdue`:'Nothing open'}</h2><div class="kp"><div><strong>${cl.length}</strong>closed of ${defs.length}</div><div><strong>${avg??'–'}</strong>average days to close</div><div><strong>${insd.length?Math.round(fp/insd.length*100)+'%':'–'}</strong>passed at first review</div></div>
  <div class="two"><div><h3>Open by assignee</h3>${bars(tally('co'),'byCo')}</div><div><h3>Open by who raised them</h3>${bars(tally('src'),'bySrc')}</div><div><h3>Open by area</h3>${bars(tally('area'),'byArea')}</div><div><h3>How long open defects have waited</h3>${bars(age.filter(a=>a[1]),'none')}</div>
  <div><h3>Raised and closed each week</h3><div class="wk">${wk.map(([a,r,c])=>`<div><p><i style="background:var(--or);height:${r/wm*100}%">${r||''}</i><i class="s-closed" style="height:${c/wm*100}%">${c||''}</i></p>${dt(a).toLocaleDateString('en-AU',{day:'numeric',month:'numeric'})}</div>`).join('')}</div><p class="sm mut">Week starting. The first bar is raised, the green bar is closed.</p></div></div>
  <div class="box"><h3>Export and send</h3><div class="grid" style="margin-top:12px">${sel('r-scope','Include',['Open defects','Overdue defects','Closed defects','All defects'],'Open defects')}${sel('r-co','For',cos(),'','Everyone')}</div>${chk('r-ph','Photos in the PDF table',true)}<div class="row">${downloads?'<button class="b p" data-a="pdf">PDF report</button><button class="b" data-a="xlsx">Excel register</button>':'<span class="mut">File downloads are not available in this view.</span>'}<button class="b" data-a="copyNotice">Copy as text to email</button></div><p class="mut sm">The app doesn't send emails. Copy the text or attach the PDF.</p></div>
@@ -424,7 +435,7 @@ function repSet(){const s=val('r-scope'),c=val('r-co');return defs.filter(d=>(!c
 const fname=x=>`${P.name} ${val('r-co')||''} defects ${today()}`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+x;
 async function save(filename,data){try{await downloads(filename,data);toast('Saved '+filename)}catch(e){if(!/declin|cancel|denied/i.test(e?.code+' '+e?.message))fail(Error('The download did not go through. Try again.'))}}
 async function xlsx(){
- const r=repSet();if(!r.length)return toast('No defects match that choice.'); const rows=r.map(d=>({Number:num(d),Title:d.title,Status:ST[d.status],Area:d.area,'Exact spot':d.spot,Priority:d.pri,'Assigned to':d.co,'Raised by':d.src,'Client reference':d.ref,'Next action with':court(d),'Raised on':ld(d.at),'Due date':d.due,Overdue:late(d)?'Yes':'No','Closed on':d.status==='closed'?ld(d.closed||d.log.at(-1).at):'',Description:d.desc,Photos:(d.photos||[]).length}));
+ const r=repSet();if(!r.length)return toast('No defects match that choice.'); const rows=r.map(d=>({Number:num(d),Title:d.title,Status:stl(d),Area:d.area,'Exact spot':d.spot,Priority:d.pri,'Assigned to':d.co,'Raised by':d.src,'Client reference':d.ref,'Next action with':court(d),'Raised on':ld(d.at),'Due date':d.due,Overdue:late(d)?'Yes':'No','Closed on':d.status==='closed'?ld(d.closed||d.log.at(-1).at):'',Description:d.desc,Photos:(d.photos||[]).length}));
  await save(fname('.xlsx'),await H.book([['Defects',rows],['Activity',r.flatMap(d=>d.log.map(e=>({Number:num(d),When:ft(e.at),Action:e.act,By:e.by,Company:e.org||'',Note:e.note||''})))]]))
 }
 async function pdf(){const r=repSet(),scope=val('r-scope'),co=val('r-co');if(!r.length)return toast('No defects match that choice.');await pdfTable(r,`${scope}${co?' assigned to '+co:''}`,val('r-ph'),fname('.pdf'))}
@@ -440,25 +451,29 @@ async function pdfTable(r,label,ph,filename){
  if(ph)for(const[i,d]of r.entries()){const ps=(d.photos||[]).slice(0,MAXP),im=[];if(!ps.length)continue;if(i%5===0)toast(`Adding photos ${i+1} of ${r.length}`);
    for(const x of ps)try{const c=await shrink(await purl(x.id),420);im.push([c.toDataURL('image/jpeg',.7),c.width/c.height,x.k])}catch{}
    if(im.length)IMG[d.id]=im}
- const W=297,head=()=>{p.setFillColor(...ac);p.rect(0,0,W,24,'F');p.setTextColor(...ink);p.setFont('helvetica','bold');p.setFontSize(16);p.text(T(P.name).slice(0,80),10,11);p.setFont('helvetica','normal');p.setFontSize(9.5);
-   p.text(T(`${label}. ${r.length} item${r.length===1?'':'s'}, ${r.filter(late).length} overdue. Printed ${fd(today())}`).slice(0,170),10,17);p.text(T(['Client: '+(P.client||'not set'),P.no&&'Job '+P.no,P.addr].filter(Boolean).join('.  ')).slice(0,170),10,21.5)};
+ const co=H.company?H.company():null;let LG=null;if(co&&co.logo)try{const c=await shrink(co.logo,700);LG=[c.toDataURL('image/jpeg',.9),c.width/c.height]}catch{}
+ const W=297,head=()=>{if(LG){let h=21,w=h*LG[1];if(w>64){w=64;h=w/LG[1]}try{p.addImage(LG[0],'JPEG',10,5,w,h)}catch{}}
+   if(co){p.setTextColor(20);p.setFont('helvetica','bold');p.setFontSize(13);p.text(T(co.name).slice(0,70),W-10,10.5,{align:'right'});p.setFont('helvetica','normal');p.setFontSize(8.5);p.setTextColor(60);(co.lines||[]).slice(0,3).forEach((l,i)=>p.text(T(l).slice(0,110),W-10,15.5+i*4.4,{align:'right'}))}
+   p.setDrawColor(...ac);p.setLineWidth(.6);p.line(10,29,W-10,29);
+   p.setTextColor(20);p.setFont('helvetica','bold');p.setFontSize(15);p.text(T('Defects: '+P.name).slice(0,90),10,37);p.setFont('helvetica','normal');p.setFontSize(9.5);p.setTextColor(60);
+   p.text(T(`${label}. ${r.length} item${r.length===1?'':'s'}, ${r.filter(late).length} overdue. Printed ${fd(today())}`).slice(0,170),10,43);p.text(T(['Client: '+(P.client||'not set'),P.no&&'Job '+P.no,P.addr].filter(Boolean).join('.  ')).slice(0,170),10,48)};
  const PH=21,cols=[['No.',15],['Defect',58],['Area',34],['Client ref',22],['Assigned to',28],['Raised by',25],['Due',20],['Status',20]],pw=ph?W-20-cols.reduce((s,c)=>s+c[1],0):0;
- const body=r.map(d=>[num(d),{content:T(d.title)+(d.desc?'\n'+T(d.desc).slice(0,400):''),styles:{}},T([d.area,d.spot].filter(Boolean).join(', ')),T(d.ref),T(d.co||'Not assigned'),T(d.src),T(fd(d.due))+(late(d)?'\nOverdue':''),ST[d.status],...(ph?[(IMG[d.id]?'':'No photos')]:[])]);
+ const body=r.map(d=>[num(d),{content:T(d.title)+(d.desc?'\n'+T(d.desc).slice(0,400):''),styles:{}},T([d.area,d.spot].filter(Boolean).join(', ')),T(d.ref),T(d.co||'Not assigned'),T(d.src),T(fd(d.due))+(late(d)?'\nOverdue':''),stl(d),...(ph?[(IMG[d.id]?'':'No photos')]:[])]);
  head();
- p.autoTable({startY:29,margin:{left:10,right:10,top:12,bottom:13},head:[[...cols.map(c=>c[0]),...(ph?['Photos']:[])]],body,theme:'grid',
+ p.autoTable({startY:53,margin:{left:10,right:10,top:12,bottom:13},head:[[...cols.map(c=>c[0]),...(ph?['Photos']:[])]],body,theme:'grid',
   styles:{fontSize:8,cellPadding:1.6,overflow:'linebreak',valign:'top',lineColor:[200,200,200],lineWidth:.2,textColor:[20,20,20]},headStyles:{fillColor:[23,24,26],textColor:255,fontStyle:'bold'},
   columnStyles:Object.fromEntries([...cols.map((c,i)=>[i,{cellWidth:c[1]}]),...(ph?[[cols.length,{cellWidth:pw,textColor:[130,130,130]}]]:[])]),
   didParseCell:x=>{if(x.section!=='body')return;const d=r[x.row.index];if(x.column.index===1)x.cell.styles.fontStyle='normal';if(ph&&IMG[d.id])x.cell.styles.minCellHeight=PH+3.2;if(x.column.index===7)x.cell.styles.fontStyle='bold';if(x.column.index===6&&late(d))x.cell.styles.textColor=[179,0,27]},
   didDrawCell:x=>{if(x.section!=='body'||!ph||x.column.index!==cols.length)return;const im=IMG[r[x.row.index].id];if(!im)return;
    let cx=x.cell.x+1.6;const gap=1.6,mw=(pw-3.2-gap*(MAXP-1))/MAXP;for(const[u,a,k]of im){let h=PH,w=h*a;if(w>mw){w=mw;h=w/a}try{p.addImage(u,'JPEG',cx,x.cell.y+1.6,w,h)}catch{}if(k==='after'){p.setFontSize(6.5);p.setTextColor(255);p.setFillColor(47,111,58);p.rect(cx,x.cell.y+1.6+h-3.4,9,3.4,'F');p.text('After',cx+1,x.cell.y+1.6+h-0.9)}cx+=w+gap}},
-  didDrawPage:x=>{if(x.pageNumber>1){p.setFontSize(8.5);p.setTextColor(90);p.text(T(P.name+'  ·  '+label).replace(/·/g,'-').slice(0,150),10,8)}}});
+  didDrawPage:x=>{if(x.pageNumber>1){p.setFontSize(8.5);p.setTextColor(90);p.text(T((co?co.name+'  -  ':'')+P.name+'  -  '+label).slice(0,170),10,8)}}});
  const more=r.filter(d=>(d.photos||[]).length>MAXP).length,n=p.getNumberOfPages();
  for(let i=1;i<=n;i++){p.setPage(i);p.setFontSize(8);p.setTextColor(90);p.text(`Page ${i} of ${n}`,W-10,203,{align:'right'});if(ph&&more&&i===n)p.text(T(`Up to ${MAXP} photos are shown per defect; ${more} defect${more===1?' has':'s have'} more in the app.`),10,203)}
  await save(filename,p.output('blob'))
 }
 async function copyNotice(){
  const r=repSet(),co=val('r-co');if(!r.length)return toast('No defects match that choice.');
- const t=`${P.name}: ${val('r-scope').toLowerCase()}${co?' for '+co:''}\n\nHi all,\n\nThese ${r.length} items are on the register as of ${fd(today())}. ${val('r-scope')==='Closed defects'?'They are closed and listed for your records.':'Please fix each one by its due date and send a photo of the finished work so we can inspect it.'}\n\n${r.map(d=>`${num(d)}${d.ref?` (client ref ${d.ref})`:''} ${d.title}\n${[d.area,d.spot].filter(Boolean).join(', ')}\n${ST[d.status]}${d.status!=='closed'&&d.due?`, due ${fd(d.due)}${late(d)?' (overdue)':''}`:''}`).join('\n\n')}\n\nThanks,\n${P.manager||''}`;
+ const t=`${P.name}: ${val('r-scope').toLowerCase()}${co?' for '+co:''}\n\nHi all,\n\nThese ${r.length} items are on the register as of ${fd(today())}. ${val('r-scope')==='Closed defects'?'They are closed and listed for your records.':'Please fix each one by its due date and send a photo of the finished work so we can review it.'}\n\n${r.map(d=>`${num(d)}${d.ref?` (client ref ${d.ref})`:''} ${d.title}\n${[d.area,d.spot].filter(Boolean).join(', ')}\n${stl(d)}${d.status!=='closed'&&d.due?`, due ${fd(d.due)}${late(d)?' (overdue)':''}`:''}`).join('\n\n')}\n\nThanks,\n${P.manager||''}`;
  try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into an email.')}catch{await ask({title:'Copy this text',body:area('nt','Notice',t,'rows="10"'),ok:'Done'})}
 }
 
@@ -485,7 +500,8 @@ async function importList(){
 
 /* ---------- actions ---------- */
 const A={
- go:b=>{view=b.dataset.v;sheetId=inspId=null;render();H.top()},regPdf:()=>regPdf(),
+ go:b=>{view=b.dataset.v;sheetId=inspId=null;render();H.top()},
+ rvPick:async()=>{const fs=await choose('image/*',true);for(const f of fs){RV.files.push(f);RV.urls.push(URL.createObjectURL(f))}const x=$('rvp');if(x)x.innerHTML=RV.urls.map((u,i)=>`<figure><img src="${u}" alt="Photo ${i+1} of the finished work"></figure>`).join('');if(fs.length)toast(fs.length===1?'Photo added':fs.length+' photos added')},regPdf:()=>regPdf(),
  open:b=>{openId=b.dataset.id;$('dD').innerHTML='';drawDetail();show($('dD'))},
  close:()=>$('dD').close(),closeM:()=>{picking=null;$('dM').close()},
  newDefect:()=>defectForm(),edit:b=>defectForm({id:b.dataset.id}),saveDefect,saveProject,
@@ -514,10 +530,13 @@ const A={
  comment:async()=>{const t=val('cm');if(!t)return;const e=$('cm');e.blur();await run('comment_defect',{p_id:openId,p_note:t});e.value='';if($('cm'))$('cm').value='';drawDetail()},
  move:async b=>{const d=D(openId),[l,to,o]=moves(d)[+b.dataset.i],go=x=>run('move_defect',{p_id:d.id,p_from:d.status,p_to:to,...x});
   if(o.need){if(!d.co||!d.due){defectForm({id:d.id});return toast('Set who fixes it and a due date first.')}await go({});return toast(ST[to])}
-  if(o.photo){const need=P.photo&&!d.photos.some(p=>p.k==='after');let ph=[];
-   const q=await ask({title:l,text:need?'This project needs an after photo.':'',body:(need?'':chk('mp','Add an after photo',true))+area('mn',o.note,''),ok:'Continue'});if(!q)return;
-   if(need||q.mp){ph=await addPhotos('after',d.id);if(need&&!ph.length)return toast('Not changed. An after photo is needed.')}
-   await go({p_note:q.mn,p_photos:ph});return toast('Sent for inspection')}
+  if(o.photo){const need=P.photo&&!d.photos.some(p=>p.k==='after');RV={files:[],urls:[]};
+   const q=await ask({title:'Ready for review',text:'Take a photo of the finished work as proof, then submit it for review.'+(need?' This project needs a photo.':''),
+     body:`<div class="rvph"><button type="button" class="b" data-a="rvPick">Take or add a photo</button><div class="ph" id="rvp" style="margin-top:10px"></div></div>`+area('mn',o.note,''),ok:'Submit for review',check:()=>need&&!RV.files.length?'Take a photo of the finished work first.':''});
+   const files=RV.files;RV.urls.forEach(u=>URL.revokeObjectURL(u));RV={files:[],urls:[]};if(!q)return;
+   const ph=[];for(const[i,f]of files.entries()){toast(`Uploading photo ${i+1} of ${files.length}`);const u=URL.createObjectURL(f);try{ph.push({id:await put(await shrink(u),undefined,d.id),k:'after'})}catch(e){fail(e)}finally{URL.revokeObjectURL(u)}}
+   if(need&&!ph.length)return toast('Not changed. The photo did not upload, so try again.');
+   await go({p_note:q.mn,p_photos:ph});return toast('Sent for review')}
   const due=o.due&&!RO,q=await ask({title:l,body:area('mn',o.note,'')+(due?inp('md','New due date',add(3),'date'):''),ok:l,check:()=>o.req&&!val('mn')?`Fill in "${o.note}".`:due&&!val('md')?'Set a due date.':''});if(!q)return;
   await go({p_note:q.mn,...(due?{p_due:q.md}:{})});toast(ST[to])},
  delDefect:async()=>{const d=D(openId);if(d?.status!=='draft'||!await ask({title:`Delete ${num(d)}?`,text:'This cannot be undone.',ok:'Delete',danger:1}))return;$('dD').close();await run('delete_draft',{p_id:d.id});if(d.photos.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{})},
@@ -560,8 +579,8 @@ function makeB(){
   edit_defect:async a=>{ctl();const d=await fresh(a.p_id),n=fields({...d,coId:d.co,...a.p});if(a.p.seen!=null&&a.p.seen!==d.log.length)bad('This defect changed while you were editing. Close it, check the latest and try again.');
    const L={title:'title',co:'assignee',due:'due date',desc:'description',type:'type',area:'area',spot:'exact spot',pri:'priority',src:'raised by',ref:'client reference',list:'punch list',std:'standard',safety:'safety flag',cost:'cost impact',prog:'program impact',notes:'private notes',photos:'photos',pin:'drawing pin'},ch=Object.keys(L).filter(k=>JSON.stringify(d[k]||'')!==JSON.stringify(n[k]||''));
    if(ch.length)await put(a.p_id,{...d,...n,log:[...d.log,ent('Edited','Changed '+ch.map(k=>L[k]+(['co','pri'].includes(k)?' to '+n[k]:k==='due'?' to '+fd(n.due):'')).join(', '))]})},
-  move_defect:async a=>{const d=await fresh(a.p_id),m=MOVES[d.status].find(m=>m[1]===a.p_to);if(d.status!==a.p_from||!m)bad('Someone else has just updated this defect. Check it and try again.');if(!m[3].includes(H.role()))bad('Your access does not allow that step.');if(m[2].req&&!a.p_note)bad('Add a reason.');
-   const act={'Issue defect':'Issued','Mark work done':'Work marked done','Dispute':'Disputed','Accept work':'Accepted','Reject work':'Work rejected','Record client sign-off':'Signed off and closed','Refuse sign-off':'Sign-off refused','Uphold defect':'Upheld','Close, not a defect':'Closed as not a defect','Reopen':'Reopened'}[m[0]];
+  move_defect:async a=>{const d=await fresh(a.p_id),m=MOVES[d.status].find(m=>m[1]===a.p_to);if(d.status!==a.p_from||!m)bad('Someone else has just updated this defect. Check it and try again.');if(!allowed(m,d))bad(m[3].includes(AP)?(mine(d)?'It’s assigned to you, so someone else reviews it.':'Only the people chosen in Team & users can mark works done.'):'Your access does not allow that step.');if(m[2].req&&!a.p_note)bad('Add a reason.');
+   const act={'Issue defect':'Issued','Mark work done':'Work marked done','Ready for review':'Sent for review','Works done':'Works done','Dispute':'Disputed','Accept work':'Accepted','Reject work':'Work rejected','Record client sign-off':'Signed off and closed','Refuse sign-off':'Sign-off refused','Uphold defect':'Upheld','Close, not a defect':'Closed as not a defect','Reopen':'Reopened'}[m[0]];
    await put(a.p_id,{...d,status:a.p_to,due:['work','rejected'].includes(a.p_to)&&d.status!=='draft'?a.p_due||add(3):d.due,photos:[...(d.photos||[]),...(a.p_photos||[])],closed:a.p_to==='closed'?new Date().toISOString():null,log:[...d.log,ent(act,m[2].note==='Signed off by'?'Signed off by '+a.p_note:a.p_note)]})},
   comment_defect:async a=>{if(H.role()==='viewer')bad('This tab is view only for you.');const d=await fresh(a.p_id);await put(a.p_id,{...d,log:[...d.log,ent('Comment',a.p_note)]})},
   delete_draft:async a=>{ctl();const d=await fresh(a.p_id);if(d.status!=='draft')bad('Only drafts can be deleted. Issued defects stay on the record.');await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)}};
