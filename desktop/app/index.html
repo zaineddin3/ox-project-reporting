@@ -9660,9 +9660,34 @@ function preFill(d,p){if(!p)return;for(const k of ['addr','company','supervisor'
    others). The tablet's sign-ins for that site are read a week at a time and counted exactly like QR sign-ins. */
 const SIO_URL='https://zaineddin3.github.io/ox-project-reporting/sign-in-out/';
 const sgMode=()=>{const m=S.info&&S.info.signin;return m==='face'||m==='both'?m:'qr'};
-/* an admin can lock how workers sign in on a job: then only an admin can change it */
+/* a project controller locks how workers sign in on a job with a password: while it's locked nobody can change it, until someone
+   with the password unlocks it. The password is kept only as a salted PBKDF2 hash. If it's forgotten, an admin can remove the lock. */
 const sgLock=()=>{const L=S.info&&S.info.signinLock;return L&&typeof L==='object'&&L.at?L:null};
 const sgAdmin=()=>!HOSTED||window.__mcpMode||!!(window.__me&&window.__me.role==='admin');
+const sgCtl=()=>window.__mcpMode?true:HOSTED?!!(window.__me&&(window.__me.controller||window.__me.role==='admin')):true;
+const sgHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function sgHash(pw,salt){const enc=new TextEncoder();const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:150000},k,256);return sgHex(bits)}
+function sgPwBox(kind){document.getElementById('sg_pw')?.remove();const L=sgLock();const el=document.createElement('div');el.id='sg_pw';el.className='pre-sigbox';el.setAttribute('role','dialog');el.setAttribute('aria-label','Sign-in lock');
+  const T={lock:['Lock how workers sign in','Choose a password for this job’s lock. Anyone who wants to change how workers sign in will need it. Don’t use your sign-in password.'],
+    unlock:['Unlock how workers sign in','Type the lock’s password. Once it’s unlocked anyone who can edit Site diary & hours can change it, so lock it again after.'],
+    reset:['Remove the lock','As an admin you can remove the lock without its password (if it’s been forgotten). The project controller can then lock it again with a new one.']}[kind];
+  el.innerHTML=`<div class="pre-sigin"><h3>${T[0]}</h3><p class="hint">${T[1]}</p>
+    ${kind==='reset'?'':`<label class="site-lbl" for="sg_pw1">Password</label><input class="f" type="password" id="sg_pw1" autocomplete="${kind==='lock'?'new-password':'off'}">`}
+    ${kind==='lock'?'<label class="site-lbl" for="sg_pw2">Type it again</label><input class="f" type="password" id="sg_pw2" autocomplete="new-password">':''}
+    <p class="hint" id="sg_pwmsg" role="status"></p><div class="toolbar"><button class="btn primary" id="sg_pwok">${kind==='lock'?'🔒 Lock':kind==='unlock'?'Unlock':'Remove the lock'}</button><button class="btn ghost" id="sg_pwx">Cancel</button></div></div>`;
+  document.body.appendChild(el);const msg=el.querySelector('#sg_pwmsg');el.querySelector('#sg_pwx').onclick=()=>el.remove();
+  const go=async()=>{const me=siteMe();try{
+      if(kind==='lock'){const a=el.querySelector('#sg_pw1').value,b=el.querySelector('#sg_pw2').value;if(a.length<6){msg.textContent='Use at least 6 characters.';return}if(a!==b){msg.textContent='The two passwords don’t match.';return}
+        if(!window.crypto||!crypto.subtle){msg.textContent='Locking needs the website or desktop app.';return}
+        const salt=sgHex(crypto.getRandomValues(new Uint8Array(16)));const hash=await sgHash(a,salt);undoRecord();S.info.signinLock={at:new Date().toISOString(),by:me.email||'',name:me.name||'',salt,hash,v:1};UI.qrMsg='Locked: nobody can change how workers sign in on this job without the password.'}
+      else if(kind==='unlock'){const a=el.querySelector('#sg_pw1').value;if(!L)return;
+        if(L.hash){if(!window.crypto||!crypto.subtle){msg.textContent='Unlocking needs the website or desktop app.';return}if(await sgHash(a,L.salt||'')!==L.hash){msg.textContent='That isn’t the password.';el.querySelector('#sg_pw1').select();return}}
+        undoRecord();delete S.info.signinLock;UI.qrMsg='Unlocked. Lock it again once it’s set.'}
+      else if(kind==='reset'){if(!sgAdmin())return;undoRecord();delete S.info.signinLock;UI.qrMsg='The lock was removed.'}
+      persist('project/info');el.remove();render()}catch(e){msg.textContent='Couldn’t do that: '+(e&&e.message||e)}};
+  el.querySelector('#sg_pwok').onclick=go;el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}else if(e.key==='Escape')el.remove()});
+  setTimeout(()=>el.querySelector('input')?.focus(),30)}
 const sgQr=()=>sgMode()!=='face',sgFace=()=>sgMode()!=='qr';
 const faceSite=()=>{const f=S.info&&S.info.face;return f&&typeof f==='object'&&typeof f.site==='string'&&f.site?f:null};
 const FACE={pid:'',W:{},sites:null,sitesAt:0,sitesBusy:false,sitesErr:''};
@@ -9716,9 +9741,10 @@ function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();con
   const wq=q&&qOn?qrWeek(mon)||{rows:[],busy:true}:{rows:[]};const wf=fs&&fOn?faceWeek(mon)||{rows:[],busy:true}:{rows:[]};
   const w={rows:[...(wq.rows||[]),...(wf.rows||[])],busy:!!(wq.busy||wf.busy),sig:(wq.sig||'')+(wf.sig||''),err:qOn&&q?wq.err:''};const P=(q&&qOn)||(fs&&fOn)?qrPeople(mon):[];
   const modeBar=`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>How workers sign in on this job</h3><p class="hint">Choose for each job. Sign-ins from both count the same way: on site now, hours by day and week, and Week by task.</p></div></div>
-    ${(()=>{const L=sgLock(),adm=sgAdmin(),off=ro||(L&&!adm);return `<div class="sg-row"><div class="seg sg-mode" role="group" aria-label="How workers sign in">${[['qr','QR code (their phone)'],['face','Face (tablet at the gate)'],['both','Both']].map(([v,l])=>`<button class="seg-b${mode===v?' on':''}" data-act="sg-mode" data-v="${v}" aria-pressed="${mode===v}"${off?' disabled':''}>${l}</button>`).join('')}</div>
-      ${L?`<span class="tag sg-lock" title="Only an admin can change how workers sign in on this job">🔒 Locked${L.name?' by '+esc(L.name):''}</span>`:''}${adm&&!ro?`<button class="btn ghost" data-act="sg-lock">${L?'Unlock':'🔒 Lock this choice'}</button>`:''}</div>
-      ${L&&!adm?'<p class="hint" style="margin:6px 0 0">An admin has locked how workers sign in on this job.</p>':''}`})()}</div>`;
+    ${(()=>{const L=sgLock(),ctl=sgCtl(),adm=sgAdmin(),off=ro||!!L;return `<div class="sg-row"><div class="seg sg-mode" role="group" aria-label="How workers sign in">${[['qr','QR code (their phone)'],['face','Face (tablet at the gate)'],['both','Both']].map(([v,l])=>`<button class="seg-b${mode===v?' on':''}" data-act="sg-mode" data-v="${v}" aria-pressed="${mode===v}"${off?' disabled':''}>${l}</button>`).join('')}</div>
+      ${L?`<span class="tag sg-lock" title="Locked with a password: nobody can change how workers sign in on this job until it’s unlocked">🔒 Locked${L.name?' by '+esc(L.name):''}</span>`:''}
+      ${ro?'':L?`${ctl||adm?'<button class="btn ghost" data-act="sg-pw" data-v="unlock">Unlock with password</button>':''}${adm&&L.hash?'<button class="btn ghost" data-act="sg-pw" data-v="reset" title="If the password has been forgotten">Remove lock</button>':''}`:ctl?'<button class="btn ghost" data-act="sg-pw" data-v="lock">🔒 Lock with a password</button>':''}</div>
+      ${L?`<p class="hint" style="margin:6px 0 0">Locked${L.at?' on '+esc(new Date(L.at).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})):''}: ${L.hash?'it can only be changed by unlocking it with the password.':'unlock it to change it.'}</p>`:ctl||ro?'':'<p class="hint" style="margin:6px 0 0">A project controller can lock this choice with a password.</p>'}`})()}</div>`;
   const sites=fOn?faceSites():null;const fErr=fOn&&(FACE.sitesErr==='off'||wf.err==='off')?'off':fOn?(wf.err||''):'';
   const faceCard=!fOn?'':`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>Face sign-in at the gate</h3><p class="hint">A tablet at the site entry runs <b>Sign In and Out</b>. Each worker is registered on it once (after agreeing to it; only face measurements are kept, no photo), then signs in and out by looking at it.</p></div>
     <div class="toolbar"><a class="btn" href="${SIO_URL}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
@@ -9772,9 +9798,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dat
 document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='site'||UI.siteTab!=='qr')return;
   if(t.dataset.qrdate!==undefined){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){UI.qrDate=t.value;render()}return}
   if(t.dataset.qradj!==undefined){if(roView('site'))return;const v=t.value;if(!/^\d{1,2}:\d{2}$/.test(v))return;undoRecord();S.info.qrAdj=Object.assign({},S.info.qrAdj||{},{[t.dataset.qradj]:v});persist('project/info');render()}});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-lock"]');if(!b||UI.view!=='site'||roView('site')||!sgAdmin())return;undoRecord();
-  if(sgLock())delete S.info.signinLock;else{const me=siteMe();S.info.signinLock={at:new Date().toISOString(),by:me.email||'',name:me.name||''}}persist('project/info');UI.qrMsg=sgLock()?'Locked: only an admin can change how workers sign in on this job.':'Unlocked.';render()});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-mode"]');if(!b||UI.view!=='site'||roView('site')||(sgLock()&&!sgAdmin()))return;const v=b.dataset.v;if(!['qr','face','both'].includes(v)||sgMode()===v)return;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-pw"]');if(!b||UI.view!=='site'||roView('site'))return;const v=b.dataset.v;
+  if(v==='lock'&&(!sgCtl()||sgLock()))return;if(v==='unlock'&&!(sgCtl()||sgAdmin()))return;if(v==='reset'&&!sgAdmin())return;sgPwBox(v)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-mode"]');if(!b||UI.view!=='site'||roView('site')||sgLock())return;const v=b.dataset.v;if(!['qr','face','both'].includes(v)||sgMode()===v)return;
   undoRecord();S.info.signin=v;persist('project/info');UI.qrMsg=v==='qr'?'This job now uses the QR code only.':v==='face'?'This job now uses face sign-in at the gate tablet only.':'This job now uses the QR code and the gate tablet.';render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t||t.dataset.fcsite===undefined||UI.view!=='site'||roView('site'))return;if(t.value)faceLink(t.value)});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="qr-"],[data-act^="fc-"]');if(!b||UI.view!=='site')return;const a=b.dataset.act;
