@@ -43,6 +43,7 @@ main.w{padding-block:22px 40px}
 .keys i{width:12px;height:12px;border-radius:2px}
 .s-draft{background:#6b6e75}.s-work{background:#c24e00}.s-rejected{background:#b3001b}.s-dispute{background:#7a3db8}.s-inspect{background:#1660c4}.s-ready{background:#0b706b}.s-closed{background:#2f6f3a}.wk .s-closed{color:#fff}
 .pill{color:#fff;border-radius:4px;padding:2px 8px;font-size:14px;font-weight:600;white-space:nowrap;display:inline-block}
+.archbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--soft);border-left:6px solid #2f6f3a;border-radius:6px;padding:12px 16px;margin-bottom:12px}.archbar strong{font:700 24px/1 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}.archbar .b{margin-left:auto}
 .rvtile{display:flex;align-items:center;gap:14px;width:100%;text-align:start;background:var(--soft);border:0;border-left:6px solid #1660c4;border-radius:6px;padding:12px 16px;margin-bottom:12px;color:var(--ink)}
 .rvtile strong{font:700 34px/1 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}.rvtile span{font-weight:600}.rvtile .go{margin-left:auto;background:#1660c4;color:#fff;border-radius:5px;padding:7px 14px}.rvtile.on .go{background:var(--ink);color:var(--bg)}
 .tools button{flex:none}.tools{display:flex;gap:8px;margin-block:10px;flex-wrap:wrap;align-items:center}.tools #q{flex:1 1 220px;width:auto}
@@ -75,7 +76,7 @@ label.c{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500
 <section id="v-register" hidden>
 <div class="hd"><h2>Defects</h2><div class="row"><button class="b s" data-a="selmode" id="selb" hidden>Select</button><button class="b p wr" hidden data-a="newDefect">New defect</button></div></div>
 <div id="stat"></div>
-<div class="tools"><input id="q" type="search" placeholder="Search number, title, area, client ref" aria-label="Search defects"><span class="tco" id="tco"></span><button class="b s" data-a="toggleFilt" id="fb" aria-expanded="false">Filter</button><button class="b s" data-a="clearFilt" id="fc" hidden>Clear</button><button class="b s" data-a="regPdf" id="rpdf" hidden>PDF of this list</button></div>
+<div class="tools"><input id="q" type="search" placeholder="Search number, title, area, client ref" aria-label="Search defects"><span class="tco" id="tco"></span><button class="b s" data-a="toggleFilt" id="fb" aria-expanded="false">Filter</button><button class="b s" data-a="clearFilt" id="fc" hidden>Clear</button><button class="b s" data-a="regPdf" id="rpdf" hidden>PDF of this list</button><button class="b s" data-a="archAll" id="arall" hidden>Archive works complete</button><button class="b s" data-a="archView" id="arb" hidden>Archive</button></div>
 <div id="filt" class="grid" hidden></div><div id="bulk" hidden></div><div id="list"></div></section>
 
 <style>
@@ -185,7 +186,7 @@ const fail=e=>{console.error(e);const c=e?.code,m=e?.message||'';toast(['P0001',
 async function run(name,args,quiet){const r=await B.rpc(name,args);if(!quiet)await refresh();B.flush();return r}
 
 /* ---------- state ---------- */
-let RV={files:[],urls:[]},projs=[],defs=[],draws=[],insp=[],coms=[],people=[],P=null,view='register',unl=null,openId=null,sheetId=null,inspId=null,zoom=1,picking=null,selMode=false,picked=new Set(),max=200,ready=false,form=null;
+let ARCH=false,RV={files:[],urls:[]},projs=[],defs=[],draws=[],insp=[],coms=[],people=[],P=null,view='register',unl=null,openId=null,sheetId=null,inspId=null,zoom=1,picking=null,selMode=false,picked=new Set(),max=200,ready=false,form=null;
 const F0={q:'',st:'',area:'',co:'',pri:'',src:'',over:false,sort:'Newest',group:'None'};let F={...F0};
 const num=d=>(P?.prefix||'E')+'-'+String(d.num).padStart(3,'0')+(d.sfx||'');
 const late=d=>['work','rejected'].includes(d.status)&&d.due&&d.due<today();
@@ -224,7 +225,7 @@ function dlp(){if(!P?.pc||!P.dlp)return'';const d=dt(P.pc),day=d.getDate();d.set
 const inArea=(d,a)=>d.area===a||(d.area||'').startsWith(a+' / ');
 function match(d,skip){
  const q=F.q.toLowerCase();
- return(skip||!F.st||d.status===F.st)&&(!F.area||inArea(d,F.area))&&(!F.co||d.co===F.co)&&(!F.pri||d.pri===F.pri)&&(!F.src||d.src===F.src)&&(!F.over||late(d))&&(!q||[num(d),d.title,d.area,d.spot,d.ref,d.co,d.desc,d.src].join(' ').toLowerCase().includes(q))
+ return(ARCH?!!d.arch:!d.arch)&&(skip||!F.st||d.status===F.st)&&(!F.area||inArea(d,F.area))&&(!F.co||d.co===F.co)&&(!F.pri||d.pri===F.pri)&&(!F.src||d.src===F.src)&&(!F.over||late(d))&&(!q||[num(d),d.title,d.area,d.spot,d.ref,d.co,d.desc,d.src].join(' ').toLowerCase().includes(q))
 }
 const PR={High:0,Medium:1,Low:2};
 const SORT={Newest:(a,b)=>b.num-a.num,Oldest:(a,b)=>a.num-b.num,'Due date':(a,b)=>(a.due||'9')<(b.due||'9')?-1:1,Priority:(a,b)=>PR[a.pri]-PR[b.pri]||b.num-a.num};
@@ -243,16 +244,19 @@ function item(d){
 function shown(){return defs.filter(d=>match(d)).sort(SORT[F.sort])}
 function drawReg(){
  const base=defs.filter(d=>match(d,1)),c=Object.fromEntries(Object.keys(ST).map(s=>[s,base.filter(d=>d.status===s).length]));
- const rv=appr()?defs.filter(d=>d.status==='inspect'&&!mine(d)).length:0;
- $('stat').innerHTML=(rv?`<button class="rvtile${F.st==='inspect'?' on':''}" data-a="st" data-s="inspect"><strong>${rv}</strong><span>${rv===1?'defect is':'defects are'} ready for review</span><span class="go">${F.st==='inspect'?'Show all':'Review'}</span></button>`:'')+(base.length?`<div class="bar">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button class="s-${s}${F.st&&F.st!==s?' off':''}" style="flex:${c[s]}" data-a="st" data-s="${s}" aria-label="${ST[s]}, ${c[s]}">${c[s]}</button>`).join('')}</div><div class="keys">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button data-a="st" data-s="${s}" aria-pressed="${F.st===s}"><i class="s-${s}"></i>${ST[s]} ${Math.round(c[s]/base.length*100)}%</button>`).join('')}</div>`:'');
+ const nArch=defs.filter(d=>d.arch).length,canArch=!RO||appr(),nDone=defs.filter(d=>d.status==='closed'&&!d.arch).length;
+ const rv=!ARCH&&appr()?defs.filter(d=>d.status==='inspect'&&!mine(d)&&!d.arch).length:0;
+ $('arb').hidden=ARCH||!nArch;$('arb').textContent=`Archive (${nArch})`;$('arall').hidden=ARCH||!canArch||!nDone;$('arall').textContent=`Archive works complete (${nDone})`;
+ $('stat').innerHTML=(ARCH?`<div class="archbar"><strong>Archive</strong><span>${nArch} works-complete defect${nArch===1?'':'s'} filed away. They stay on the record and in reports.</span><button class="b s" data-a="archView">Back to defects</button></div>`:'')+(rv?`<button class="rvtile${F.st==='inspect'?' on':''}" data-a="st" data-s="inspect"><strong>${rv}</strong><span>${rv===1?'defect is':'defects are'} ready for review</span><span class="go">${F.st==='inspect'?'Show all':'Review'}</span></button>`:'')+(base.length?`<div class="bar">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button class="s-${s}${F.st&&F.st!==s?' off':''}" style="flex:${c[s]}" data-a="st" data-s="${s}" aria-label="${ST[s]}, ${c[s]}">${c[s]}</button>`).join('')}</div><div class="keys">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button data-a="st" data-s="${s}" aria-pressed="${F.st===s}"><i class="s-${s}"></i>${ST[s]} ${Math.round(c[s]/base.length*100)}%</button>`).join('')}</div>`:'');
  const on=Object.keys(F).filter(k=>!['q','sort','group','co'].includes(k)&&F[k]).length;$('fb').textContent=on?`Filter (${on})`:'Filter';$('fc').hidden=!(on||F.q||F.co);drawTco();$('rpdf').hidden=!defs.length||!downloads;
  $('selb').textContent=selMode?'Done':'Select';$('selb').hidden=!defs.length||RO;
  const r=shown(),pg=r.slice(0,max),key={Area:d=>d.area||'No area','Assigned to':d=>d.co||'Not assigned','Raised by':d=>d.src||'Not recorded',Status:d=>ST[d.status]}[F.group];
  $('bulk').hidden=!selMode;
- if(selMode)$('bulk').innerHTML=`<div class="row"><strong>${picked.size} selected</strong><button class="b s" data-a="pickAll">Select all ${r.length}</button><button class="b s" data-a="bulkIssue"${picked.size?'':' disabled'}>Issue drafts</button><button class="b s" data-a="bulkEdit"${picked.size?'':' disabled'}>Change assignee or due date</button></div>`;
+ if(selMode)$('bulk').innerHTML=`<div class="row"><strong>${picked.size} selected</strong><button class="b s" data-a="pickAll">Select all ${r.length}</button><button class="b s" data-a="bulkIssue"${picked.size?'':' disabled'}>Issue drafts</button><button class="b s" data-a="bulkEdit"${picked.size?'':' disabled'}>Change assignee or due date</button>${canArch?`<button class="b s" data-a="bulkArch"${picked.size?'':' disabled'}>${ARCH?'Take out of archive':'Move to archive'}</button>`:''}</div>`;
  let h='';
  if(!defs.length&&RO)h=`<div class="empty"><h3>No defects yet</h3><p>Controllers lodge defects here. An admin chooses the controllers in Team & users.</p></div>`;
  else if(!defs.length)h=`<div class="empty"><h3>No defects yet</h3><p>Walk the job and log what you find, or import the builder's list from Procore or Aconex as a CSV or Excel export.</p>${RO?'':'<div class="row"><button class="b p" data-a="newDefect">Log the first defect</button><button class="b" data-a="import">Import a list</button></div>'}</div>`;
+ else if(ARCH&&!nArch)h='<div class="empty"><h3>The archive is empty</h3><p>Works-complete defects go here when you move them to the archive.</p></div>';
  else if(!r.length)h='<div class="empty"><h3>Nothing matches</h3><p>Clear the search or filters to see everything.</p></div>';
  else if(key){const g={};pg.forEach(d=>(g[key(d)]??=[]).push(d));h=Object.keys(g).sort().map(k=>`<h3 class="gh">${esc(k)} (${g[k].length})</h3>${g[k].map(item).join('')}`).join('')}
  else h=pg.map(item).join('');
@@ -267,9 +271,10 @@ function drawDetail(){
  const keep=$('cm')?.value||'',foc=document.activeElement===$('cm');if(foc)return;
  const s=draws.find(s=>s.id===d.pin?.s),I=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
  x.innerHTML=`<div class="dh"><span class="lab">${esc(num(d))}</span><div class="row">${RO?'':`<button class="t" data-a="edit" data-id="${esc(d.id)}">Edit</button>`}<button class="t" data-a="close">Close</button></div></div><div class="db">
- <div><h2>${esc(d.title)}</h2><p>${pill(d.status,d)}</p></div>
+ <div><h2>${esc(d.title)}</h2><p>${pill(d.status,d)}${d.arch?' <span class="pill" style="background:#6b6e75">In the archive</span>':''}</p></div>
  ${d.status==='closed'?`<p>Closed ${fd(ld(d.closed||d.log.at(-1).at))}, ${days(ld(d.at),ld(d.closed||d.log.at(-1).at))} days after it was raised.</p>`:`<div class="court"><span class="sm">Next action with</span><strong>${esc(court(d)||'Not set')}</strong>${d.due&&['work','rejected'].includes(d.status)?(late(d)?`Overdue by ${days(d.due,today())} days`:'Due '+fd(d.due)):''}</div>`}
  ${!moves(d).length?'':`<div class="row">${moves(d).map(([l],i)=>`<button class="b ${i?'':'p'}" data-a="move" data-i="${i}">${l}</button>`).join('')}</div>`}
+ ${d.status==='closed'&&(!RO||appr())?`<div class="row"><button class="b s" data-a="archOne">${d.arch?'Take out of archive':'Move to archive'}</button></div>`:''}
  ${d.status==='inspect'&&!moves(d).some(m=>m[1]==='closed')?`<p class="mut sm" style="margin:0">${appr()&&mine(d)?'It’s assigned to you, so someone else reviews it and marks the works done.':'Waiting for '+esc(reviewers())+' to review it and mark the works done.'}</p>`:''}
  ${d.photos?.length?`<div class="ph">${figs(d.photos)}</div>`:''}
  <dl>${I('Description',d.desc)}${I('Area',d.area)}${I('Exact spot',d.spot)}${I('Priority',d.pri)}${I('Assigned to',d.co)}${I('Raised by',d.src)}${I('Due',fd(d.due))}${I('Raised on',fd(ld(d.at)))}${I('Client reference',d.ref)}</dl>
@@ -501,6 +506,12 @@ async function importList(){
 /* ---------- actions ---------- */
 const A={
  go:b=>{view=b.dataset.v;sheetId=inspId=null;render();H.top()},
+ archView:()=>{ARCH=!ARCH;F.st='';selMode=false;picked.clear();max=200;drawReg();H.top()},
+ archOne:async()=>{const d=D(openId);if(!d)return;await run('archive_defect',{p_id:d.id,p_on:!d.arch});toast(d.arch?num(d)+' taken out of the archive':num(d)+' moved to the archive')},
+ archAll:async()=>{const r=defs.filter(d=>d.status==='closed'&&!d.arch);if(!r.length)return;if(!await ask({title:`Archive ${r.length} works-complete defect${r.length===1?'':'s'}?`,text:'They leave the list and go in the archive. They stay on the record and in reports, and you can take them out again.',ok:'Archive'}))return;
+   for(const d of r)await B.rpc('archive_defect',{p_id:d.id,p_on:true});B.flush();await refresh();toast(`${r.length} moved to the archive`)},
+ bulkArch:async()=>{const on=!ARCH,r=[...picked].map(D).filter(d=>d&&(on?d.status==='closed'&&!d.arch:d.arch));if(!r.length)return toast(on?'Only works-complete defects can go in the archive.':'None of those are in the archive.');
+   for(const d of r)await B.rpc('archive_defect',{p_id:d.id,p_on:on});B.flush();await refresh();selMode=false;picked.clear();render();toast(`${r.length} ${on?'moved to':'taken out of'} the archive`)},
  rvPick:async()=>{const fs=await choose('image/*',true);for(const f of fs){RV.files.push(f);RV.urls.push(URL.createObjectURL(f))}const x=$('rvp');if(x)x.innerHTML=RV.urls.map((u,i)=>`<figure><img src="${u}" alt="Photo ${i+1} of the finished work"></figure>`).join('');if(fs.length)toast(fs.length===1?'Photo added':fs.length+' photos added')},regPdf:()=>regPdf(),
  open:b=>{openId=b.dataset.id;$('dD').innerHTML='';drawDetail();show($('dD'))},
  close:()=>$('dD').close(),closeM:()=>{picking=null;$('dM').close()},
@@ -581,7 +592,9 @@ function makeB(){
    if(ch.length)await put(a.p_id,{...d,...n,log:[...d.log,ent('Edited','Changed '+ch.map(k=>L[k]+(['co','pri'].includes(k)?' to '+n[k]:k==='due'?' to '+fd(n.due):'')).join(', '))]})},
   move_defect:async a=>{const d=await fresh(a.p_id),m=MOVES[d.status].find(m=>m[1]===a.p_to);if(d.status!==a.p_from||!m)bad('Someone else has just updated this defect. Check it and try again.');if(!allowed(m,d))bad(m[3].includes(AP)?(mine(d)?'It’s assigned to you, so someone else reviews it.':'Only the people chosen in Team & users can mark works done.'):'Your access does not allow that step.');if(m[2].req&&!a.p_note)bad('Add a reason.');
    const act={'Issue defect':'Issued','Mark work done':'Work marked done','Ready for review':'Sent for review','Works done':'Works done','Dispute':'Disputed','Accept work':'Accepted','Reject work':'Work rejected','Record client sign-off':'Signed off and closed','Refuse sign-off':'Sign-off refused','Uphold defect':'Upheld','Close, not a defect':'Closed as not a defect','Reopen':'Reopened'}[m[0]];
-   await put(a.p_id,{...d,status:a.p_to,due:['work','rejected'].includes(a.p_to)&&d.status!=='draft'?a.p_due||add(3):d.due,photos:[...(d.photos||[]),...(a.p_photos||[])],closed:a.p_to==='closed'?new Date().toISOString():null,log:[...d.log,ent(act,m[2].note==='Signed off by'?'Signed off by '+a.p_note:a.p_note)]})},
+   await put(a.p_id,{...d,status:a.p_to,due:['work','rejected'].includes(a.p_to)&&d.status!=='draft'?a.p_due||add(3):d.due,photos:[...(d.photos||[]),...(a.p_photos||[])],closed:a.p_to==='closed'?new Date().toISOString():null,arch:a.p_to==='closed'?!!d.arch:false,log:[...d.log,ent(act,m[2].note==='Signed off by'?'Signed off by '+a.p_note:a.p_note)]})},
+  archive_defect:async a=>{if(!(['manager','controller'].includes(H.role())||appr()))bad('Only admins, controllers and approvers can archive defects.');const d=await fresh(a.p_id);
+   if(a.p_on&&d.status!=='closed')bad('Only works-complete defects can go in the archive.');if(!!d.arch===!!a.p_on)return;await put(a.p_id,{...d,arch:!!a.p_on,log:[...d.log,ent(a.p_on?'Moved to the archive':'Taken out of the archive')]})},
   comment_defect:async a=>{if(H.role()==='viewer')bad('This tab is view only for you.');const d=await fresh(a.p_id);await put(a.p_id,{...d,log:[...d.log,ent('Comment',a.p_note)]})},
   delete_draft:async a=>{ctl();const d=await fresh(a.p_id);if(d.status!=='draft')bad('Only drafts can be deleted. Issued defects stay on the record.');await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)}};
  const K={drawings:'s',inspections:'c'},pack=(t,r)=>t==='inspections'?r.data:r;
