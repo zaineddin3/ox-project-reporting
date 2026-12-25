@@ -45,6 +45,15 @@
   .bigBtn{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px 26px;font-size:17px;font-weight:600}
   #banner{padding:16px;border-radius:14px;font-size:20px;font-weight:650;text-align:center;transition:background .25s,color .25s;min-height:62px}
   #banner small{display:block;font-size:14px;font-weight:500;opacity:.85;margin-top:3px}
+  #preov{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:14px}
+  #preov .pv{background:#fff;color:#0f172a;border-radius:16px;width:min(760px,100%);max-height:96vh;overflow:auto;padding:18px 20px}
+  #preov h2{margin:0;font-size:24px}#preov h3{margin:14px 0 4px;font-size:17px}#preov .sub{color:#64748b;font-size:15px}
+  #preov .box{background:#f1f5f9;border-radius:10px;padding:10px 12px;white-space:pre-wrap;font-size:16px}#preov ul{margin:4px 0;padding-left:22px}#preov li{margin:3px 0}#preov .ctl{color:#64748b;font-size:14px}
+  #preov .so{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e2e8f0;padding:6px 0;font-size:15px}#preov .no{color:#b91c1c}
+  #preov .agree{display:flex;gap:12px;align-items:flex-start;font-weight:650;font-size:17px;margin:14px 0 8px;color:#0f172a;text-transform:none;letter-spacing:0}#preov .agree input{width:28px;height:28px;flex:none}
+  #preov canvas{display:block;width:100%;height:auto;aspect-ratio:3/1;border:2px dashed #94a3b8;border-radius:12px;background:#fff;touch-action:none}
+  #preov .row{display:flex;gap:10px;margin-top:12px}#preov .row button{flex:1;font-size:19px;font-weight:700;padding:15px;border-radius:12px;border:0}
+  #preov .go{background:#16a34a;color:#fff}#preov .skip{background:#e2e8f0;color:#0f172a}#preov .err{color:#b91c1c;font-weight:600}
   #banner.idle{background:#1e293b;color:#e2e8f0}
   #banner.in{background:#16a34a;color:#fff}
   #banner.out{background:#ea580c;color:#fff}
@@ -710,7 +719,7 @@
     lastAction[person.id] = Date.now(); // cooldown uses the device's own running clock
     if (view === 'kiosk') {
       beep(action);
-      if (action === 'in') setBanner('in', `Welcome, ${person.name}`, `Signed in${entry.siteName ? ' to ' + entry.siteName : ''} · ${fmtStamp(entry.ts)}`);
+      if (action === 'in') { setBanner('in', `Welcome, ${person.name}`, `Signed in${entry.siteName ? ' to ' + entry.siteName : ''} · ${fmtStamp(entry.ts)}`); preOffer(person, entry); }
       else {
         const today = log.filter(e => e.personId === person.id && dayKey(e.ts) === dayKey(entry.ts));
         setBanner('out', `Goodbye, ${person.name}`, `Signed out · ${fmtStamp(entry.ts)} · ${fmtDur(totalTime(today, entry.ts))} today`);
@@ -819,10 +828,67 @@
   }
   const ear = p => { const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); return (d(p[1], p[5]) + d(p[2], p[4])) / (2 * d(p[0], p[3])); };
 
+  // ---------- today's prestart: after a face sign-in at a site linked to a Project Reporting job ----------
+  // The job's supervisor fills in the prestart in Project Reporting (Site diary & hours → Prestart) and marks it ready; the person
+  // who just signed in reads it here and signs on. Needs this tablet connected (Settings → Sync) and online; otherwise nothing shows.
+  let preOpen = false, preTimer = null;
+  const PRE_HZ = { ceiling: ['Working through ceiling grid (sharp objects)', 'PPE OXFORD Minimum Standard procedures to be followed'], sharp: ['Working with or around sharp edges', 'PPE OXFORD Minimum Standard procedures to be followed'], house: ['Housekeeping hazards (slips, trips, falls, material storage)', 'The area is to be cleared of waste material and debris prior to commencing work'], overhead: ['Overhead works, e.g. drilling, explosive tools, dust generating tasks', 'PPE OXFORD Minimum Standard procedures to be followed'], edge: ['Working on or near a live edge', 'Certified edge protection, ladder exclusion zones and a trialled rescue plan (Working at Heights OXFORD Minimum Standards)'], excav: ['Working in an excavation', 'Sides battered, benched or shored with an engineer’s written approval, and a trialled rescue plan'] };
+  const PRE_SO = ['The Asbestos Register has been checked and the work area is clear of Asbestos Containing Materials', 'Mobile plant has been checked, is safe to use, and the log book has been filled out', 'Lead stands and insulated lead hooks are available to suspend leads off the ground', 'Electrical equipment has been checked, is safe to use, and has a current tag attached', 'All Electrical equipment test and tag up to date.', 'All workers know to treat all cables as live', 'All testing devices are in good working order and evidence of calibration has been provided to OXFORD', 'The necessary isolation permits have been submitted and services have been isolated', 'All workers have the necessary PPE and it is in good condition', 'Bins are available for our workers to use', 'Workers understand that they must clean up their work area daily'];
+  const preYN = v => v === 'yes' ? 'Yes' : v === 'no' ? 'No' : v === 'na' ? 'N/A' : '';
+  async function preOffer(person, entry) {
+    try {
+      const site = entry.siteId ? siteById(entry.siteId) : null;
+      if (!site || !site.project || !sb || !sbUser || !navigator.onLine || preOpen) return;
+      const day = dayKey(entry.ts);
+      if (presigns.some(x => x.personId === person.id && x.day === day && x.siteId === site.id)) return;
+      const id = 'pre' + day.replace(/-/g, ''), path = site.project === 'main' ? `site/${id}` : `p/${site.project}/site/${id}`;
+      const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle();
+      const d = data && data.data;
+      if (error || !d || d.kind !== 'prestart' || !d.ready || preOpen) return;
+      preShow(person, entry, site, day, d);
+    } catch (e) { console.warn('prestart', e); }
+  }
+  function preShow(person, entry, site, day, d) {
+    preOpen = true; const el = document.createElement('div'); el.id = 'preov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Today’s prestart');
+    const h = [`<div class="pv"><h2>Today’s prestart, ${esc(person.name)}</h2><div class="sub">${esc(site.name || '')}${d.supervisor ? ' · Supervisor: ' + esc(d.supervisor) : ''}</div>`];
+    if (d.info) h.push(`<h3>Site information for today</h3><div class="box">${esc(d.info)}</div>`);
+    if (d.work) h.push(`<h3>Work to be done</h3><div class="box">${esc(d.work)}${d.location ? '\n\nWhere: ' + esc(d.location) : ''}</div>`);
+    const hz = Object.entries(PRE_HZ).filter(([k]) => d.hz && d.hz[k] === 'yes');
+    if (hz.length) h.push(`<h3>Hazards today and their controls</h3><ul>${hz.map(([k, [l, c]]) => `<li><b>${esc(l)}</b><div class="ctl">${esc(c)}${d.hzn && d.hzn[k] ? ' ' + esc(d.hzn[k]) : ''}</div></li>`).join('')}</ul>`);
+    if (d.hrcw === 'yes' && (d.hrcwList || []).length) h.push(`<h3>High risk construction work</h3><ul>${d.hrcwList.map(x => `<li>${esc(x === 'Other' && d.hrcwOther ? d.hrcwOther : x)}</li>`).join('')}</ul>`);
+    if ((d.permits || []).length) h.push(`<h3>Permits</h3><ul>${d.permits.map(x => `<li>${esc(x === 'Other' && d.permitsOther ? d.permitsOther : x)}</li>`).join('')}</ul>`);
+    const nh = (d.nh || []).filter(x => x && (x.hz || x.ctl)); if (nh.length) h.push(`<h3>New hazards and agreed controls</h3><ul>${nh.map(x => `<li><b>${esc(x.hz)}</b><div class="ctl">${esc(x.ctl)}</div></li>`).join('')}</ul>`);
+    const so = [...PRE_SO.map((l, i) => [l, preYN(d.so && d.so[i])]), ...(d.items || []).map(x => [x && x.item, preYN(String(x && x.status || '').toLowerCase())])].filter(x => x[0] && x[1]);
+    if (so.length) h.push(`<h3>Checklist</h3>${so.map(([l, v]) => `<div class="so"><span>${esc(l)}</span><b class="${v === 'No' ? 'no' : ''}">${esc(v)}</b></div>`).join('')}`);
+    h.push(`<label class="agree"><input type="checkbox" id="preok"> I’ve read and understood today’s prestart, and I’ll follow the SWMS and the controls in it.</label><canvas id="prepad" width="900" height="300" aria-label="Sign here"></canvas><div id="premsg" class="sub">Sign with your finger in the box.</div>
+      <div class="row"><button class="go" id="prego">Sign on</button><button class="skip" id="preclr">Clear</button><button class="skip" id="preskip">Not now</button></div></div>`);
+    el.innerHTML = h.join(''); document.body.appendChild(el);
+    const c = el.querySelector('#prepad'), g = c.getContext('2d'); g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0f172a'; let draw = false, inked = false;
+    const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+    const bump = () => { clearTimeout(preTimer); preTimer = setTimeout(close, 120000); }; // left alone for 2 minutes: closes, so the next person can sign in
+    const close = () => { clearTimeout(preTimer); el.remove(); preOpen = false; };
+    c.onpointerdown = e => { draw = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); bump(); e.preventDefault(); };
+    c.onpointermove = e => { if (!draw) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); inked = true; e.preventDefault(); };
+    c.onpointerup = c.onpointercancel = () => { draw = false; };
+    el.addEventListener('click', bump); bump();
+    el.querySelector('#preclr').onclick = () => { g.clearRect(0, 0, c.width, c.height); inked = false; };
+    el.querySelector('#preskip').onclick = () => { close(); setBanner('idle', 'Prestart not signed', `${person.name}: sign on before starting work`); };
+    el.querySelector('#prego').onclick = () => {
+      const m = el.querySelector('#premsg');
+      if (!el.querySelector('#preok').checked) { m.className = 'err'; m.textContent = 'Tick that you’ve read and understood it.'; return; }
+      if (!inked) { m.className = 'err'; m.textContent = 'Sign in the box first.'; return; }
+      const t = document.createElement('canvas'); t.width = 360; t.height = 120; t.getContext('2d').drawImage(c, 0, 0, 360, 120);
+      const rec = { id: uid(), ts: nowTs(), day, personId: person.id, name: person.name, company: person.company || '', siteId: site.id, siteName: site.name || '', project: site.project, sig: t.toDataURL('image/png') };
+      presigns.push(rec); store.set('sio_presign', presigns); dirty('presign', rec.id);
+      close(); beep('in'); setBanner('in', `Signed on, ${person.name}`, `Today’s prestart · ${fmtStamp(rec.ts)}`);
+    };
+  }
+
   // ---------- main loop ----------
   // Each pass returns how long to wait before the next one, so the screen stays responsive:
   // slow when nobody is there, fast while someone is being recognised, and idle while a recognised person waits out the cooldown.
   async function loop() {
+    if (preOpen) { setTimeout(() => requestAnimationFrame(loop), 300); return; } // someone is signing on to the prestart
     const active = view === 'kiosk' || (view === 'admin' && tab === 'register');
     let wait = active ? 150 : 500;
     if (camReady && modelsReady && active && !document.hidden) {
@@ -1472,6 +1538,8 @@
   const SB_URL = 'https://pcwhvtpfaszllauhbchp.supabase.co', SB_KEY = 'sb_publishable_SFzyuMEhTpfPynAxt_Jtgw_tOezgQlz';
   let sb = null, sbUser = null, syncing = false, syncErr = '', lastSyncAt = store.get('sio_lastSync', 0), syncTimer = null;
   let outbox = store.get('sio_outbox', {});               // "kind|id" -> change stamp
+  // prestart sign-ons made on this tablet (kept 30 days here; uploaded like sign-ins, never changed)
+  let presigns = store.get('sio_presign', []).filter(x => x && Date.now() - (x.ts || 0) < 30 * 864e5);
   let cursor = store.get('sio_cursor', '1970-01-01T00:00:00Z');
   let deviceId = store.get('sio_device', null); if (!deviceId) { deviceId = 'dev-' + uid(); store.set('sio_device', deviceId); }
   const seen = {};
@@ -1499,13 +1567,13 @@
   }
   async function pushOutbox() {
     const keys = Object.keys(outbox); if (!keys.length) return;
-    const byId = { person: new Map(people.map(x => [x.id, x])), log: new Map(log.map(x => [x.id, x])), user: new Map(users.map(x => [x.id, x])), site: new Map((settings.sites || []).map(x => [x.id, x])) };
+    const byId = { person: new Map(people.map(x => [x.id, x])), log: new Map(log.map(x => [x.id, x])), user: new Map(users.map(x => [x.id, x])), site: new Map((settings.sites || []).map(x => [x.id, x])), presign: new Map(presigns.map(x => [x.id, x])) };
     const dev = settings.deviceName || deviceId, logs = [], others = [], sent = {};
     for (const k of keys) {
       const i = k.indexOf('|'), kind = k.slice(0, i), id = k.slice(i + 1); sent[k] = outbox[k];
       const rec = kind === 'settings' ? sharedSettings() : byId[kind]?.get(id);
-      if (kind === 'log' && !rec) { delete outbox[k]; continue; } // a sign-in never becomes a deletion
-      (kind === 'log' ? logs : others).push({ kind, id, data: rec || {}, deleted: !rec, device: dev });
+      if ((kind === 'log' || kind === 'presign') && !rec) { delete outbox[k]; continue; } // a sign-in never becomes a deletion
+      (kind === 'log' || kind === 'presign' ? logs : others).push({ kind, id, data: rec || {}, deleted: !rec, device: dev });
     }
     const send = async (rows, ignoreDuplicates) => {
       for (let i = 0; i < rows.length; i += 40) {
@@ -1550,6 +1618,7 @@
     else if (r.kind === 'site') { settings.sites = settings.sites || []; upsertInto(settings.sites, rec, r.deleted); }
     else if (r.kind === 'settings') { SHARED_KEYS.forEach(key => { if (r.data && key in r.data) settings[key] = r.data[key]; }); }
     else if (r.kind === 'log') { if (r.deleted || logIds.has(r.id)) return false; logIds.add(r.id); log.push(rec); }
+    else return false; // prestart sign-ons from other tablets aren't needed here
     return true;
   }
   function afterRemote(changed) {

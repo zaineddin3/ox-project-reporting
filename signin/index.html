@@ -43,6 +43,14 @@ button:disabled{opacity:.55;cursor:default}
 .link{background:none;color:var(--or);font-size:16px;font-weight:700;padding:10px;margin-top:14px;text-decoration:underline}
 .small{color:var(--mut);font-size:13px;margin-top:16px;text-align:center}
 .bad{border-color:var(--bad)}
+.pre h2{margin:0 0 2px;font-size:21px}.pre h3{margin:16px 0 6px;font-size:16px}.pre .sub{color:var(--mut);font-size:14px}
+.pre .box{background:#f7f5f1;border-radius:10px;padding:10px 12px;margin:6px 0;font-size:15px;white-space:pre-wrap}
+.pre ul{margin:4px 0;padding-left:20px}.pre li{margin:4px 0}.pre .ctl{color:var(--mut);font-size:14px}
+.pre .so{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #eee;padding:6px 0;font-size:14px}.pre .so b{flex:none}
+.pre .no{color:var(--bad)}.pre .agree{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:15px;margin:14px 0 8px}.pre .agree input{width:24px;height:24px;flex:none;margin-top:1px}
+#pad{display:block;width:100%;height:auto;aspect-ratio:3/1;border:2px dashed var(--line);border-radius:12px;background:#fff;touch-action:none}
+.pre .row{display:flex;gap:10px;margin-top:10px}.pre .row button{flex:1}.sec{background:#fff;color:var(--navy);border:2px solid var(--line)}
+.prelink{display:block;width:100%;margin-top:12px;background:#fff;color:var(--or);border:2px solid var(--or)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -55,6 +63,7 @@ button:disabled{opacity:.55;cursor:default}
     <div class="f"><label for="co">Company</label><input id="co" autocomplete="organization" autocapitalize="words" maxlength="60" placeholder="e.g. Oxford Electrical, or your labour hire company"></div>
     <div class="btns" id="btns"><button class="in" id="bin" type="button">Sign in</button><button class="out" id="bout" type="button">Sign out</button></div>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <button class="prelink" id="prego" type="button" hidden>Sign today’s prestart</button>
     <p class="hint">Your name and company are remembered on this phone. If you let it, your phone’s location is saved with each sign in and out.</p>
   </div>
   <div class="card done" id="done" hidden>
@@ -64,6 +73,7 @@ button:disabled{opacity:.55;cursor:default}
     <div class="who" id="dwho"></div>
     <button class="link" id="again" type="button">Back</button>
   </div>
+  <div class="card pre" id="pre" hidden></div>
   <div class="card" id="bad" hidden><p class="err" id="badmsg"></p><p class="hint">Ask your supervisor for the current sign-in code for this job.</p></div>
   <p class="small">Sign in when you arrive on site and sign out when you leave.</p>
 </main>
@@ -93,6 +103,7 @@ button:disabled{opacity:.55;cursor:default}
     if (last && last.at) { s.hidden = false; s.textContent = (last.kind === 'in' ? 'You signed in ' : 'You signed out ') + day(last.at) + ' at ' + t(last.at) + (last.name ? ' as ' + last.name : '') + '.'; }
     else s.hidden = true;
     $('btns').className = 'btns' + (last && last.kind === 'in' && day(last.at) === 'today' ? ' was-in' : '');
+    $('prego').hidden = !(last && last.kind === 'in' && day(last.at) === 'today');
   }
   function where(){
     return new Promise(function(res){
@@ -121,6 +132,7 @@ button:disabled{opacity:.55;cursor:default}
       $('dh').textContent = kind === 'in' ? 'Signed in' : 'Signed out';
       $('dwhen').textContent = t(r.at) + ' ' + day(r.at);
       $('dwho').textContent = (r.who || name) + (co ? ' · ' + co : '');
+      if (kind === 'in') setTimeout(prestart, 900);
     }).catch(function(e){
       $('msg').className = 'msg err';
       $('msg').textContent = navigator.onLine === false ? 'No signal. Try again when you have signal: you haven’t been signed ' + kind + ' yet.' : (e && e.message) || 'Something went wrong. Try again.';
@@ -130,7 +142,52 @@ button:disabled{opacity:.55;cursor:default}
   addEventListener('hashchange', function(){ location.reload(); });
   $('bin').onclick = function(){ sign('in'); };
   $('bout').onclick = function(){ sign('out'); };
-  $('again').onclick = function(){ $('done').hidden = true; $('form').hidden = false; $('msg').textContent = ''; showState(); };
+  $('again').onclick = function(){ $('done').hidden = true; $('pre').hidden = true; $('form').hidden = false; $('msg').textContent = ''; showState(); };
+  // ---- today's prestart: straight after signing in, the worker reads it and signs on
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function preShow(html){ $('form').hidden = true; $('done').hidden = true; $('pre').hidden = false; $('pre').innerHTML = html; window.scrollTo(0, 0); }
+  function preDone(at, msg){ preShow('<div class="done" style="padding:10px 0"><div class="tick">✓</div><h2>' + esc(msg || 'Signed on to today’s prestart') + '</h2><div class="when">' + esc(t(at)) + ' today</div><button class="link" id="preback" type="button">Done</button></div>'); $('preback').onclick = function(){ $('again').onclick(); }; }
+  function prestart(){
+    preShow('<p class="sub">Checking today’s prestart…</p>');
+    call({ action: 'prestart' }).then(function(r){
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn’t load today’s prestart.');
+      if (!r.ready) { preShow('<h2>Today’s prestart</h2><p>It isn’t ready yet. Your supervisor will run it before work starts: check again then.</p><div class="row"><button class="in" id="prechk" type="button">Check again</button><button class="sec" id="preback" type="button">Later</button></div>'); $('prechk').onclick = prestart; $('preback').onclick = function(){ $('again').onclick(); }; return; }
+      if (r.signed) return preDone(r.signed.at, 'You’ve signed on to today’s prestart');
+      var P = r.pre, h = [];
+      h.push('<h2>Today’s prestart</h2><div class="sub">' + esc(new Date(P.day + 'T00:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })) + (P.supervisor ? ' · Supervisor: ' + esc(P.supervisor) : '') + '</div>');
+      if (P.info) h.push('<h3>Site information for today</h3><div class="box">' + esc(P.info) + '</div>');
+      if (P.work) h.push('<h3>Work to be done</h3><div class="box">' + esc(P.work) + (P.location ? '\n\n<b>Where:</b> ' + esc(P.location) : '') + '</div>');
+      if (P.affects === 'Yes') h.push('<h3>Affects other trades</h3><div class="box">' + esc(P.mitigate || 'Yes') + '</div>');
+      if (P.hazards.length) h.push('<h3>Hazards today and their controls</h3><ul>' + P.hazards.map(function(x){ return '<li><b>' + esc(x.l) + '</b><div class="ctl">' + esc(x.c) + (x.note ? ' ' + esc(x.note) : '') + '</div></li>'; }).join('') + '</ul>');
+      if (P.hrcw === 'Yes') h.push('<h3>High risk construction work</h3><ul>' + P.hrcwList.map(function(x){ return '<li>' + esc(x === 'Other' && P.hrcwOther ? P.hrcwOther : x) + '</li>'; }).join('') + '</ul>');
+      if (P.swms) h.push('<h3>SWMS / SSOW</h3><div class="box">' + (P.swms === 'Yes' ? 'Approved SWMS / SSOW are in place' + (P.swmsN ? ' (' + esc(P.swmsN) + ')' : '') + ' and everyone has been trained in them.' : '<span class="no">Not all in place: talk to your supervisor before starting.</span>') + '</div>');
+      if (P.permits.length) h.push('<h3>Permits</h3><ul>' + P.permits.map(function(x){ return '<li>' + esc(x === 'Other' && P.permitsOther ? P.permitsOther : x) + '</li>'; }).join('') + '</ul>');
+      if (P.nh.length) h.push('<h3>New hazards and agreed controls</h3><ul>' + P.nh.map(function(x){ return '<li><b>' + esc(x.hz) + '</b><div class="ctl">' + esc(x.ctl) + '</div></li>'; }).join('') + '</ul>');
+      var so = P.so.filter(function(x){ return x.v; }).concat(P.items.filter(function(x){ return x.v; }));
+      if (so.length) h.push('<h3>Checklist</h3>' + so.map(function(x){ return '<div class="so"><span>' + esc(x.l) + '</span><b class="' + (x.v === 'No' ? 'no' : '') + '">' + esc(x.v) + '</b></div>'; }).join(''));
+      h.push('<label class="agree"><input type="checkbox" id="preok"> I’ve read and understood today’s prestart, and I’ll follow the SWMS and the controls in it.</label><canvas id="pad" width="900" height="300" aria-label="Sign here"></canvas><p class="hint" id="premsg">Sign with your finger in the box.</p>');
+      h.push('<div class="row"><button class="in" id="presave" type="button">Sign on</button><button class="sec" id="preclr" type="button">Clear</button></div>');
+      preShow(h.join(''));
+      var c = $('pad'), g = c.getContext('2d'), draw = false, inked = false; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1c2732';
+      function pt(e){ var b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height]; }
+      c.onpointerdown = function(e){ draw = true; try { c.setPointerCapture(e.pointerId); } catch(x){} var q = pt(e); g.beginPath(); g.moveTo(q[0], q[1]); e.preventDefault(); };
+      c.onpointermove = function(e){ if (!draw) return; var q = pt(e); g.lineTo(q[0], q[1]); g.stroke(); inked = true; e.preventDefault(); };
+      c.onpointerup = c.onpointercancel = function(){ draw = false; };
+      $('preclr').onclick = function(){ g.clearRect(0, 0, c.width, c.height); inked = false; };
+      $('presave').onclick = function(){
+        var m = $('premsg'); m.className = 'hint';
+        if (!$('preok').checked) { m.className = 'msg err'; m.textContent = 'Tick that you’ve read and understood it.'; return; }
+        if (!inked) { m.className = 'msg err'; m.textContent = 'Sign in the box first.'; return; }
+        var s2 = document.createElement('canvas'); s2.width = 360; s2.height = 120; s2.getContext('2d').drawImage(c, 0, 0, 360, 120);
+        $('presave').disabled = true; m.textContent = 'Signing on…';
+        call({ action: 'presign', name: $('name').value.replace(/\s+/g, ' ').trim(), company: $('co').value.replace(/\s+/g, ' ').trim(), agree: true, sig: s2.toDataURL('image/png') }).then(function(r2){
+          if (!r2 || !r2.ok) throw new Error((r2 && r2.error) || 'Couldn’t sign on. Try again.');
+          preDone(r2.at);
+        }).catch(function(e){ $('presave').disabled = false; m.className = 'msg err'; m.textContent = navigator.onLine === false ? 'No signal. Try again when you have signal.' : (e && e.message) || 'Something went wrong. Try again.'; });
+      };
+    }).catch(function(e){ preShow('<h2>Today’s prestart</h2><p class="err">' + esc(navigator.onLine === false ? 'No signal. Try again when you have signal.' : (e && e.message) || 'Couldn’t load today’s prestart.') + '</p><div class="row"><button class="in" id="prechk" type="button">Try again</button><button class="sec" id="preback" type="button">Later</button></div>'); $('prechk').onclick = prestart; $('preback').onclick = function(){ $('again').onclick(); }; });
+  }
+  $('prego').onclick = function(){ var name = $('name').value.replace(/\s+/g, ' ').trim(); if (name.length < 2 || name.indexOf(' ') < 0) { $('name').classList.add('bad'); $('name').focus(); $('msg').className = 'msg err'; $('msg').textContent = 'Type your first and last name.'; return; } store.set('oxsi_name', name); store.set('oxsi_co', $('co').value.trim()); prestart(); };
   $('name').value = store.get('oxsi_name') || ''; $('co').value = store.get('oxsi_co') || '';
   if (!C.supabaseUrl) return bad('This page isn’t set up yet.');
   if (!P || !K) return bad('This link is missing the job’s code. Scan the QR code on site again.');

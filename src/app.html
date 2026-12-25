@@ -1151,6 +1151,17 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .boot-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:bootspin .8s linear infinite}
 @keyframes bootspin{to{transform:rotate(360deg)}}.tabs-opt.tabs-ia{border-style:dashed}
 .sg-mode{display:inline-flex;flex-wrap:wrap;gap:6px;width:fit-content;max-width:100%}.qr-card a.btn{text-decoration:none;color:inherit}.sg-src{font-size:10.5px;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--muted);font-weight:600}.fc-steps{margin:4px 0 0;padding-left:20px}.fc-steps li{margin:2px 0}
+.pre-card .pre-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pre-card h4{margin:0 0 6px;font-size:15px}
+.pre-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:8px}.pre-grid label{display:block}
+.pre-q{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:7px 0;border-bottom:1px dashed var(--line)}.pre-ql{flex:1 1 320px}
+.pre-yn{display:inline-flex;gap:4px}.pre-yn .seg-b{min-width:48px}.pre-yn .pre-yes.on{background:var(--ok,#2f7d4f);color:#fff;border-color:transparent}.pre-yn .pre-no.on{background:var(--neg,#b3261e);color:#fff;border-color:transparent}
+.pre-ctl{flex-basis:100%;font-size:13px;background:var(--soft);border-radius:8px;padding:8px 10px}.pre-ctl .pre-ta{margin-top:6px}
+.pre-ta{width:100%;min-height:38px}.pre-t{width:100%;border-collapse:collapse;margin:6px 0}.pre-t td,.pre-t th{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:left}.pre-t .c{text-align:center;white-space:nowrap}
+.pre-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pre-chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}.pre-chip.on{background:var(--accent);color:#fff;border-color:transparent}
+.pre-sig{height:40px;max-width:150px;background:#fff;border:1px solid var(--line);border-radius:6px;vertical-align:middle}.pre-dec{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.pre-dec input{margin-top:3px;width:18px;height:18px;flex:none}
+.pre-sigbox{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}.pre-sigin{background:var(--surface);border-radius:14px;padding:16px;width:min(560px,100%);max-height:96vh;overflow:auto}
+.pre-sigin canvas{width:100%;height:auto;aspect-ratio:3/1;border:1.5px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;margin-top:10px}
+.site-diary-wrap{margin-top:12px}.site-diary-sum{cursor:pointer;font-weight:700;padding:10px 4px;color:var(--muted)}.sg-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sg-lock{font-weight:600}
 .pc-igncell{width:70px;text-align:center}.pc-igncell input{width:18px;height:18px;cursor:pointer}.pc-ign{font-style:italic}
 .dmk-hdb{display:flex;gap:4px;align-items:center}
 .dmk-body{position:relative}
@@ -4804,14 +4815,18 @@ function siteOthCard([id,o]){const nm=siteWho(o);const wx=o.weather?(SITE_WX.fin
     ${is?`<div class="site-lbl">Delays, issues or instructions</div><p class="site-oth-t">${esc(is)}</p>`:''}
     ${ph.length?`<div class="site-lbl">Photos <span class="hint">(${ph.length})</span></div><div class="site-ph">${ph.map((p,i)=>`<button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}" aria-label="Open ${esc(nm)}’s photo ${i+1}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt="${esc(nm)}’s site photo ${i+1}"></button>`).join('')}</div>`:''}
     ${!meta.length&&!wk&&!is&&!ph.length?'<p class="hint" style="margin:0">Nothing written yet.</p>':''}</div>`}
-function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return s&&s.linked?(dpEvents(date),dpDay(date)):null}catch(e){return null}})();const me=siteMe();const myId=siteDiaryId(date);const mine=S.site[myId]||{};const others=siteDiaries(date).filter(([id])=>id!==myId);
+function siteDayHtml(date){const h=siteDayHtml0(date);const i=h.indexOf('<div class="panel site-card" data-live="hours">');if(i<0)return h.replace('<!--HOURS-->','');
+  /* the hours card runs to the end of the day's html */
+  return h.slice(0,i).replace('<!--HOURS-->',h.slice(i))}
+function siteDayHtml0(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return s&&s.linked?(dpEvents(date),dpDay(date)):null}catch(e){return null}})();const me=siteMe();const myId=siteDiaryId(date);const mine=S.site[myId]||{};const others=siteDiaries(date).filter(([id])=>id!==myId);
   /* entries in the order they were started: someone who wrote before you shows above your own entry, later ones below */
   const myAt=S.site[myId]&&S.site[myId].created||Infinity;const othA=others.filter(([,o])=>(o.created||0)<myAt),othB=others.filter(([,o])=>(o.created||0)>=myAt);
   const k='sited|'+date+'|';const T=siteTimes(date);const R=siteRates();let dh=0,dc=0;for(const [,t] of T){const h=num(t.hrs);dh+=h;dc+=t.cat==='hire'?h*R.hire:t.cat==='pm'?0:h*R.ox}
   const names=[...new Set([...siteTimes().map(([,t])=>t.who).filter(Boolean),...((typeof TEAM!=='undefined'&&TEAM)||[]).map(u=>u.name).filter(Boolean)])].sort();
   const prev=(()=>{const ds=[...new Set(siteTimes().map(([,t])=>t.date))].filter(x=>x&&x<date).sort();return ds[ds.length-1]||''})();
   const ph=(mine.photos||[]);
-  return `${dpTile(date)}<div class="site-oths" data-live="otha">${othA.map(siteOthCard).join('')}</div><div class="panel site-card"><h3>${others.length?'Your diary':'Daily diary'}</h3><p class="hint" style="margin:2px 0 10px">${esc(me.name||me.email||'Your')} entry for ${esc(fmtDate(date))}. Saves as you type.${others.length?` Everyone keeps their own entry for the day: ${esc(others.map(([,o])=>siteWho(o)).join(', '))} ${others.length===1?'has':'have'} one too.`:''}</p>
+  const diaryOpen=UI.siteDiaryOpen!==false;
+  return `${prestartHtml(date)}${dpTile(date)}<!--HOURS--><details class="site-diary-wrap" data-act-toggle="diary"${diaryOpen?' open':''}><summary class="site-diary-sum">Daily diary: weather, people on site, work done, issues and photos</summary><div class="site-oths" data-live="otha">${othA.map(siteOthCard).join('')}</div><div class="panel site-card"><h3>${others.length?'Your diary':'Daily diary'}</h3><p class="hint" style="margin:2px 0 10px">${esc(me.name||me.email||'Your')} entry for ${esc(fmtDate(date))}. Saves as you type.${others.length?` Everyone keeps their own entry for the day: ${esc(others.map(([,o])=>siteWho(o)).join(', '))} ${others.length===1?'has':'have'} one too.`:''}</p>
     <div class="site-lbl">Weather</div><div class="site-wx">${SITE_WX.map(([v,l])=>`<button class="seg-b${mine.weather===v?' on':''}" data-act="site-wx" data-v="${v}" aria-pressed="${mine.weather===v}">${l}</button>`).join('')}</div>
     ${(()=>{const HC=DPD?dpHeadcount(date):null;const typed=String(mine.onsite??'').trim()!=='';
       const note=!HC?'':HC.early?`<p class="hint site-hc">People on site is everyone signed in on Dashpivot by 7:15 am: pull from Dashpivot after 7:15 am to fill it in${HC.all?` (${HC.all} signed in so far)`:''}.</p>`
@@ -4823,7 +4838,7 @@ function siteDayHtml(date){const DPD=(()=>{try{const s=dpOk()&&DP.st[PID];return
     <div class="site-ph">${ph.map((p,i)=>`<figure><button class="site-phb" data-act="site-ph" data-v="${esc(p.id)}" aria-label="Open photo ${i+1}"><img data-ph="${esc(p.id)}" src="${photoSrc(p.id)}" alt="Site photo ${i+1}"></button>${p.pending?'<span class="tag warn">Waiting to upload</span>':''}<button class="btn ghost site-phx" data-act="site-phdel" data-v="${i}" aria-label="Remove photo ${i+1}">✕</button></figure>`).join('')}
       ${assets||HOSTED?`<label class="site-phadd" for="site_camera"><span>📷</span>Take photo</label><input type="file" id="site_camera" data-sitephoto="1" accept="image/*" capture="environment" hidden><label class="site-phadd" for="site_photo"><span>🖼️</span>Choose photos</label><input type="file" id="site_photo" data-sitephoto="1" accept="image/*" multiple hidden>`:'<p class="hint" style="margin:0">Add photos from the website or desktop app (or the app on your phone).</p>'}</div>
     ${UI.siteMsg?`<p class="hint" style="margin:8px 0 0">${esc(UI.siteMsg)}</p>`:''}
-  </div><div class="site-oths" data-live="othb">${othB.map(siteOthCard).join('')}</div>
+  </div><div class="site-oths" data-live="othb">${othB.map(siteOthCard).join('')}</div></details>
   <div class="panel site-card" data-live="hours"><div class="sec-head" style="margin-bottom:6px"><div><h3>Hours</h3><p class="hint" style="margin:2px 0 0">Everyone’s hours on ${esc(fmtDate(date))}, for the record. They aren’t added to the labour cost log in Cash flow, which is entered by hand.</p></div><div style="text-align:right"><div class="site-big">${hrs(dh)} h</div><div class="hint">${money(dc)}</div></div></div>
     <datalist id="site_names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="site-times">${T.map(([id,t],ti)=>{const kk='sitet|'+id+'|';const nos=DPD&&String(t.who||'').trim()&&DPD.nameOf[id]==='';const blank=!String(t.who||'').trim()&&!String(t.hrs||'').trim();const byO=t.by&&String(t.by).toLowerCase()!==String(me.email||'').toLowerCase()?siteWho({by:t.by}):'';
@@ -5006,7 +5021,7 @@ function siteLive(){if(UI.view!=='site'||(UI.siteTab||'day')!=='day'||!viewEl)re
 V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const off=typeof OFF!=='undefined'&&OFF.n?`<div class="banner">${navigator.onLine?'Syncing':'Offline'}: ${OFF.n} change${OFF.n===1?'':'s'} saved on this device${navigator.onLine?'…':'. They upload when you’re back online.'}</div>`:'';
   const shift=n=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   return `<div class="stack site">${head('Site diary & hours','Fill this in on site from your phone: what happened today, photos, and everyone’s hours. Hours are kept here as a record. Week by task puts each person’s week on task lines, and the labour cost log takes that week’s hours from it. Sign-in: each job uses a QR code that workers scan with their phone, the face sign-in tablet at the gate, or both.')}${off}
-  <div class="site-bar"><div class="site-tabs">${[['day','Today'],['wk','Week by task'],['ts','Timesheet'],['qr','Sign-in'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
+  <div class="site-bar"><div class="site-tabs">${[['day','Prestart'],['wk','Week by task'],['ts','Timesheet'],['qr','Sign-in'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
   ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():tab==='wk'?wkPanel():tab==='qr'?qrPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
@@ -9500,6 +9515,124 @@ async function qrLoad(mon){const pid=PID;const w=QR.W[mon]=Object.assign(QR.W[mo
     else{const r=await window.__sb.from('site_signins').select('id,name,company,kind,at,lat,lng,acc,device').eq('project',pid).gte('at',a).lt('at',b).order('at',{ascending:true}).limit(5000);if(r.error)throw r.error;rows=r.data||[]}
     if(QR.pid!==pid)return;const sig=(rows||[]).map(x=>x.id).join(',');const ch=sig!==w.sig||!!w.err;Object.assign(w,{rows:rows||[],sig,err:'',busy:false,at:Date.now()});if(ch)qrRender()}
   catch(e){const m=String(e&&(e.message||e.code)||e);const was=w.err;w.err=/site_signins|42P01|does not exist|PGRST20|schema cache|relation/i.test(m)?'off':m;w.busy=false;w.at=Date.now();if(was!==w.err)qrRender()}}
+/* ---------- Prestart (Site diary & hours → Prestart): each day's pre-start, as in Dashpivot's Daily Pre-Start ----------
+   One record a day per job, kept with the site diary (S.site['pre'+yyyymmdd], kind 'prestart'). The supervisor fills it in and marks it
+   ready; then everyone on site signs on: on their phone straight after the QR sign-in, at the face sign-in tablet after signing in,
+   or here on this device. Hours for the day stay below it, and the day's diary below them. */
+const PRE_HZ=[['ceiling','Working through ceiling grid (sharp objects)','PPE OXFORD Minimum Standard procedures to be followed'],
+  ['sharp','Working with or around sharp edges, e.g. stud, track, duct, cable trays, tiles, ceiling grid, glass panels, ceramic or porcelain tiles','PPE OXFORD Minimum Standard procedures to be followed'],
+  ['house','Housekeeping hazards (slips, trips, falls, material storage)','The area is to be cleared of waste material and debris prior to commencing work'],
+  ['overhead','Overhead works, e.g. drilling, explosive tools, dust generating tasks','PPE OXFORD Minimum Standard procedures to be followed'],
+  ['edge','Working on or near a live edge','Use certified edge protection, establish ladder exclusion zones, and a documented rescue plan is in place and has been trialled (Working at Heights OXFORD Minimum Standards)'],
+  ['excav','Working in an excavation','The sides of the excavation are battered, benched or shored with an appropriate engineer’s written inspection and approval, and a documented rescue plan is in place and has been trialled (refer to the Excavation and Trenching OXFORD Minimum Standard)']];
+const PRE_HRCW=['Working at heights over 2 metres','Working on or near energised electrical components','Disturbance of asbestos','Temporary load-bearing supports','Demolition of load-bearing structures','Excavation over 1.5 metres deep','Proximity to moving powered mobile plant','Working in or near a confined space','Working on or near chemical lines/pipes','Working on or adjacent to a road, railway or other traffic corridor','Working on or near pressurised pipes','Contaminated or flammable atmosphere','Involving tilt-up or precast concrete','Other'];
+const PRE_PERMITS=['Hot Work Permit','Permit to Cut or Core','Roof Access Permit','Confined Space Work Permit','Excavation Permit','Lifting Operations Permit','Rope Access Permit','Other'];
+const PRE_SO=['The Asbestos Register has been checked and the work area is clear of Asbestos Containing Materials','Mobile plant has been checked, is safe to use, and the log book has been filled out','Lead stands and insulated lead hooks are available to suspend leads off the ground','Electrical equipment has been checked, is safe to use, and has a current tag attached','All Electrical equipment test and tag up to date.','All workers know to treat all cables as live','All testing devices are in good working order and evidence of calibration has been provided to OXFORD','The necessary isolation permits have been submitted and services have been isolated','All workers have the necessary PPE and it is in good condition','Bins are available for our workers to use','Workers understand that they must clean up their work area daily'];
+const preId=date=>'pre'+String(date).replace(/-/g,'');
+function preGet(date){const id=preId(date);if(!S.site[id]&&latest['site/'+id]&&!deleted.has('site/'+id))S.site[id]=clone(latest['site/'+id]);const d=S.site[id];return d&&d.kind==='prestart'?d:null}
+function preDoc(date){let d=preGet(date);const id=preId(date);if(!d){const me=siteMe();d=S.site[id]={kind:'prestart',date,by:me.email,created:Date.now(),addr:S.info.siteAddr||'',company:'Oxford Electrical Group',supervisor:me.name||'',
+    info:'',work:'',location:'',affects:'',mitigate:'',hz:{},hzn:{},hrcw:'',hrcwList:[],hrcwOther:'',swms:'',swmsN:'',permits:[],permitsOther:'',nh:[],so:{},items:[],declare:false,sup:null,signs:[],ready:false}}return [id,d]}
+/* the last prestart before this day (to start the day from) */
+function prePrev(date){let best=null;for(const [,x] of Object.entries(S.site))if(x&&x.kind==='prestart'&&x.date&&x.date<date&&(!best||x.date>best.date))best=x;return best}
+function preSetPath(d,path,v){const P=path.split('.');let o=d;for(let i=0;i<P.length-1;i++){const k=P[i];if(o[k]==null||typeof o[k]!=='object')o[k]=/^\d+$/.test(P[i+1])?[]:{};o=o[k]}o[P[P.length-1]]=v}
+/* the crew's sign-ons: here on this device, on their phone after the QR sign-in, and at the face sign-in tablet */
+const PRE={pid:'',D:{}};
+function preRemote(date){if(PRE.pid!==PID){PRE.pid=PID;PRE.D={}}const w=PRE.D[date];if(!qrCan())return {rows:[]};if(!w||(!w.busy&&Date.now()-(w.at||0)>45000))preLoad(date);return PRE.D[date]||{rows:[],busy:true}}
+async function preLoad(date){const pid=PID;const w=PRE.D[date]=Object.assign(PRE.D[date]||{rows:[]},{busy:true});const rows=[];let err='';
+  try{if(window.__mcpMode){const r=await window.__dpSql(`select id, name, company, sig, at, src from public.prestart_signs where project = ${dpcLit(PID)} and day = ${dpcLit(date)} order by at`);for(const x of r||[])rows.push({...x,src:x.src||'qr'})}
+    else{const r=await window.__sb.from('prestart_signs').select('id,name,company,sig,at,src').eq('project',PID).eq('day',date).order('at').limit(500);if(r.error)throw r.error;for(const x of r.data||[])rows.push({...x,src:x.src||'qr'})}}
+  catch(e){err=/prestart_signs|42P01|does not exist|schema cache/i.test(String(e&&(e.message||e.code)))?'off':String(e&&e.message||e)}
+  const f=faceSite();if(f&&sgFace()){try{const a=new Date(date+'T00:00:00').getTime(),b=a+864e5;const r=await sioSelect('presign',[['site','=',f.site],['ts','>=',a],['ts','<',b]]);
+    for(const x of r||[]){const d=x.data||{};rows.push({id:'f'+x.id,name:d.name||'',company:d.company||'',sig:d.sig||'',at:new Date(Number(d.ts)).toISOString(),src:'face'})}}catch(e){}}
+  if(PRE.pid!==pid)return;const sig=rows.map(x=>x.id).join(',');const ch=sig!==w.sig||err!==w.err;Object.assign(w,{rows,sig,err,busy:false,at:Date.now()});if(ch&&UI.view==='site'&&(UI.siteTab||'day')==='day')scheduleRender(0)}
+function preSigners(date,d){const R=preRemote(date);const L=[...((d&&d.signs)||[]).map(x=>({...x,src:'app'})),...(R.rows||[])];const seen=new Set();
+  return L.filter(x=>{const k=wkKey(x.name)+'|'+String(x.at).slice(0,16);if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))}
+function preYN(date,f,v,ro,na){return `<span class="pre-yn" role="group">${[['yes','Yes'],['no','No'],...(na?[['na','N/A']]:[])].map(([k,l])=>`<button class="seg-b${v===k?' on':''} pre-${k}" data-act="pre-yn" data-d="${esc(date)}" data-f="${esc(f)}" data-v="${k}" aria-pressed="${v===k}"${ro?' disabled':''}>${l}</button>`).join('')}</span>`}
+function preTa(date,f,v,ro,rows,ph,label){return `<textarea class="f pre-ta" data-b="pre|${esc(date)}|${esc(f)}" rows="${rows||2}" placeholder="${esc(ph||'')}" aria-label="${esc(label||f)}"${ro?' readonly':''}>${esc(v||'')}</textarea>`}
+function preIn(date,f,v,ro,ph,label,w){return `<input class="f" data-b="pre|${esc(date)}|${esc(f)}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" aria-label="${esc(label||f)}"${w?` style="width:${w}"`:''}${ro?' readonly':''}>`}
+function preChips(date,f,L,sel,ro){return `<div class="pre-chips">${L.map(x=>`<button class="pre-chip${(sel||[]).includes(x)?' on':''}" data-act="pre-chip" data-d="${esc(date)}" data-f="${esc(f)}" data-v="${esc(x)}" aria-pressed="${(sel||[]).includes(x)}"${ro?' disabled':''}>${esc(x)}</button>`).join('')}</div>`}
+function prestartHtml(date){const ro=roView('site');const d=preGet(date);const prev=prePrev(date);const today=date===todayISO();
+  if(!d)return `<div class="panel site-card pre-card"><div class="sec-head"><div><h3>Daily Pre-Start · ${esc(fmtDate(date))}</h3><p class="hint">No prestart for this day yet. The supervisor fills it in before work starts and marks it ready; then everyone signs on: on their phone after they sign in with the QR code, at the face sign-in tablet, or here.</p></div></div>
+    ${ro?'':`<div class="toolbar">${prev?`<button class="btn primary" data-act="pre-new" data-d="${esc(date)}" data-v="copy">Start from ${esc(fmtDate(prev.date))}’s prestart</button>`:''}<button class="btn${prev?'':' primary'}" data-act="pre-new" data-d="${esc(date)}" data-v="blank">Start a blank prestart</button></div>`}</div>`;
+  const S2=preSigners(date,d);const R=preRemote(date);
+  const onSite=(()=>{try{const mon=tsMonday(date);const i=WK_DAYS.findIndex((_,k)=>isoAddDays(mon,k)===date);return i<0?[]:qrPeople(mon).filter(x=>x.days&&x.days[i]&&x.days[i].first).map(x=>x.name)}catch(e){return []}})();
+  const signedK=new Set(S2.map(x=>wkKey(x.name)));const notYet=onSite.filter(n=>!signedK.has(wkKey(n)));
+  const no=PRE_SO.some((_,i)=>(d.so||{})[i]==='no')||(d.items||[]).some(x=>x&&String(x.status||'').toLowerCase()==='no');
+  const sec=(t,h)=>`<div class="pre-sec"><h4>${t}</h4>${h}</div>`;
+  const hz=PRE_HZ.map(([k,l,c])=>{const v=(d.hz||{})[k]||'';return `<div class="pre-q"><div class="pre-ql">${esc(l)}</div>${preYN(date,'hz.'+k,v,ro,true)}${v==='yes'?`<div class="pre-ctl"><span class="hint">If yes:</span> ${esc(c)}${preTa(date,'hzn.'+k,(d.hzn||{})[k],ro,1,'Anything else for today (optional)',l+' controls')}</div>`:''}</div>`}).join('');
+  const so=PRE_SO.map((l,i)=>`<tr><td>${esc(l)}</td><td class="c">${preYN(date,'so.'+i,(d.so||{})[i]||'',ro,true)}</td></tr>`).join('');
+  const items=(d.items||[]).map((x,i)=>`<tr><td>${preIn(date,'items.'+i+'.item',x.item,ro,'e.g. NO LIVE WORK: always test before you touch','Item '+(i+1))}</td><td class="c">${preYN(date,'items.'+i+'.status',String(x.status||'').toLowerCase(),ro,true)}</td><td>${ro?'':`<button class="btn ghost" data-act="pre-del" data-d="${esc(date)}" data-f="items" data-v="${i}" aria-label="Remove item ${i+1}">✕</button>`}</td></tr>`).join('');
+  const nh=(d.nh||[]).map((x,i)=>`<tr><td>${preTa(date,'nh.'+i+'.hz',x.hz,ro,1,'New hazard or risk','New hazard '+(i+1))}</td><td>${preTa(date,'nh.'+i+'.ctl',x.ctl,ro,1,'Agreed control','Agreed control '+(i+1))}</td><td>${ro?'':`<button class="btn ghost" data-act="pre-del" data-d="${esc(date)}" data-f="nh" data-v="${i}" aria-label="Remove hazard ${i+1}">✕</button>`}</td></tr>`).join('');
+  const src={app:'here',qr:'phone (QR)',face:'gate tablet'};
+  const crew=S2.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.company||'')}</td><td>${esc(new Date(x.at).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}))}</td><td class="hint">${esc(src[x.src]||x.src||'')}</td><td>${x.sig?`<img class="pre-sig" src="${esc(x.sig)}" alt="Signature of ${esc(x.name)}">`:''}</td></tr>`).join('');
+  return `<div class="panel site-card pre-card"><div class="sec-head"><div><h3>Daily Pre-Start · ${esc(fmtDate(date))}</h3><p class="hint">${d.ready?`<span class="tag ok">Ready: the crew can sign on</span> ${S2.length} signed on${notYet.length?`, <b class="neg">${notYet.length} on site not signed yet</b>`:''}.`:'<span class="tag warn">Draft</span> Fill it in, then mark it ready so the crew can sign on. Saves as you type.'}</p></div>
+    ${ro?'':`<div class="toolbar">${prev&&!d.ready?`<button class="btn ghost" data-act="pre-copy" data-d="${esc(date)}">Fill from ${esc(fmtDate(prev.date))}</button>`:''}<button class="btn${d.ready?'':' primary'}" data-act="pre-ready" data-d="${esc(date)}">${d.ready?'Back to draft':'Ready for the crew to sign'}</button></div>`}</div>
+    ${no?'<p class="banner warn"><b>A “No” is ticked below.</b> Don’t start work: talk to the Site Manager now.</p>':''}
+    <div class="pre-grid">
+      <label><span class="site-lbl">Project</span><input class="f" value="${esc([S.info.job,PROJ[PID]?.name||S.info.name].filter(Boolean).join(' · '))}" readonly></label>
+      <label><span class="site-lbl">Address</span>${preIn(date,'addr',d.addr,ro,'Site address','Address')}</label>
+      <label><span class="site-lbl">Date</span><input class="f" value="${esc(fmtDate(date))}" readonly></label>
+      <label><span class="site-lbl">Company</span>${preIn(date,'company',d.company,ro,'','Company')}</label>
+      <label><span class="site-lbl">Supervisor</span>${preIn(date,'supervisor',d.supervisor,ro,'Name','Supervisor')}</label></div>
+    ${sec('Site specific information for today',`<p class="hint">List project milestones, recent incidents and corrective actions, and any feedback from workers on the previous shift.</p>${preTa(date,'info',d.info,ro,3,'','Site specific information')}
+      <label class="site-lbl">Outline of work to be done</label>${preTa(date,'work',d.work,ro,3,'e.g. Level 3 rough-in, units 301–306','Outline of work to be done')}
+      <label class="site-lbl">Location</label>${preTa(date,'location',d.location,ro,1,'e.g. Building E, levels 3–4','Location')}
+      <div class="pre-q"><div class="pre-ql">Will this work affect other trades?</div>${preYN(date,'affects',d.affects,ro)}${d.affects==='yes'?`<div class="pre-ctl">${preTa(date,'mitigate',d.mitigate,ro,2,'What are you doing to mitigate this and coordinate the work?','Mitigation')}</div>`:''}</div>`)}
+    ${sec('Situational hazards',`<p class="hint">The work area has been assessed and the following hazards have been identified and controlled:</p>${hz}`)}
+    ${sec('High risk construction work',`<div class="pre-q"><div class="pre-ql">Will any High Risk Construction Work be undertaken as part of today’s works?</div>${preYN(date,'hrcw',d.hrcw,ro)}</div>
+      ${d.hrcw==='yes'?`<p class="hint">Which ones:</p>${preChips(date,'hrcwList',PRE_HRCW,d.hrcwList,ro)}${(d.hrcwList||[]).includes('Other')?preTa(date,'hrcwOther',d.hrcwOther,ro,1,'Other (list)','Other high risk work'):''}`:''}
+      <div class="pre-q"><div class="pre-ql">Are approved SWMS or Safe Systems of Work (SSOW) in place for all work tasks today, and have all workers been trained in the applicable SWMS / SSOW?</div>${preYN(date,'swms',d.swms,ro)}</div>
+      <label class="site-lbl">Number of applicable SWMS/SSOW</label>${preIn(date,'swmsN',d.swmsN,ro,'e.g. 3','Number of SWMS','90px')}`)}
+    ${sec('Permits',`<p class="hint">The following permits are relevant to today’s activities and have been signed / authorised by OXFORD before work starts:</p>${preChips(date,'permits',PRE_PERMITS,d.permits,ro)}${(d.permits||[]).includes('Other')?preTa(date,'permitsOther',d.permitsOther,ro,1,'Other (list)','Other permits'):''}`)}
+    ${sec('New hazards / risks and agreed controls',`<p class="hint">For activities not covered by the SWMS / SSOW, agreed with the Site Manager and the workers involved.</p>${nh?`<table class="pre-t"><thead><tr><th>New hazard / risk</th><th>Agreed control</th><th></th></tr></thead><tbody>${nh}</tbody></table>`:''}${ro?'':`<button class="btn ghost" data-act="pre-add" data-d="${esc(date)}" data-f="nh">+ Add a hazard</button>`}`)}
+    ${sec('Pre Start Checklist (Standing Orders)',`<table class="pre-t"><thead><tr><th>Item</th><th class="c">Result</th></tr></thead><tbody>${so}</tbody></table>${ro?'':`<button class="btn ghost" data-act="pre-allyes" data-d="${esc(date)}">All Yes</button>`}`)}
+    ${sec('Other site-specific items',`${items?`<table class="pre-t"><thead><tr><th>Item</th><th class="c">Status</th><th></th></tr></thead><tbody>${items}</tbody></table>`:''}${ro?'':`<button class="btn ghost" data-act="pre-add" data-d="${esc(date)}" data-f="items">+ Add an item</button>`}
+      <p class="hint" style="margin-top:8px">If you answer “No” to any of the above, don’t start work: talk to the Site Manager immediately.</p>`)}
+    ${sec(`Crew sign-on · ${S2.length}`,`${R.err==='off'?'<p class="hint">Sign-ons from phones show here once the prestart sign-on is set up on the server.</p>':''}
+      ${crew?`<table class="pre-t pre-crew"><thead><tr><th>Name</th><th>Company</th><th>Time</th><th>Signed on</th><th>Signature</th></tr></thead><tbody>${crew}</tbody></table>`:'<p class="hint">No one has signed on yet.</p>'}
+      ${notYet.length?`<p class="hint"><b>Signed in on site but not signed on:</b> ${esc(notYet.join(', '))}</p>`:''}
+      ${ro?'':`<button class="btn" data-act="pre-sign" data-d="${esc(date)}" data-v="crew"${d.ready?'':' disabled title="Mark the prestart ready first"'}>✍ Sign someone on here</button>`}`)}
+    ${sec('Supervisor',`<label class="pre-dec"><input type="checkbox" data-b="pre|${esc(date)}|declare"${d.declare?' checked':''}${ro?' disabled':''}> I have reviewed the scope of work, defined in the nominated SWMS / SSOW. All workers involved in performing the work task have been consulted on the risks and required controls. All workers have agreed to comply with the documented controls.</label>
+      ${d.sup&&d.sup.sig?`<p><img class="pre-sig" src="${esc(d.sup.sig)}" alt="Supervisor’s signature"> <span class="hint">${esc(d.sup.name||'')} · ${esc(new Date(d.sup.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span></p>`:''}
+      ${ro?'':`<button class="btn" data-act="pre-sign" data-d="${esc(date)}" data-v="sup">${d.sup&&d.sup.sig?'Sign again':'✍ Supervisor signature'}</button>`}`)}
+  </div>`}
+/* a signature, drawn with a finger, stylus or mouse */
+function preSignBox(date,who){const d=preGet(date);if(!d)return;const me=siteMe();document.getElementById('pre_sigbox')?.remove();const el=document.createElement('div');el.id='pre_sigbox';el.className='pre-sigbox';el.setAttribute('role','dialog');el.setAttribute('aria-label','Signature');
+  el.innerHTML=`<div class="pre-sigin"><h3>${who==='sup'?'Supervisor signature':'Sign on to today’s prestart'}</h3>
+    ${who==='sup'?`<label class="site-lbl">Name</label><input class="f" id="pre_sn" value="${esc(d.supervisor||me.name||'')}">`:`<p class="hint">Hand the device to the worker. They read today’s prestart (or have it read to them), then sign.</p><label class="site-lbl">Their full name</label><input class="f" id="pre_sn" list="site_names" autocomplete="off"><label class="site-lbl">Company</label><input class="f" id="pre_sc" placeholder="Oxford, or their labour hire company">
+      <label class="pre-dec"><input type="checkbox" id="pre_ok"> I’ve read and understood today’s prestart, and I’ll follow the SWMS and the controls in it.</label>`}
+    <canvas id="pre_pad" width="900" height="300" aria-label="Sign here"></canvas><p class="hint" id="pre_smsg">Sign in the box.</p>
+    <div class="toolbar"><button class="btn primary" id="pre_save">Save</button><button class="btn" id="pre_clear">Clear</button><button class="btn ghost" id="pre_x">Cancel</button></div></div>`;
+  document.body.appendChild(el);const c=el.querySelector('#pre_pad');const g=c.getContext('2d');g.lineWidth=4;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#1c2732';let draw=false,inked=false;
+  const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=e=>{draw=true;c.setPointerCapture(e.pointerId);const [x,y]=pt(e);g.beginPath();g.moveTo(x,y);e.preventDefault()};
+  c.onpointermove=e=>{if(!draw)return;const [x,y]=pt(e);g.lineTo(x,y);g.stroke();inked=true;e.preventDefault()};c.onpointerup=c.onpointercancel=()=>{draw=false};
+  el.querySelector('#pre_clear').onclick=()=>{g.clearRect(0,0,c.width,c.height);inked=false};el.querySelector('#pre_x').onclick=()=>el.remove();
+  el.querySelector('#pre_save').onclick=()=>{const name=el.querySelector('#pre_sn').value.replace(/\s+/g,' ').trim();const msg=el.querySelector('#pre_smsg');
+    if(name.length<2){msg.textContent='Type the full name.';return}if(who!=='sup'&&!el.querySelector('#pre_ok').checked){msg.textContent='Tick that they’ve read and understood it.';return}if(!inked){msg.textContent='Sign in the box first.';return}
+    const t=document.createElement('canvas');t.width=360;t.height=120;t.getContext('2d').drawImage(c,0,0,360,120);const sig=t.toDataURL('image/png');
+    undoRecord();const [id,dd]=preDoc(date);if(who==='sup')dd.sup={name,sig,at:new Date().toISOString(),by:me.email};else{dd.signs=dd.signs||[];dd.signs.push({id:uid('g'),name,company:el.querySelector('#pre_sc').value.trim(),sig,at:new Date().toISOString(),by:me.email})}
+    persist('site/'+id);el.remove();render()};
+  setTimeout(()=>el.querySelector('#pre_sn').focus(),30)}
+document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('site-diary-wrap'))UI.siteDiaryOpen=t.open},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="pre-"]');if(!b||UI.view!=='site'||roView('site'))return;const a=b.dataset.act,date=b.dataset.d;if(!date)return;
+  if(a==='pre-sign'){preSignBox(date,b.dataset.v);return}
+  undoRecord();
+  if(a==='pre-new'){const [id,d]=preDoc(date);if(b.dataset.v==='copy')preFill(d,prePrev(date));persist('site/'+id);render();return}
+  const [id,d]=preDoc(date);
+  if(a==='pre-copy')preFill(d,prePrev(date));
+  else if(a==='pre-ready')d.ready=!d.ready;
+  else if(a==='pre-yn'){const f=b.dataset.f;const cur=f.split('.').reduce((o,k)=>o&&o[k],d);preSetPath(d,f,cur===b.dataset.v?'':b.dataset.v)}
+  else if(a==='pre-chip'){const L=d[b.dataset.f]=Array.isArray(d[b.dataset.f])?d[b.dataset.f]:[];const i=L.indexOf(b.dataset.v);if(i>=0)L.splice(i,1);else L.push(b.dataset.v)}
+  else if(a==='pre-add'){const f=b.dataset.f;d[f]=d[f]||[];d[f].push(f==='nh'?{hz:'',ctl:''}:{item:'',status:''})}
+  else if(a==='pre-del'){const L=d[b.dataset.f]||[];L.splice(+b.dataset.v,1)}
+  else if(a==='pre-allyes'){d.so=d.so||{};PRE_SO.forEach((_,i)=>{if(!d.so[i])d.so[i]='yes'})}
+  else return;
+  persist('site/'+id);render()});
+/* a new day starts from the last prestart: the work, hazards, checklist and items carry over; the sign-ons, signatures and the
+   declaration don't */
+function preFill(d,p){if(!p)return;for(const k of ['addr','company','supervisor','info','work','location','affects','mitigate','hrcw','hrcwOther','swms','swmsN','permitsOther'])d[k]=p[k]??d[k];
+  for(const k of ['hz','hzn','so'])d[k]=clone(p[k]||{});for(const k of ['hrcwList','permits','nh','items'])d[k]=clone(p[k]||[]);d.from=p.date}
 /* ---------- Face sign-in at the gate (Site diary & hours → Sign-in) ----------
    Each job chooses how its workers sign in: the QR code above, the Sign In and Out face tablet at the gate (sign-in-out/ on the
    website), or both (S.info.signin = 'qr' | 'face' | 'both'; 'qr' until chosen). The tablet keeps its sites, registered people (face
@@ -9508,6 +9641,9 @@ async function qrLoad(mon){const pid=PID;const w=QR.W[mon]=Object.assign(QR.W[mo
    others). The tablet's sign-ins for that site are read a week at a time and counted exactly like QR sign-ins. */
 const SIO_URL='https://zaineddin3.github.io/ox-project-reporting/sign-in-out/';
 const sgMode=()=>{const m=S.info&&S.info.signin;return m==='face'||m==='both'?m:'qr'};
+/* an admin can lock how workers sign in on a job: then only an admin can change it */
+const sgLock=()=>{const L=S.info&&S.info.signinLock;return L&&typeof L==='object'&&L.at?L:null};
+const sgAdmin=()=>!HOSTED||window.__mcpMode||!!(window.__me&&window.__me.role==='admin');
 const sgQr=()=>sgMode()!=='face',sgFace=()=>sgMode()!=='qr';
 const faceSite=()=>{const f=S.info&&S.info.face;return f&&typeof f==='object'&&typeof f.site==='string'&&f.site?f:null};
 const FACE={pid:'',W:{},sites:null,sitesAt:0,sitesBusy:false,sitesErr:''};
@@ -9561,7 +9697,9 @@ function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();con
   const wq=q&&qOn?qrWeek(mon)||{rows:[],busy:true}:{rows:[]};const wf=fs&&fOn?faceWeek(mon)||{rows:[],busy:true}:{rows:[]};
   const w={rows:[...(wq.rows||[]),...(wf.rows||[])],busy:!!(wq.busy||wf.busy),sig:(wq.sig||'')+(wf.sig||''),err:qOn&&q?wq.err:''};const P=(q&&qOn)||(fs&&fOn)?qrPeople(mon):[];
   const modeBar=`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>How workers sign in on this job</h3><p class="hint">Choose for each job. Sign-ins from both count the same way: on site now, hours by day and week, and Week by task.</p></div></div>
-    <div class="seg sg-mode" role="group" aria-label="How workers sign in">${[['qr','QR code (their phone)'],['face','Face (tablet at the gate)'],['both','Both']].map(([v,l])=>`<button class="seg-b${mode===v?' on':''}" data-act="sg-mode" data-v="${v}" aria-pressed="${mode===v}"${ro?' disabled':''}>${l}</button>`).join('')}</div></div>`;
+    ${(()=>{const L=sgLock(),adm=sgAdmin(),off=ro||(L&&!adm);return `<div class="sg-row"><div class="seg sg-mode" role="group" aria-label="How workers sign in">${[['qr','QR code (their phone)'],['face','Face (tablet at the gate)'],['both','Both']].map(([v,l])=>`<button class="seg-b${mode===v?' on':''}" data-act="sg-mode" data-v="${v}" aria-pressed="${mode===v}"${off?' disabled':''}>${l}</button>`).join('')}</div>
+      ${L?`<span class="tag sg-lock" title="Only an admin can change how workers sign in on this job">🔒 Locked${L.name?' by '+esc(L.name):''}</span>`:''}${adm&&!ro?`<button class="btn ghost" data-act="sg-lock">${L?'Unlock':'🔒 Lock this choice'}</button>`:''}</div>
+      ${L&&!adm?'<p class="hint" style="margin:6px 0 0">An admin has locked how workers sign in on this job.</p>':''}`})()}</div>`;
   const sites=fOn?faceSites():null;const fErr=fOn&&(FACE.sitesErr==='off'||wf.err==='off')?'off':fOn?(wf.err||''):'';
   const faceCard=!fOn?'':`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>Face sign-in at the gate</h3><p class="hint">A tablet at the site entry runs <b>Sign In and Out</b>. Each worker is registered on it once (after agreeing to it; only face measurements are kept, no photo), then signs in and out by looking at it.</p></div>
     <div class="toolbar"><a class="btn" href="${SIO_URL}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
@@ -9615,7 +9753,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dat
 document.addEventListener('change',e=>{const t=e.target;if(!t||UI.view!=='site'||UI.siteTab!=='qr')return;
   if(t.dataset.qrdate!==undefined){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){UI.qrDate=t.value;render()}return}
   if(t.dataset.qradj!==undefined){if(roView('site'))return;const v=t.value;if(!/^\d{1,2}:\d{2}$/.test(v))return;undoRecord();S.info.qrAdj=Object.assign({},S.info.qrAdj||{},{[t.dataset.qradj]:v});persist('project/info');render()}});
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-mode"]');if(!b||UI.view!=='site'||roView('site'))return;const v=b.dataset.v;if(!['qr','face','both'].includes(v)||sgMode()===v)return;
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-lock"]');if(!b||UI.view!=='site'||roView('site')||!sgAdmin())return;undoRecord();
+  if(sgLock())delete S.info.signinLock;else{const me=siteMe();S.info.signinLock={at:new Date().toISOString(),by:me.email||'',name:me.name||''}}persist('project/info');UI.qrMsg=sgLock()?'Locked: only an admin can change how workers sign in on this job.':'Unlocked.';render()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act="sg-mode"]');if(!b||UI.view!=='site'||roView('site')||(sgLock()&&!sgAdmin()))return;const v=b.dataset.v;if(!['qr','face','both'].includes(v)||sgMode()===v)return;
   undoRecord();S.info.signin=v;persist('project/info');UI.qrMsg=v==='qr'?'This job now uses the QR code only.':v==='face'?'This job now uses face sign-in at the gate tablet only.':'This job now uses the QR code and the gate tablet.';render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t||t.dataset.fcsite===undefined||UI.view!=='site'||roView('site'))return;if(t.value)faceLink(t.value)});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="qr-"],[data-act^="fc-"]');if(!b||UI.view!=='site')return;const a=b.dataset.act;
@@ -10841,6 +10981,7 @@ function apply(parts,v){
   if(kind==='proc'){if(S.procs[a]){S.procs[a][b]=v;persist('procurement/'+a)}return}
   if(kind==='llog'){const r=S.llog.rows[+a];if(r&&r.ts&&/^(hire|ox|pm)$/.test(b))return;if(r){r[b]=v;if(b==='date'&&v)r.wend=isoAddDays(v,6);if(b==='wend'&&v&&!r.date)r.date=isoAddDays(v,-6);persist('project/labourlog');if(b==='date'||b==='wend'){UI.llogEdit=+a;render();if(isDateBox(document.activeElement))try{llogLive(+a)}catch(e){}}}return}
   if(kind==='sited'){const [id,d]=siteDiaryDoc(a);d[b]=v;persist('site/'+id);return}
+  if(kind==='pre'){if(roView('site')||!/^\d{4}-\d{2}-\d{2}$/.test(a||'')||!/^[A-Za-z0-9_.]+$/.test(b||''))return;const [id,d]=preDoc(a);preSetPath(d,b,v);persist('site/'+id);return}
   if(kind==='sitet'){let t=S.site[a];if(!t&&latest['site/'+a]&&!deleted.has('site/'+a))t=S.site[a]=clone(latest['site/'+a]);if(!t)return;
     if(b==='tid'){t.tid=v;t.task=v?TASKS[TASK_IDS.indexOf(v)]||'':'';t.line=''}
     else if(b==='lineSel'){const tid=siteTid(t);if(!v||!tid){t.line=''}else{const d=ensureTask(tid);const n=nodeAt(d,v);if(!n)return;if(!n.id){n.id=uid('q');persist('tasks/'+tid)}t.line=n.id}}
