@@ -43,7 +43,9 @@ main.w{padding-block:22px 40px}
 .keys i{width:12px;height:12px;border-radius:2px}
 .s-draft{background:#6b6e75}.s-work{background:#c24e00}.s-rejected{background:#b3001b}.s-dispute{background:#7a3db8}.s-inspect{background:#1660c4}.s-ready{background:#0b706b}.s-closed{background:#2f6f3a}.wk .s-closed{color:#fff}
 .pill{color:#fff;border-radius:4px;padding:2px 8px;font-size:14px;font-weight:600;white-space:nowrap;display:inline-block}
-.tools button{flex:none}.tools{display:flex;gap:8px;margin-block:10px}
+.tools button{flex:none}.tools{display:flex;gap:8px;margin-block:10px;flex-wrap:wrap;align-items:center}.tools #q{flex:1 1 220px;width:auto}
+.tools .tco{flex:0 1 240px;min-width:170px}.tools .tco select{min-height:44px}
+.stk{display:grid;gap:12px;align-content:start}
 input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
 input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--or);flex:none;margin:0}
 textarea{min-height:88px;resize:vertical}
@@ -71,7 +73,7 @@ label.c{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500
 <section id="v-register" hidden>
 <div class="hd"><h2>Defects</h2><div class="row"><button class="b s" data-a="selmode" id="selb" hidden>Select</button><button class="b p wr" hidden data-a="newDefect">New defect</button></div></div>
 <div id="stat"></div>
-<div class="tools"><input id="q" type="search" placeholder="Search number, title, area, client ref" aria-label="Search defects"><button class="b s" data-a="toggleFilt" id="fb" aria-expanded="false">Filter</button><button class="b s" data-a="clearFilt" id="fc" hidden>Clear</button></div>
+<div class="tools"><input id="q" type="search" placeholder="Search number, title, area, client ref" aria-label="Search defects"><span class="tco" id="tco"></span><button class="b s" data-a="toggleFilt" id="fb" aria-expanded="false">Filter</button><button class="b s" data-a="clearFilt" id="fc" hidden>Clear</button><button class="b s" data-a="regPdf" id="rpdf" hidden>PDF of this list</button></div>
 <div id="filt" class="grid" hidden></div><div id="bulk" hidden></div><div id="list"></div></section>
 
 <style>
@@ -176,7 +178,7 @@ async function run(name,args,quiet){const r=await B.rpc(name,args);if(!quiet)awa
 
 /* ---------- state ---------- */
 let projs=[],defs=[],draws=[],insp=[],coms=[],people=[],P=null,view='register',unl=null,openId=null,sheetId=null,inspId=null,zoom=1,picking=null,selMode=false,picked=new Set(),max=200,ready=false,form=null;
-const F0={q:'',st:'',type:'',area:'',co:'',pri:'',src:'',list:'',over:false,sort:'Newest',group:'None'};let F={...F0};
+const F0={q:'',st:'',area:'',co:'',pri:'',src:'',over:false,sort:'Newest',group:'None'};let F={...F0};
 const num=d=>(P?.prefix||'E')+'-'+String(d.num).padStart(3,'0')+(d.sfx||'');
 const late=d=>['work','rejected'].includes(d.status)&&d.due&&d.due<today();
 const court=d=>({draft:P.manager,dispute:P.manager,inspect:P.manager,work:d.co,rejected:d.co,ready:P.approver}[d.status]||'Not set');
@@ -213,25 +215,29 @@ function dlp(){if(!P?.pc||!P.dlp)return'';const d=dt(P.pc),day=d.getDate();d.set
 const inArea=(d,a)=>d.area===a||(d.area||'').startsWith(a+' / ');
 function match(d,skip){
  const q=F.q.toLowerCase();
- return(skip||!F.st||d.status===F.st)&&(!F.type||d.type===F.type)&&(!F.area||inArea(d,F.area))&&(!F.co||d.co===F.co)&&(!F.pri||d.pri===F.pri)&&(!F.src||d.src===F.src)&&(!F.list||d.list===F.list)&&(!F.over||late(d))&&(!q||[num(d),d.title,d.area,d.spot,d.ref,d.co,d.desc,d.type,d.list].join(' ').toLowerCase().includes(q))
+ return(skip||!F.st||d.status===F.st)&&(!F.area||inArea(d,F.area))&&(!F.co||d.co===F.co)&&(!F.pri||d.pri===F.pri)&&(!F.src||d.src===F.src)&&(!F.over||late(d))&&(!q||[num(d),d.title,d.area,d.spot,d.ref,d.co,d.desc,d.src].join(' ').toLowerCase().includes(q))
 }
 const PR={High:0,Medium:1,Low:2};
 const SORT={Newest:(a,b)=>b.num-a.num,Oldest:(a,b)=>a.num-b.num,'Due date':(a,b)=>(a.due||'9')<(b.due||'9')?-1:1,Priority:(a,b)=>PR[a.pri]-PR[b.pri]||b.num-a.num};
 function drawFilt(){
  if(!P)return;const all=k=>[...new Set(defs.map(d=>d[k]).filter(Boolean))].sort();
  const par=[...new Set(areas().flatMap(a=>{const s=a.split(' / ');return s.map((_,i)=>s.slice(0,i+1).join(' / '))}))];
- $('filt').innerHTML=sel('f-area','Area',par,F.area,'All areas')+sel('f-type','Type',types(),F.type,'All types')+sel('f-co','Assigned to',cos(),F.co,'Everyone')+sel('f-pri','Priority',Object.keys(PR),F.pri,'Any')+sel('f-src','Raised by',all('src'),F.src,'Anyone')+sel('f-list','Punch list',all('list'),F.list,'All lists')+sel('f-sort','Sort by',Object.keys(SORT),F.sort)+sel('f-group','Group by',['None','Area','Type','Assigned to','Status'],F.group)+chk('f-over','Overdue only',F.over)
+ $('filt').innerHTML=sel('f-area','Area',par,F.area,'All areas')+sel('f-pri','Priority',Object.keys(PR),F.pri,'Any')+sel('f-src','Raised by',all('src'),F.src,'Anyone')+sel('f-sort','Sort by',Object.keys(SORT),F.sort)+sel('f-group','Group by',['None','Area','Assigned to','Raised by','Status'],F.group)+chk('f-over','Overdue only',F.over);drawTco()
+}
+/* the Assigned to filter, always in view next to the search */
+function drawTco(){const x=$('tco');if(!x||!P||x.contains(document.activeElement))return;const a=cos();if(F.co&&!a.includes(F.co))a.unshift(F.co);
+ x.innerHTML=`<select id="f-co" aria-label="Assigned to">${opts(a,F.co,'Assigned to: everyone')}</select>`
 }
 function item(d){
- return `<div class="${selMode?'itw':''}">${selMode?`<input type="checkbox" data-c="pick" data-id="${esc(d.id)}" aria-label="Select ${num(d)}"${picked.has(d.id)?' checked':''}>`:''}<button class="it" data-a="open" data-id="${esc(d.id)}"><span class="lab">${esc(num(d))}</span><b>${esc(d.title)}</b>${pill(d.status)}<span class="m">${esc([d.area,d.spot,d.type].filter(Boolean).join(', '))}</span><span class="due sm">${d.safety&&d.status!=='closed'?'<span class="bad">Safety hazard. </span>':''}${esc(d.co||'Not assigned')}${d.status==='closed'?'':d.due?(late(d)?`<span class="bad">, ${days(d.due,today())} days overdue</span>`:', due '+fd(d.due)):''}</span></button></div>`
+ return `<div class="${selMode?'itw':''}">${selMode?`<input type="checkbox" data-c="pick" data-id="${esc(d.id)}" aria-label="Select ${num(d)}"${picked.has(d.id)?' checked':''}>`:''}<button class="it" data-a="open" data-id="${esc(d.id)}"><span class="lab">${esc(num(d))}</span><b>${esc(d.title)}</b>${pill(d.status)}<span class="m">${esc([d.area,d.spot,d.ref&&'Client ref '+d.ref].filter(Boolean).join(', '))}</span><span class="due sm">${esc(d.co||'Not assigned')}${d.status==='closed'?'':d.due?(late(d)?`<span class="bad">, ${days(d.due,today())} days overdue</span>`:', due '+fd(d.due)):''}</span></button></div>`
 }
 function shown(){return defs.filter(d=>match(d)).sort(SORT[F.sort])}
 function drawReg(){
  const base=defs.filter(d=>match(d,1)),c=Object.fromEntries(Object.keys(ST).map(s=>[s,base.filter(d=>d.status===s).length]));
  $('stat').innerHTML=base.length?`<div class="bar">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button class="s-${s}${F.st&&F.st!==s?' off':''}" style="flex:${c[s]}" data-a="st" data-s="${s}" aria-label="${ST[s]}, ${c[s]}">${c[s]}</button>`).join('')}</div><div class="keys">${Object.keys(ST).filter(s=>c[s]).map(s=>`<button data-a="st" data-s="${s}" aria-pressed="${F.st===s}"><i class="s-${s}"></i>${ST[s]} ${Math.round(c[s]/base.length*100)}%</button>`).join('')}</div>`:'';
- const on=Object.keys(F).filter(k=>!['q','sort','group'].includes(k)&&F[k]).length;$('fb').textContent=on?`Filter (${on})`:'Filter';$('fc').hidden=!(on||F.q);
+ const on=Object.keys(F).filter(k=>!['q','sort','group','co'].includes(k)&&F[k]).length;$('fb').textContent=on?`Filter (${on})`:'Filter';$('fc').hidden=!(on||F.q||F.co);drawTco();$('rpdf').hidden=!defs.length||!downloads;
  $('selb').textContent=selMode?'Done':'Select';$('selb').hidden=!defs.length||RO;
- const r=shown(),pg=r.slice(0,max),key={Area:d=>d.area||'No area',Type:d=>d.type,'Assigned to':d=>d.co||'Not assigned',Status:d=>ST[d.status]}[F.group];
+ const r=shown(),pg=r.slice(0,max),key={Area:d=>d.area||'No area','Assigned to':d=>d.co||'Not assigned','Raised by':d=>d.src||'Not recorded',Status:d=>ST[d.status]}[F.group];
  $('bulk').hidden=!selMode;
  if(selMode)$('bulk').innerHTML=`<div class="row"><strong>${picked.size} selected</strong><button class="b s" data-a="pickAll">Select all ${r.length}</button><button class="b s" data-a="bulkIssue"${picked.size?'':' disabled'}>Issue drafts</button><button class="b s" data-a="bulkEdit"${picked.size?'':' disabled'}>Change assignee or due date</button></div>`;
  let h='';
@@ -251,17 +257,17 @@ function drawDetail(){
  const keep=$('cm')?.value||'',foc=document.activeElement===$('cm');if(foc)return;
  const s=draws.find(s=>s.id===d.pin?.s),I=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
  x.innerHTML=`<div class="dh"><span class="lab">${esc(num(d))}</span><div class="row">${RO?'':`<button class="t" data-a="edit" data-id="${esc(d.id)}">Edit</button>`}<button class="t" data-a="close">Close</button></div></div><div class="db">
- <div><h2>${esc(d.title)}</h2><p>${pill(d.status)} ${d.safety?'<span class="bad">Safety hazard</span>':''}</p></div>
+ <div><h2>${esc(d.title)}</h2><p>${pill(d.status)}</p></div>
  ${d.status==='closed'?`<p>Closed ${fd(ld(d.closed||d.log.at(-1).at))}, ${days(ld(d.at),ld(d.closed||d.log.at(-1).at))} days after it was raised.</p>`:`<div class="court"><span class="sm">Next action with</span><strong>${esc(court(d)||'Not set')}</strong>${d.due&&['work','rejected'].includes(d.status)?(late(d)?`Overdue by ${days(d.due,today())} days`:'Due '+fd(d.due)):''}</div>`}
  ${!moves(d).length?'':`<div class="row">${moves(d).map(([l],i)=>`<button class="b ${i?'':'p'}" data-a="move" data-i="${i}">${l}</button>`).join('')}</div>`}
  ${d.photos?.length?`<div class="ph">${figs(d.photos)}</div>`:''}
- <dl>${I('Description',d.desc)}${I('Type',d.type)}${I('Area',d.area)}${I('Exact spot',d.spot)}${I('Priority',d.pri)}${I('Assigned to',d.co)}${I('Due',fd(d.due))}${I('Raised by',d.src)}${I('Raised on',fd(ld(d.at)))}${I('Client reference',d.ref)}${I('Punch list',d.list)}${I('Standard or spec',d.std)}${I('Cost impact',d.cost)}${I('Program impact',d.prog)}${I('Private notes',d.notes)}</dl>
+ <dl>${I('Description',d.desc)}${I('Area',d.area)}${I('Exact spot',d.spot)}${I('Priority',d.pri)}${I('Assigned to',d.co)}${I('Raised by',d.src)}${I('Due',fd(d.due))}${I('Raised on',fd(ld(d.at)))}${I('Client reference',d.ref)}</dl>
  ${s?`<div><h3>${esc(s.name)}</h3><div class="plan" style="max-height:none"><div><img data-p="${esc(s.asset)}" alt="Drawing ${esc(s.name)}"><span class="pin s-${d.status}" style="left:${+d.pin.x}%;top:${+d.pin.y}%;line-height:28px">${+d.num}</span></div></div></div>`:''}
  <div${role==='viewer'?' hidden':''}>${area('cm','Add a comment',keep,'maxlength="2000"')}<button class="b" data-a="comment">Add comment</button></div>
  <div><h3>Activity</h3><ul class="log" style="margin-top:12px">${[...d.log].reverse().map(l=>`<li><strong>${esc(l.act)}</strong> by ${esc(l.by)}, ${esc(l.org||'')}${l.note?`<br>${esc(l.note)}`:''}<time>${ft(l.at)}</time></li>`).join('')}</ul></div>
  ${d.status==='draft'&&!RO?`<button class="b d" data-a="delDefect">Delete draft</button>`:''}</div>`
 }
-const body=(d,ch={})=>({...Object.fromEntries(FK.map(k=>[k,d[k]??''])),safety:!!d.safety,coId:d.coId||'',photos:d.photos||[],pin:d.pin||null,seen:d.log?.length,...ch});
+const body=(d,ch={})=>({...Object.fromEntries(FK.map(k=>[k,d[k]??''])),coId:d.coId||'',photos:d.photos||[],pin:d.pin||null,seen:d.log?.length,...ch});
 
 /* ---------- ask dialog ---------- */
 function ask({title,text='',body='',ok='Save',danger,check}){
@@ -293,21 +299,19 @@ async function markup(i){
 }
 
 /* ---------- defect form ---------- */
-const FK=['title','desc','type','area','spot','pri','co','due','src','ref','list','std','cost','prog','notes','safety'];
+const FK=['title','desc','area','spot','pri','co','due','src','ref'];
 const dueFor=p=>add(+(P.dd?.[p]||{High:3,Medium:7,Low:14}[p]));
 function defectForm(arg={},vals){
  const d=arg.id?D(arg.id):null;if(arg.id&&!d)return;
- const v=vals||d||{type:types()[0],pri:'Medium',due:dueFor('Medium'),src:'Our own inspection',cost:'To be confirmed',prog:'To be confirmed',...arg.pre};
+ const v=vals||d||{pri:'Medium',due:dueFor('Medium'),src:'Our own inspection',...arg.pre};
  form={kind:'defect',arg,did:arg.id||uid(),seen:d?.log.length,photos:structuredClone(vals?.photos||d?.photos||[]),pin:vals?vals.pin:d?.pin||arg.pre?.pin||null,insp:arg.insp};
- const IM=['No','Yes','Yes, amount unknown','To be confirmed'];
  $('dF').innerHTML=`<div class="dh"><strong>${d?'Edit '+esc(num(d)):'New defect'}</strong><button class="t" data-a="cancelForm">Cancel</button></div><div class="db">
  <div><button class="b" data-a="formPhoto">Add photos</button><div class="ph" id="fph" style="margin-top:10px"></div></div>
- ${d?'':sel('d-pre','Common defects',PRE.map(p=>p[0]),'','Pick one to fill in the basics')}
  ${inp('d-title','Title',v.title,'text','maxlength="160"')}${area('d-desc','Description',v.desc,'maxlength="4000"')}
- <div class="grid">${fld('d-area','Area or unit',`<input id="d-area" list="dl-ar" value="${esc(v.area)}" placeholder="Building A / Level 2 / Unit 204"><datalist id="dl-ar">${areas().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}${inp('d-spot','Exact spot',v.spot,'text','placeholder="Grid C4, north wall"')}${sel('d-type','Type',types(),v.type)}${sel('d-pri','Priority',Object.keys(PR),v.pri)}${fld('d-co','Assigned to',`<input id="d-co" list="dl-cc" value="${esc(v.co)}" placeholder="Crew or subcontractor"><datalist id="dl-cc">${cos().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}${inp('d-due','Due date',v.due,'date')}</div>
- ${chk('d-safety','Safety hazard. Make safe or isolate first',v.safety)}
+ <div class="grid">${fld('d-area','Area or unit',`<input id="d-area" list="dl-ar" value="${esc(v.area)}" placeholder="Building A / Level 2 / Unit 204"><datalist id="dl-ar">${areas().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}${inp('d-spot','Exact spot',v.spot,'text','placeholder="Grid C4, north wall"')}${sel('d-pri','Priority',Object.keys(PR),v.pri)}
+ <div class="stk">${fld('d-co','Assigned to',`<input id="d-co" list="dl-cc" value="${esc(v.co)}" placeholder="Crew or subcontractor"><datalist id="dl-cc">${cos().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}${fld('d-src','Raised by',`<input id="d-src" list="dl-src" value="${esc(v.src)}" placeholder="Who found it"><datalist id="dl-src">${[...new Set(['Client','Head contractor','Architect','Consultant','Certifier','Our own inspection',...defs.map(x=>x.src).filter(Boolean)])].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`)}</div>
+ ${inp('d-due','Due date',v.due,'date')}${inp('d-ref','Client reference',v.ref)}</div>
  <div class="row" id="fpin"></div>
- <details${d||vals?' open':''}><summary>Client reference, cost and standard</summary><div class="grid">${fld('d-src','Raised by',`<input id="d-src" list="dl-src" value="${esc(v.src)}"><datalist id="dl-src">${['Client','Head contractor','Architect','Consultant','Certifier','Our own inspection'].map(s=>`<option value="${s}">`).join('')}</datalist>`)}${inp('d-ref','Client reference',v.ref,'text','placeholder="Aconex or Procore number"')}${fld('d-list','Punch list',`<input id="d-list" list="dl-list" value="${esc(v.list)}" placeholder="Practical completion walk"><datalist id="dl-list">${[...new Set(defs.map(x=>x.list).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`)}${inp('d-std','Standard or spec clause',v.std)}${sel('d-cost','Cost impact',IM,v.cost)}${sel('d-prog','Program impact',IM,v.prog)}</div>${area('d-notes','Private notes',v.notes,'maxlength="4000"')}<p class="mut sm">Cost, program and private notes are shown to admins and controllers only.</p></details>
  <p class="bad" id="d-err" role="alert" hidden></p></div>
  <div class="df">${d?'<button class="b p" data-a="saveDefect" data-m="edit">Save changes</button>':'<button class="b p" data-a="saveDefect" data-m="issue">Save and issue</button><button class="b" data-a="saveDefect" data-m="next">Issue and add another</button><button class="b s" data-a="saveDefect" data-m="draft">Save draft</button>'}</div>`;
  drawFormPhotos();drawPin();show($('dF'));snap()
@@ -327,7 +331,7 @@ async function saveDefect(btn){
   else{const did=form.did,link=form.insp,issue=m!=='draft',n=await run('create_defect',{p_project:P.id,p_id:did,p:{...v,coId:v.co},p_issue:issue});
    if(link){const x=insp.find(i=>i.id===link.id);if(x){const items=structuredClone(x.items);items[link.i].defect=did;await inspSave(x,{items})}}
    toast(`${(P.prefix||'E')}-${String(n).padStart(3,'0')} ${issue?'issued to '+v.co:'saved as a draft'}`);
-   if(m==='next')defectForm({pre:{area:v.area,co:v.co,type:v.type,pri:v.pri,due:v.due,src:v.src,list:v.list,cost:v.cost,prog:v.prog}});else closeForm()}
+   if(m==='next')defectForm({pre:{area:v.area,co:v.co,pri:v.pri,due:v.due,src:v.src}});else closeForm()}
  }catch(e){fail(e);$('dF').querySelectorAll('.df button').forEach(b=>b.disabled=false)}
 }
 function closeForm(){form=null;$('dF').close();snap()}
@@ -342,15 +346,15 @@ function projectForm(arg={},vals){
  ${area('p-cos','Crews and subcontractors, one per line',vals?v.cos:(v.companies||[]).join('\n'),'rows="4"')}
  <div class="grid">${['High','Medium','Low'].map(k=>inp('p-dd'+k,`${k} priority due in, days`,vals?v['dd'+k]:v.dd?.[k],'number','min="0" max="365"')).join('')}</div>
  ${chk('p-photo','Require an after photo before work can be marked done',v.photo)}
- <details><summary>Defect types and your own checklists</summary>${area('p-types','Defect types, one per line',vals?v.types:(v.types?.length?v.types:TYPES).join('\n'),'rows="8"')}<br>${area('p-tpl','Your checklists. Start each with # and the name, then one check per line',vals?v.tpl:Object.entries(v.tpl||{}).map(([k,a])=>'# '+k+'\n'+a.join('\n')).join('\n'),'rows="6" placeholder="# Generator commissioning&#10;Fuel level checked&#10;Changeover tested"')}</details>
+ <details><summary>Your own checklists</summary>${area('p-tpl','Your checklists. Start each with # and the name, then one check per line',vals?v.tpl:Object.entries(v.tpl||{}).map(([k,a])=>'# '+k+'\n'+a.join('\n')).join('\n'),'rows="6" placeholder="# Generator commissioning&#10;Fuel level checked&#10;Changeover tested"')}</details>
  <p class="bad" id="d-err" role="alert" hidden></p></div><div class="df"><button class="b p" data-a="saveProject">Save set-up</button></div>`;
  show($('dF'));snap()
 }
-const PK=['client','prefix','manager','approver','pc','dlp','areas','cos','ddHigh','ddMedium','ddLow','photo','types','tpl'];
+const PK=['client','prefix','manager','approver','pc','dlp','areas','cos','ddHigh','ddMedium','ddLow','photo','tpl'];
 async function saveProject(btn){
  const v=Object.fromEntries(PK.map(k=>[k,val('p-'+k)]));
  const tpl={};let cur;for(const l of lines(v.tpl))if(l[0]==='#'){cur=l.slice(1).trim();if(cur)tpl[cur]=[]}else if(cur)tpl[cur].push(l);
- const d={client:v.client,companies:lines(v.cos),prefix:v.prefix.replace(/[^\w-]/g,'')||'D',manager:v.manager||'Oxford',approver:v.approver||v.client||'Client',pc:v.pc,dlp:+v.dlp||0,areas:lines(v.areas).map(a=>a.split('/').map(x=>x.trim()).filter(Boolean).join(' / ')),dd:{High:+v.ddHigh,Medium:+v.ddMedium,Low:+v.ddLow},photo:v.photo,types:lines(v.types)};
+ const d={client:v.client,companies:lines(v.cos),prefix:v.prefix.replace(/[^\w-]/g,'')||'D',manager:v.manager||'Oxford',approver:v.approver||v.client||'Client',pc:v.pc,dlp:+v.dlp||0,areas:lines(v.areas).map(a=>a.split('/').map(x=>x.trim()).filter(Boolean).join(' / ')),dd:{High:+v.ddHigh,Medium:+v.ddMedium,Low:+v.ddLow},photo:v.photo};
  btn.disabled=true;
  try{await run('save_project',{p_data:{...d,tpl}});
   closeForm();drawFilt();toast('Set-up saved')}catch(e){fail(e);btn.disabled=false}
@@ -409,10 +413,10 @@ function drawRep(){
  const insd=defs.filter(d=>d.log.some(l=>/^(Accepted|Work rejected)/.test(l.act))),fp=insd.filter(d=>d.log.find(l=>/^(Accepted|Work rejected)/.test(l.act)).act==='Accepted').length;
  const mon=(()=>{const d=new Date(),w=(d.getDay()+6)%7;return add(-w)})(),wk=[...Array(8)].map((_,i)=>{const a=add(-7*(7-i),mon),b=add(7,a),n=f=>defs.filter(d=>{const x=f(d);return x&&ld(x)>=a&&ld(x)<b}).length;return[a,n(d=>d.at),n(d=>d.status==='closed'?d.closed||d.log.at(-1).at:0)]}),wm=Math.max(1,...wk.flatMap(w=>[w[1],w[2]]));
  const age=[['0 to 7 days',0,7],['8 to 14 days',8,14],['15 to 30 days',15,30],['Over 30 days',31,1e9]].map(([k,a,b])=>[k,open.filter(d=>{const n=days(ld(d.at),today());return n>=a&&n<=b}).length,0]);
- $('v-reports').innerHTML=`<h2>${open.length?`${open.length} open, ${od.length} overdue`:'Nothing open'}</h2><div class="kp"><div><strong>${cl.length}</strong>closed of ${defs.length}</div><div><strong>${avg??'–'}</strong>average days to close</div><div><strong>${insd.length?Math.round(fp/insd.length*100)+'%':'–'}</strong>accepted at first inspection</div><div><strong>${open.filter(d=>d.safety).length}</strong>open safety hazards</div></div>
- <div class="two"><div><h3>Open by assignee</h3>${bars(tally('co'),'byCo')}</div><div><h3>Open by type</h3>${bars(tally('type'),'byType')}</div><div><h3>Open by area</h3>${bars(tally('area'),'byArea')}</div><div><h3>How long open defects have waited</h3>${bars(age.filter(a=>a[1]),'none')}</div>
+ $('v-reports').innerHTML=`<h2>${open.length?`${open.length} open, ${od.length} overdue`:'Nothing open'}</h2><div class="kp"><div><strong>${cl.length}</strong>closed of ${defs.length}</div><div><strong>${avg??'–'}</strong>average days to close</div><div><strong>${insd.length?Math.round(fp/insd.length*100)+'%':'–'}</strong>accepted at first inspection</div></div>
+ <div class="two"><div><h3>Open by assignee</h3>${bars(tally('co'),'byCo')}</div><div><h3>Open by who raised them</h3>${bars(tally('src'),'bySrc')}</div><div><h3>Open by area</h3>${bars(tally('area'),'byArea')}</div><div><h3>How long open defects have waited</h3>${bars(age.filter(a=>a[1]),'none')}</div>
  <div><h3>Raised and closed each week</h3><div class="wk">${wk.map(([a,r,c])=>`<div><p><i style="background:var(--or);height:${r/wm*100}%">${r||''}</i><i class="s-closed" style="height:${c/wm*100}%">${c||''}</i></p>${dt(a).toLocaleDateString('en-AU',{day:'numeric',month:'numeric'})}</div>`).join('')}</div><p class="sm mut">Week starting. The first bar is raised, the green bar is closed.</p></div></div>
- <div class="box"><h3>Export and send</h3><div class="grid" style="margin-top:12px">${sel('r-scope','Include',['Open defects','Overdue defects','Closed defects','All defects'],'Open defects')}${sel('r-co','For',cos(),'','Everyone')}</div>${chk('r-ph','Put photos in the PDF',true)}<div class="row">${downloads?'<button class="b p" data-a="pdf">PDF report</button><button class="b" data-a="xlsx">Excel register</button>':'<span class="mut">File downloads are not available in this view.</span>'}<button class="b" data-a="copyNotice">Copy as text to email</button></div><p class="mut sm">The app doesn't send emails. Copy the text or attach the PDF.</p></div>
+ <div class="box"><h3>Export and send</h3><div class="grid" style="margin-top:12px">${sel('r-scope','Include',['Open defects','Overdue defects','Closed defects','All defects'],'Open defects')}${sel('r-co','For',cos(),'','Everyone')}</div>${chk('r-ph','Photos in the PDF table',true)}<div class="row">${downloads?'<button class="b p" data-a="pdf">PDF report</button><button class="b" data-a="xlsx">Excel register</button>':'<span class="mut">File downloads are not available in this view.</span>'}<button class="b" data-a="copyNotice">Copy as text to email</button></div><p class="mut sm">The app doesn't send emails. Copy the text or attach the PDF.</p></div>
  ${RO?'':'<div class="box"><h3>Import a defect list</h3><p>Bring in a CSV or Excel export from Aconex, Procore or your own spreadsheet. You match the columns before anything is added.</p><button class="b" data-a="import">Choose a file</button></div>'}`;
  keep.forEach(([i,v])=>{const e=$(i);if(e&&v!=null){if(e.type==='checkbox')e.checked=v;else e.value=v}})
 }
@@ -420,32 +424,46 @@ function repSet(){const s=val('r-scope'),c=val('r-co');return defs.filter(d=>(!c
 const fname=x=>`${P.name} ${val('r-co')||''} defects ${today()}`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+x;
 async function save(filename,data){try{await downloads(filename,data);toast('Saved '+filename)}catch(e){if(!/declin|cancel|denied/i.test(e?.code+' '+e?.message))fail(Error('The download did not go through. Try again.'))}}
 async function xlsx(){
- const r=repSet();if(!r.length)return toast('No defects match that choice.'); const rows=r.map(d=>({Number:num(d),Title:d.title,Status:ST[d.status],Type:d.type,Area:d.area,'Exact spot':d.spot,Priority:d.pri,'Safety hazard':d.safety?'Yes':'No','Assigned to':d.co,'Next action with':court(d),'Raised on':ld(d.at),'Due date':d.due,Overdue:late(d)?'Yes':'No','Closed on':d.status==='closed'?ld(d.closed||d.log.at(-1).at):'','Raised by':d.src,'Client reference':d.ref,'Punch list':d.list,'Standard or spec':d.std,...(RO?{}:{'Cost impact':d.cost,'Program impact':d.prog,'Private notes':d.notes}),Description:d.desc,Photos:(d.photos||[]).length}));
+ const r=repSet();if(!r.length)return toast('No defects match that choice.'); const rows=r.map(d=>({Number:num(d),Title:d.title,Status:ST[d.status],Area:d.area,'Exact spot':d.spot,Priority:d.pri,'Assigned to':d.co,'Raised by':d.src,'Client reference':d.ref,'Next action with':court(d),'Raised on':ld(d.at),'Due date':d.due,Overdue:late(d)?'Yes':'No','Closed on':d.status==='closed'?ld(d.closed||d.log.at(-1).at):'',Description:d.desc,Photos:(d.photos||[]).length}));
  await save(fname('.xlsx'),await H.book([['Defects',rows],['Activity',r.flatMap(d=>d.log.map(e=>({Number:num(d),When:ft(e.at),Action:e.act,By:e.by,Company:e.org||'',Note:e.note||''})))]]))
 }
-async function pdf(){
- const r=repSet(),ph=val('r-ph'),scope=val('r-scope'),co=val('r-co');if(!r.length)return toast('No defects match that choice.');toast('Building the PDF');
- 
- const p=new (H.jspdf().jsPDF)({unit:'mm',format:'a4'}),T=s=>String(s??'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u03a9/g,' ohm');
- const head=()=>{p.setFillColor(255,122,26);p.rect(0,0,210,30,'F');p.setTextColor(27,13,2);p.setFont('helvetica','bold');p.setFontSize(18);p.text(T(P.name).slice(0,60),14,13);p.setFont('helvetica','normal');p.setFontSize(10);p.text(T(`${scope}${co?' for '+co:''}. ${r.length} items, ${r.filter(late).length} overdue. Issued ${fd(today())}`),14,20);p.text(T(['Client: '+(P.client||'not set'),P.no&&'Job '+P.no,P.addr].filter(Boolean).join('.  ')).slice(0,110),14,25.5)};
- head();p.autoTable({startY:36,margin:{left:14,right:14,bottom:16},head:[['No.','Defect','Area','Assigned to','Due','Status']],body:r.map(d=>[num(d),T(d.title+(d.safety?' (safety hazard)':'')),T([d.area,d.spot].filter(Boolean).join(', ')),T(d.co),fd(d.due)+(late(d)?'\nOverdue':''),ST[d.status]]),styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[23,24,26]},columnStyles:{0:{cellWidth:18},4:{cellWidth:24},5:{cellWidth:26}}});
- if(ph){for(const[i,d]of r.entries()){const ps=(d.photos||[]).slice(0,6),im=[];for(const x of ps)try{const c=await shrink(await purl(x.id),900);im.push([c.toDataURL('image/jpeg',.72),c.width/c.height,x.k])}catch{}
-   if(!im.length)continue;toast(`Adding photos ${i+1} of ${r.length}`);
-   let y=p.lastAutoTable.finalY+8;if(y>205||!p._ph){p.addPage();y=16;p._ph=1}
-   p.autoTable({startY:y,margin:{left:14,right:14,bottom:16},theme:'plain',styles:{fontSize:9,cellPadding:1},body:[[{content:T(num(d)+'  '+d.title),styles:{fontStyle:'bold',fontSize:12}}],[T([d.area,d.spot,d.co,ST[d.status]].filter(Boolean).join('.  '))],...(d.desc?[[T(d.desc)]]:[])]});y=p.lastAutoTable.finalY+2;
-   for(let j=0;j<im.length;j+=2){if(y+52>280){p.addPage();y=16}im.slice(j,j+2).forEach(([u,a,k],q)=>{let h=48,w=h*a;if(w>88){w=88;h=w/a}p.addImage(u,'JPEG',14+q*92,y,w,h);p.setFontSize(8);p.setTextColor(90);p.text(k==='after'?'After':'Before',14+q*92,y+h+3.5)});y+=55}
-   p.lastAutoTable.finalY=y}}
- const n=p.getNumberOfPages();for(let i=1;i<=n;i++){p.setPage(i);p.setFontSize(8);p.setTextColor(90);p.text(`Page ${i} of ${n}`,196,290,{align:'right'})}
- await save(fname('.pdf'),p.output('blob'))
+async function pdf(){const r=repSet(),scope=val('r-scope'),co=val('r-co');if(!r.length)return toast('No defects match that choice.');await pdfTable(r,`${scope}${co?' assigned to '+co:''}`,val('r-ph'),fname('.pdf'))}
+/* the register as shown (search, status, Assigned to and other filters) */
+async function regPdf(){const r=shown();if(!r.length)return toast('Nothing matches. Clear the search or filters first.');
+ const st=F.st?ST[F.st]+' defects':'All defects',bits=[F.co&&'assigned to '+F.co,F.area&&'in '+F.area,F.pri&&F.pri.toLowerCase()+' priority',F.src&&'raised by '+F.src,F.over&&'overdue only',F.q&&`matching "${F.q}"`].filter(Boolean);
+ await pdfTable(r.slice().sort((a,b)=>a.num-b.num),st+(bits.length?' '+bits.join(', '):''),true,`${P.name} defects ${F.co||''} ${today()}`.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+'.pdf')}
+async function pdfTable(r,label,ph,filename){
+ toast('Building the PDF');
+ const p=new (H.jspdf().jsPDF)({unit:'mm',format:'a4',orientation:'landscape'}),T=s=>String(s??'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u03a9/g,' ohm').replace(/[^\x00-\xff]/g,'');
+ const rgb=h=>{const m=String(h||'').trim().match(/^#?([0-9a-f]{6})$/i);if(!m)return null;const n=parseInt(m[1],16);return[n>>16&255,n>>8&255,n&255]},th=H.theme().v,ac=rgb(th.or)||[255,122,26],ink=rgb(th.orink)||[27,13,2];
+ const IMG={},MAXP=3;
+ if(ph)for(const[i,d]of r.entries()){const ps=(d.photos||[]).slice(0,MAXP),im=[];if(!ps.length)continue;if(i%5===0)toast(`Adding photos ${i+1} of ${r.length}`);
+   for(const x of ps)try{const c=await shrink(await purl(x.id),420);im.push([c.toDataURL('image/jpeg',.7),c.width/c.height,x.k])}catch{}
+   if(im.length)IMG[d.id]=im}
+ const W=297,head=()=>{p.setFillColor(...ac);p.rect(0,0,W,24,'F');p.setTextColor(...ink);p.setFont('helvetica','bold');p.setFontSize(16);p.text(T(P.name).slice(0,80),10,11);p.setFont('helvetica','normal');p.setFontSize(9.5);
+   p.text(T(`${label}. ${r.length} item${r.length===1?'':'s'}, ${r.filter(late).length} overdue. Printed ${fd(today())}`).slice(0,170),10,17);p.text(T(['Client: '+(P.client||'not set'),P.no&&'Job '+P.no,P.addr].filter(Boolean).join('.  ')).slice(0,170),10,21.5)};
+ const PH=21,cols=[['No.',15],['Defect',58],['Area',34],['Client ref',22],['Assigned to',28],['Raised by',25],['Due',20],['Status',20]],pw=ph?W-20-cols.reduce((s,c)=>s+c[1],0):0;
+ const body=r.map(d=>[num(d),{content:T(d.title)+(d.desc?'\n'+T(d.desc).slice(0,400):''),styles:{}},T([d.area,d.spot].filter(Boolean).join(', ')),T(d.ref),T(d.co||'Not assigned'),T(d.src),T(fd(d.due))+(late(d)?'\nOverdue':''),ST[d.status],...(ph?[(IMG[d.id]?'':'No photos')]:[])]);
+ head();
+ p.autoTable({startY:29,margin:{left:10,right:10,top:12,bottom:13},head:[[...cols.map(c=>c[0]),...(ph?['Photos']:[])]],body,theme:'grid',
+  styles:{fontSize:8,cellPadding:1.6,overflow:'linebreak',valign:'top',lineColor:[200,200,200],lineWidth:.2,textColor:[20,20,20]},headStyles:{fillColor:[23,24,26],textColor:255,fontStyle:'bold'},
+  columnStyles:Object.fromEntries([...cols.map((c,i)=>[i,{cellWidth:c[1]}]),...(ph?[[cols.length,{cellWidth:pw,textColor:[130,130,130]}]]:[])]),
+  didParseCell:x=>{if(x.section!=='body')return;const d=r[x.row.index];if(x.column.index===1)x.cell.styles.fontStyle='normal';if(ph&&IMG[d.id])x.cell.styles.minCellHeight=PH+3.2;if(x.column.index===7)x.cell.styles.fontStyle='bold';if(x.column.index===6&&late(d))x.cell.styles.textColor=[179,0,27]},
+  didDrawCell:x=>{if(x.section!=='body'||!ph||x.column.index!==cols.length)return;const im=IMG[r[x.row.index].id];if(!im)return;
+   let cx=x.cell.x+1.6;const gap=1.6,mw=(pw-3.2-gap*(MAXP-1))/MAXP;for(const[u,a,k]of im){let h=PH,w=h*a;if(w>mw){w=mw;h=w/a}try{p.addImage(u,'JPEG',cx,x.cell.y+1.6,w,h)}catch{}if(k==='after'){p.setFontSize(6.5);p.setTextColor(255);p.setFillColor(47,111,58);p.rect(cx,x.cell.y+1.6+h-3.4,9,3.4,'F');p.text('After',cx+1,x.cell.y+1.6+h-0.9)}cx+=w+gap}},
+  didDrawPage:x=>{if(x.pageNumber>1){p.setFontSize(8.5);p.setTextColor(90);p.text(T(P.name+'  ·  '+label).replace(/·/g,'-').slice(0,150),10,8)}}});
+ const more=r.filter(d=>(d.photos||[]).length>MAXP).length,n=p.getNumberOfPages();
+ for(let i=1;i<=n;i++){p.setPage(i);p.setFontSize(8);p.setTextColor(90);p.text(`Page ${i} of ${n}`,W-10,203,{align:'right'});if(ph&&more&&i===n)p.text(T(`Up to ${MAXP} photos are shown per defect; ${more} defect${more===1?' has':'s have'} more in the app.`),10,203)}
+ await save(filename,p.output('blob'))
 }
 async function copyNotice(){
  const r=repSet(),co=val('r-co');if(!r.length)return toast('No defects match that choice.');
- const t=`${P.name}: ${val('r-scope').toLowerCase()}${co?' for '+co:''}\n\nHi all,\n\nThese ${r.length} items are on the register as of ${fd(today())}. ${val('r-scope')==='Closed defects'?'They are closed and listed for your records.':'Please fix each one by its due date and send a photo of the finished work so we can inspect it.'}\n\n${r.map(d=>`${num(d)}${d.ref?` (client ref ${d.ref})`:''} ${d.title}\n${[d.area,d.spot].filter(Boolean).join(', ')}\n${ST[d.status]}${d.status!=='closed'&&d.due?`, due ${fd(d.due)}${late(d)?' (overdue)':''}`:''}${d.safety?'\nSafety hazard: make safe first':''}`).join('\n\n')}\n\nThanks,\n${P.manager||''}`;
+ const t=`${P.name}: ${val('r-scope').toLowerCase()}${co?' for '+co:''}\n\nHi all,\n\nThese ${r.length} items are on the register as of ${fd(today())}. ${val('r-scope')==='Closed defects'?'They are closed and listed for your records.':'Please fix each one by its due date and send a photo of the finished work so we can inspect it.'}\n\n${r.map(d=>`${num(d)}${d.ref?` (client ref ${d.ref})`:''} ${d.title}\n${[d.area,d.spot].filter(Boolean).join(', ')}\n${ST[d.status]}${d.status!=='closed'&&d.due?`, due ${fd(d.due)}${late(d)?' (overdue)':''}`:''}`).join('\n\n')}\n\nThanks,\n${P.manager||''}`;
  try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into an email.')}catch{await ask({title:'Copy this text',body:area('nt','Notice',t,'rows="10"'),ok:'Done'})}
 }
 
 /* ---------- import ---------- */
-const MAP={title:['Title',/^(title|subject|name|issue|defect|summary|item)$|short desc/i],desc:['Description',/desc|detail|comment/i],type:['Type',/type|category|trade/i],area:['Area',/area|location|zone|level/i],spot:['Exact spot or unit',/^unit|room|exact spot/i],co:['Assigned to',/assign|company|responsible|vendor/i],pri:['Priority',/priority|severity/i],due:['Due date',/due/i],status:['Status',/^status|state$/i],ref:['Client reference',/number|^no\.?$|^#$|^id$|ref/i],at:['Raised on',/creat|raised on|date (identified|initiated)|initiated|date raised/i]};
+const MAP={title:['Title',/^(title|subject|name|issue|defect|summary|item)$|short desc/i],desc:['Description',/desc|detail|comment/i],area:['Area',/area|location|zone|level/i],spot:['Exact spot or unit',/^unit|room|exact spot/i],co:['Assigned to',/assign|company|responsible|vendor/i],pri:['Priority',/priority|severity/i],due:['Due date',/due/i],status:['Status',/^status|state$/i],ref:['Client reference',/number|^no\.?$|^#$|^id$|ref/i],at:['Raised on',/creat|raised on|date (identified|initiated)|initiated|date raised/i]};
 function pdate(v){if(v instanceof Date&&!isNaN(v))return iso(new Date(v.getTime()+432e5));const s=String(v||'').trim();let m;if(m=s.match(/^(\d{4})-(\d\d)-(\d\d)/))return m[0];if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/)){const y=m[3].length<3?'20'+m[3]:m[3];return +m[2]<=12&&+m[1]<=31?`${y}-${pad(m[2])}-${pad(m[1])}`:''}m=s&&/[a-z]{3}/i.test(s)&&new Date(s);return m&&!isNaN(m)?iso(m):''}
 async function importList(){
  const[f]=await choose('.csv,.xlsx,.xls,text/csv',false);if(!f)return;toast('Reading '+f.name);
@@ -453,21 +471,21 @@ async function importList(){
  if(sh.length>1){const a=await ask({title:'Which sheet?',body:sel('sh','Sheet',sh.map(x=>`${x.name} (${x.rows.length-1} rows)`),''),ok:'Next'});if(!a)return;g=sh.find(x=>`${x.name} (${x.rows.length-1} rows)`===a.sh).rows}
  let h=0,b=0;g.slice(0,12).forEach((r,i)=>{const n=r.filter(c=>Object.values(MAP).some(m=>m[1].test(String(c).trim()))).length;if(n>b){b=n;h=i}});
  const cols=(g[h]||[]).map((c,i)=>String(c).trim()||'Column '+(i+1)),rows=g.slice(h+1).filter(r=>r.some(c=>c!==''));if(!rows.length)return toast('No rows were found in that file.');
- const uniq=cols.map((c,i)=>cols.indexOf(c)===i?c:c+' ('+(i+1)+')'),used=new Set,guess={};for(const k of['title','desc','ref','at','due','status','pri','area','spot','co','type']){const nm={title:/^(title|item)$/i,desc:/^description$/i,area:/^(area|location)$/i,co:/^(company|assigned to)$/i,ref:/^number$/i}[k];let i=nm?uniq.findIndex((c,i)=>!used.has(i)&&nm.test(c)):-1;if(i<0)i=uniq.findIndex((c,i)=>!used.has(i)&&MAP[k][1].test(c));if(i>=0){used.add(i);guess[k]=uniq[i]}}
+ const uniq=cols.map((c,i)=>cols.indexOf(c)===i?c:c+' ('+(i+1)+')'),used=new Set,guess={};for(const k of['title','desc','ref','at','due','status','pri','area','spot','co']){const nm={title:/^(title|item)$/i,desc:/^description$/i,area:/^(area|location)$/i,co:/^(company|assigned to)$/i,ref:/^number$/i}[k];let i=nm?uniq.findIndex((c,i)=>!used.has(i)&&nm.test(c)):-1;if(i<0)i=uniq.findIndex((c,i)=>!used.has(i)&&MAP[k][1].test(c));if(i>=0){used.add(i);guess[k]=uniq[i]}}
  if(!guess.title&&guess.desc){guess.title=guess.desc;delete guess.desc}
- const a=await ask({title:`Import ${rows.length} defects`,text:'Match your columns. Dates are read as day, month, year. Everything comes in as a draft for you to check and issue.',body:`<div class="grid">${Object.entries(MAP).map(([k,m])=>sel('i-'+k,m[0],uniq,guess[k],'Leave out')).join('')}${inp('i-list','Punch list name',f.name.replace(/\.\w+$/,''))}</div>`,ok:'Import',check:()=>val('i-title')?'':'Choose the column that holds the title.'});if(!a)return;
+ const a=await ask({title:`Import ${rows.length} defects`,text:'Match your columns. Dates are read as day, month, year. Everything comes in as a draft for you to check and issue.',body:`<div class="grid">${Object.entries(MAP).map(([k,m])=>sel('i-'+k,m[0],uniq,guess[k],'Leave out')).join('')}</div>`,ok:'Import',check:()=>val('i-title')?'':'Choose the column that holds the title.'});if(!a)return;
  const c=(r,k)=>{const i=uniq.indexOf(a['i-'+k]);return i<0?'':r[i]},s=(r,k)=>String(c(r,k)??'').trim(),have=new Set(defs.map(d=>d.ref).filter(Boolean)),seen=rows.filter(r=>s(r,'title')),fresh=seen.filter(r=>!s(r,'ref')||!have.has(s(r,'ref')));
  if(!fresh.length)return toast('Every row is already here, matched on client reference.');
  let done=0;const ar=r=>s(r,'area').split(/\s*[\/>\\]\s*/).filter(Boolean).join(' / ').slice(0,200),cn=r=>s(r,'co').slice(0,90);
  try{
   for(const r of fresh){const pri=/high|crit|urgent|^1/i.test(s(r,'pri'))?'High':/low|minor|^3/i.test(s(r,'pri'))?'Low':'Medium',t=s(r,'title'),at=pdate(c(r,'at'));
-   await B.rpc('create_defect',{p_project:P.id,p_id:uid(),p:{title:t.slice(0,160),desc:s(r,'desc')||(t.length>160?t:''),type:s(r,'type')||types()[0],area:ar(r),spot:s(r,'spot').slice(0,200),coId:cn(r),pri,due:pdate(c(r,'due'))||dueFor(pri),ref:s(r,'ref'),src:'Client',list:a['i-list'],std:'',cost:'To be confirmed',prog:'To be confirmed',safety:false,photos:[],pin:null},p_issue:false,p_import:['From '+f.name,at&&'raised '+fd(at),s(r,'status')&&'status in file: '+s(r,'status')].filter(Boolean).join(', ')});if(++done%10===0)toast(`Imported ${done} of ${fresh.length}`)}
+   await B.rpc('create_defect',{p_project:P.id,p_id:uid(),p:{title:t.slice(0,160),desc:s(r,'desc')||(t.length>160?t:''),area:ar(r),spot:s(r,'spot').slice(0,200),coId:cn(r),pri,due:pdate(c(r,'due'))||dueFor(pri),ref:s(r,'ref'),src:'Client',photos:[],pin:null},p_issue:false,p_import:['From '+f.name,at&&'raised '+fd(at),s(r,'status')&&'status in file: '+s(r,'status')].filter(Boolean).join(', ')});if(++done%10===0)toast(`Imported ${done} of ${fresh.length}`)}
   view='register';await refresh();drawFilt();toast(`Imported ${done} drafts${seen.length-fresh.length?`. Skipped ${seen.length-fresh.length} already here`:''}`)}catch(e){await refresh().catch(()=>{});fail(e)}
 }
 
 /* ---------- actions ---------- */
 const A={
- go:b=>{view=b.dataset.v;sheetId=inspId=null;render();H.top()},
+ go:b=>{view=b.dataset.v;sheetId=inspId=null;render();H.top()},regPdf:()=>regPdf(),
  open:b=>{openId=b.dataset.id;$('dD').innerHTML='';drawDetail();show($('dD'))},
  close:()=>$('dD').close(),closeM:()=>{picking=null;$('dM').close()},
  newDefect:()=>defectForm(),edit:b=>defectForm({id:b.dataset.id}),saveDefect,saveProject,
@@ -509,8 +527,8 @@ const A={
  allPass:async()=>{const n=insp.find(i=>i.id===inspId),items=structuredClone(n.items);items.forEach(i=>i.r||='Pass');await inspSave(n,{items,status:'In progress'})},
  inspClose:async()=>{const n=insp.find(i=>i.id===inspId),u=n.items.filter(i=>!i.r).length,f=n.items.filter(i=>i.r==='Fail'&&!i.defect).length;if((u||f)&&!await ask({title:'Close this checklist?',text:[u&&`${u} items are not checked.`,f&&`${f} failed items have no defect raised.`].filter(Boolean).join(' '),ok:'Close anyway'}))return;await inspSave(n,{status:'Closed'});toast('Checklist closed')},
  inspReopen:()=>inspSave(insp.find(i=>i.id===inspId),{status:'In progress'}),
- failDefect:b=>{const n=insp.find(i=>i.id===inspId),t=n.items[+b.dataset.i];const ty={'Switchboard handover':'Switchboards','Testing and commissioning records':'Testing and commissioning','Cable containment':'Cabling and containment'}[n.name];defectForm({insp:{id:n.id,i:+b.dataset.i},pre:{title:'Failed check: '+t.t,desc:t.n,area:n.area,type:types().includes(ty)?ty:types()[0],pri:'Medium',due:dueFor('Medium'),src:'Our own inspection',list:n.name}})},
- byCo:b=>jump('co',b),byType:b=>jump('type',b),byArea:b=>jump('area',b),none(){},
+ failDefect:b=>{const n=insp.find(i=>i.id===inspId),t=n.items[+b.dataset.i];defectForm({insp:{id:n.id,i:+b.dataset.i},pre:{title:'Failed check: '+t.t,desc:[n.name,t.n].filter(Boolean).join('. '),area:n.area,pri:'Medium',due:dueFor('Medium'),src:'Our own inspection'}})},
+ byCo:b=>jump('co',b),bySrc:b=>jump('src',b),byArea:b=>jump('area',b),none(){},
  pdf,xlsx,copyNotice,import:importList
 };
 function jump(k,b){if(b.dataset.k==='Not set')return;F={...F0,[k]:b.dataset.k};view='register';drawFilt();render();H.top()}
@@ -520,7 +538,6 @@ document.addEventListener('change',async e=>{const t=e.target;try{
  if(t.id.startsWith('f-')){const k=t.id.slice(2);F[k]=t.type==='checkbox'?t.checked:t.value;max=200;drawReg()}
  else if(t.dataset.c==='pick'){t.checked?picked.add(t.dataset.id):picked.delete(t.dataset.id);drawReg()}
  else if(t.dataset.c==='inote')await inspSet(+t.dataset.i,{n:t.value.trim()});
- else if(t.id==='d-pre'){const p=PRE.find(p=>p[0]===t.value);if(p){$('d-title').value=p[0];if([...$('d-type').options].some(o=>o.value===p[1]))$('d-type').value=p[1];$('d-pri').value=p[2];$('d-due').value=dueFor(p[2])}snap()}
  else if(t.id==='d-pri'&&!form?.arg.id)$('d-due').value=dueFor(t.value)
 }catch(x){fail(x)}});
 $('q').oninput=e=>{F.q=e.target.value.trim();max=200;drawReg()};
@@ -540,7 +557,7 @@ function makeB(){
   save_project:async a=>{ctl();await put('settings',{k:'set',...a.p_data})},
   create_defect:async a=>{ctl();if(X[a.p_id])return X[a.p_id].num;const n=Math.max(0,...Object.values(X).filter(d=>d.k==='d').map(d=>d.num||0))+1;
    await put(a.p_id,{k:'d',num:n,status:a.p_issue?'work':'draft',...fields(a.p),at:new Date().toISOString(),closed:null,log:[a.p_import?ent('Imported',a.p_import):ent('Raised'),...(a.p_issue?[ent('Issued')]:[])]});return n},
-  edit_defect:async a=>{ctl();const d=await fresh(a.p_id),n=fields(a.p);if(a.p.seen!=null&&a.p.seen!==d.log.length)bad('This defect changed while you were editing. Close it, check the latest and try again.');
+  edit_defect:async a=>{ctl();const d=await fresh(a.p_id),n=fields({...d,coId:d.co,...a.p});if(a.p.seen!=null&&a.p.seen!==d.log.length)bad('This defect changed while you were editing. Close it, check the latest and try again.');
    const L={title:'title',co:'assignee',due:'due date',desc:'description',type:'type',area:'area',spot:'exact spot',pri:'priority',src:'raised by',ref:'client reference',list:'punch list',std:'standard',safety:'safety flag',cost:'cost impact',prog:'program impact',notes:'private notes',photos:'photos',pin:'drawing pin'},ch=Object.keys(L).filter(k=>JSON.stringify(d[k]||'')!==JSON.stringify(n[k]||''));
    if(ch.length)await put(a.p_id,{...d,...n,log:[...d.log,ent('Edited','Changed '+ch.map(k=>L[k]+(['co','pri'].includes(k)?' to '+n[k]:k==='due'?' to '+fd(n.due):'')).join(', '))]})},
   move_defect:async a=>{const d=await fresh(a.p_id),m=MOVES[d.status].find(m=>m[1]===a.p_to);if(d.status!==a.p_from||!m)bad('Someone else has just updated this defect. Check it and try again.');if(!m[3].includes(H.role()))bad('Your access does not allow that step.');if(m[2].req&&!a.p_note)bad('Add a reason.');
