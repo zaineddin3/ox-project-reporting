@@ -1,7 +1,7 @@
 // Sign In and Out — offline support
 // App files: network first (so updates arrive), falling back to the saved copy when offline or slow.
 // Face-recognition and sync libraries: saved once and reused (their versioned web addresses never change).
-const CACHE = 'signinout-v11';
+const CACHE = 'signinout-v12';
 const LIB_CACHE = 'signinout-libs-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const FA = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';

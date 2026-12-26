@@ -9815,6 +9815,7 @@ function prestartHtml(date){const ro=roView('site');const d=preGet(date);const p
   const onSite=(()=>{try{const mon=tsMonday(date);const i=WK_DAYS.findIndex((_,k)=>isoAddDays(mon,k)===date);return i<0?[]:qrPeople(mon).filter(x=>x.days&&x.days[i]&&x.days[i].first).map(x=>x.name)}catch(e){return []}})();
   const signedK=new Set(S2.map(x=>wkKey(x.name)));const notYet=onSite.filter(n=>!signedK.has(wkKey(n)));
   const pend=prePending(date,d,S2);const listedK=new Set([...signedK,...pend.map(x=>wkKey(x.name))]);const toPull=preSignedIn(date).filter(x=>!listedK.has(wkKey(x.name)));
+  if(sgFace()&&!faceSite())faceSites();
   const fUse=sgFace(),fLinked=!!faceSite(),fPull=toPull.filter(x=>(x.from||[]).includes('gate tablet'));
   const fBtn=ro||!fUse?'':`<button class="btn${fPull.length?' primary':''}" data-act="pre-pullface" data-d="${esc(date)}"${fLinked?'':' disabled'} title="${esc(!fLinked?'Link this job to the face tablet’s site under Sign-in first':fPull.length?fPull.map(x=>x.name).join(', '):'Everyone who signed in at the face tablet is on the list')}">📷 Bring in face sign-ins (${fPull.length})</button>`;
   const fMsg=UI.preFace&&UI.preFace.date===date&&UI.preFace.pid===PID?`<p class="hint" role="status">${esc(UI.preFace.t)}</p>`:'';
@@ -9919,6 +9920,8 @@ function preFill(d,p){if(!p)return;for(const k of ['addr','company','supervisor'
    (S.info.face = {site, name}; the site record carries the job too, so people in the job's package can read its sign-ins and no
    others). The tablet's sign-ins for that site are read a week at a time and counted exactly like QR sign-ins. */
 const SIO_URL='https://zaineddin3.github.io/ox-project-reporting/sign-in-out/';
+const sioJobName=()=>[S.info.job,PROJ[PID]?.name||S.info.name].filter(Boolean).join(' ').trim()||'This job';
+const sioHref=()=>`${SIO_URL}?back=${encodeURIComponent(location.origin+location.pathname+'#site')}&job=${encodeURIComponent(PID)}&jobname=${encodeURIComponent(sioJobName())}&addr=${encodeURIComponent(S.info.siteAddr||'')}`;
 const sgMode=()=>{const m=S.info&&S.info.signin;return m==='face'||m==='both'?m:'qr'};
 /* a project controller locks how workers sign in on a job with a password: while it's locked nobody can change it, until someone
    with the password unlocks it. The password is kept only as a salted PBKDF2 hash. If it's forgotten, an admin can remove the lock. */
@@ -9959,7 +9962,7 @@ async function sioSelect(kind,where){/* the tablet's records, through the websit
   const r=await q.limit(5000);if(r.error)throw r.error;return r.data||[]}
 const sioOff=e=>/sio_records|42P01|does not exist|PGRST20|schema cache|relation/i.test(String(e&&(e.message||e.code)||e));
 function faceSites(){if(!qrCan())return null;if(!FACE.sitesBusy&&(!FACE.sites||Date.now()-FACE.sitesAt>60000)){FACE.sitesBusy=true;
-    sioSelect('site',[]).then(r=>{FACE.sites=(r||[]).map(x=>({id:x.id,name:(x.data&&x.data.name)||'Site',project:x.data&&x.data.project||'',job:x.data&&x.data.job||'',addr:x.data&&x.data.address||''})).sort((a,b)=>a.name.localeCompare(b.name));FACE.sitesErr=''},
+    sioSelect('site',[]).then(r=>{FACE.sites=(r||[]).map(x=>({id:x.id,name:(x.data&&x.data.name)||'Site',project:x.data&&x.data.project||'',job:x.data&&x.data.job||'',addr:x.data&&x.data.address||''})).sort((a,b)=>a.name.localeCompare(b.name));FACE.sitesErr='';faceAutoLink()},
       e=>{FACE.sites=FACE.sites||[];FACE.sitesErr=sioOff(e)?'off':String(e&&e.message||e)}).finally(()=>{FACE.sitesBusy=false;FACE.sitesAt=Date.now();qrRender()})}
   return FACE.sites}
 function faceWeek(mon){if(FACE.pid!==PID){FACE.pid=PID;FACE.W={}}const f=faceSite();if(!f||!qrCan())return {rows:[],at:Date.now()};const key=f.site+'|'+mon;const w=FACE.W[key];
@@ -9972,6 +9975,8 @@ async function faceLoad(mon,site){const pid=PID;const key=site+'|'+mon;const w=F
     const sig=rows.map(x=>x.id).join(',');const ch=sig!==w.sig||!!w.err;Object.assign(w,{rows,sig,err:'',busy:false,at:Date.now()});if(ch)qrRender()}
   catch(e){const was=w.err;w.err=sioOff(e)?'off':String(e&&(e.message||e.code)||e);w.busy=false;w.at=Date.now();if(was!==w.err)qrRender()}}
 /* link this job to one of the tablet's sites (and unlink any other site that pointed at it) */
+function faceAutoLink(){const L=FACE.sites||[];const f=faceSite();const mine=L.find(x=>x.project===PID);if(!sgFace()||roView('site'))return;
+  if(mine&&(!f||!L.some(x=>x.id===f.site&&x.project===PID))&&(!f||f.site!==mine.id)){S.info.face={site:mine.id,name:mine.name};persist('project/info');FACE.W={};UI.qrMsg=`Linked to the tablet’s site “${mine.name}”, set up for this job in Sign In and Out.`}}
 async function faceLink(siteId){const L=FACE.sites||[];const x=L.find(s=>s.id===siteId);const job=[S.info.job,PROJ[PID]?.name||S.info.name].filter(Boolean).join(' ');
   try{const sb=window.__sb;if(window.__mcpMode||!sb)throw new Error('Link the tablet from the website or desktop app.');
     const cur=await sb.from('sio_records').select('id,data').eq('kind','site').eq('deleted',false);if(cur.error)throw cur.error;
@@ -10007,10 +10012,10 @@ function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();con
       ${L?`<p class="hint" style="margin:6px 0 0">Locked${L.at?' on '+esc(new Date(L.at).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})):''}: ${L.hash?'it can only be changed by unlocking it with the password.':'unlock it to change it.'}</p>`:ctl||ro?'':'<p class="hint" style="margin:6px 0 0">A project controller can lock this choice with a password.</p>'}`})()}</div>`;
   const sites=fOn?faceSites():null;const fErr=fOn&&(FACE.sitesErr==='off'||wf.err==='off')?'off':fOn?(wf.err||''):'';
   const faceCard=!fOn?'':`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>Face sign-in at the gate</h3><p class="hint">A tablet at the site entry runs <b>Sign In and Out</b>. Each worker is registered on it once (after agreeing to it; only face measurements are kept, no photo), then signs in and out by looking at it.</p></div>
-    <div class="toolbar"><a class="btn" data-sio href="${SIO_URL}?back=${encodeURIComponent(location.origin+location.pathname+'#site')}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
+    <div class="toolbar"><a class="btn" data-sio href="${sioHref()}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
     ${fErr==='off'?'<p class="banner warn">The sign-in tablet isn’t set up on the server yet, so its sign-ins can’t be shown here.</p>':fErr?`<p class="banner warn">Couldn’t read the tablet’s sign-ins: ${esc(fErr)}</p>`:''}
     ${fs?`<p style="margin:0 0 8px">Linked to the tablet’s site <b>${esc(fs.name)}</b>.${ro?'':` <button class="btn ghost" data-act="fc-unlink">Unlink</button>`}</p>`:`<p class="hint" style="margin:0 0 8px"><b>Not linked to a tablet yet.</b></p>`}
-    ${ro||!qrCan()?'':sites&&sites.length?`<div class="toolbar"><label class="hint" for="fc_site">${fs?'Change to':'The tablet’s site for this job'}</label><select class="f" id="fc_site" data-fcsite style="min-width:220px"><option value="">Choose a site…</option>${sites.map(x=>`<option value="${esc(x.id)}"${fs&&fs.site===x.id?' selected':''}>${esc(x.name)}${x.project&&x.project!==PID?' (linked to '+esc(x.job||'another job')+')':''}</option>`).join('')}</select></div>`:sites?`<ol class="hint fc-steps"><li>On the tablet, open <b>Sign In and Out</b> (button above) and add it to the home screen.</li><li>In its Admin (🔒), add this job’s site under <b>Sites</b> and connect <b>Settings → Sync</b> with an Oxford team email.</li><li>Come back here and choose that site.</li></ol>`:'<p class="hint">Reading the tablet’s sites…</p>'}</div>`;const di=WK_DAYS.findIndex((_,i)=>isoAddDays(mon,i)===date);
+    ${ro||!qrCan()?'':sites&&sites.length?`<div class="toolbar"><label class="hint" for="fc_site">${fs?'Change to':'The tablet’s site for this job'}</label><select class="f" id="fc_site" data-fcsite style="min-width:220px"><option value="">Choose a site…</option>${sites.map(x=>`<option value="${esc(x.id)}"${fs&&fs.site===x.id?' selected':''}>${esc(x.name)}${x.project&&x.project!==PID?' (linked to '+esc(x.job||'another job')+')':''}</option>`).join('')}</select></div>${fs?'':'<p class="hint">Or open Sign In and Out from here: in its Admin (🔒) → <b>Settings → Sites</b>, tap <b>Add a site for this job</b> and this job links by itself.</p>'}`:sites?`<ol class="hint fc-steps"><li>On the tablet or phone at the gate, tap <b>Open Sign In and Out</b> above. Where you’re signed in here, it connects with your sign-in; anywhere else, connect it once in its Admin (🔒) → <b>Settings → Sync</b>.</li><li>In its Admin (🔒) → <b>Settings → Sites</b>, tap <b>Add a site for this job</b> (or <b>Use for this job</b> on a site it has).</li><li>That links this job by itself: sign-ins there show here and in the prestart’s crew sign-on.</li></ol>`:'<p class="hint">Reading the tablet’s sites…</p>'}</div>`;const di=WK_DAYS.findIndex((_,i)=>isoAddDays(mon,i)===date);
   /* the code maker loads once; if it can't (no signal), it waits half a minute before trying again rather than redrawing the page in a loop */
   if(q&&qOn&&!window.qrcode&&!(QR.libErr&&Date.now()-QR.libErr<30000))qrLib().then(qrRender,()=>{QR.libErr=Date.now();UI.qrMsg='The QR code maker didn’t load. Check your connection and reload.';qrRender()});
   const msg=UI.qrMsg?`<p class="banner">${esc(UI.qrMsg)}</p>`:'';

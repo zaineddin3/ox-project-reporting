@@ -134,6 +134,10 @@
   .grow{flex:1;min-width:120px}
   .name{font-weight:600}
   .sub{font-size:13px;color:var(--muted)}
+  .jobBox{border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;padding:10px 12px;margin:4px 0 12px}.jobBox.ok{border-color:#bbf7d0;background:#f0fdf4}
+  .jobBox b{display:block;margin-bottom:2px}.jobBox .row{margin-top:8px}
+  #jobSetup{background:#1e3a8a;color:#dbeafe;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
+  #jobSetup button{border:0;background:#fff;color:#1e3a8a;border-radius:99px;padding:8px 14px;font-weight:600;font-size:14px}
   .sloc{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:10px 12px;margin:10px 0 4px}
   .sloc b{display:block;font-size:13px;color:#166534;margin-bottom:2px}.sloc .sub a{color:var(--accent)}
   details.sOther{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
@@ -184,6 +188,7 @@
     <button class="adminBtn" id="adminBtn" aria-label="Admin">🔒 Admin</button>
     <button class="adminBtn" id="backBtn" aria-label="Back to the project (needs an admin PIN)" hidden>↩ Project</button>
   </div>
+  <div id="jobSetup" hidden><span id="jobSetupT"></span><button id="jobSetupBtn">Set up</button></div>
   <div id="stage">
     <div id="camHome">
       <video id="video" autoplay muted playsinline></video>
@@ -413,6 +418,7 @@
         </div>
         <div class="card" style="grid-column:1/-1">
           <h2>Sites</h2>
+          <div class="jobBox" id="jobBox" hidden></div>
           <ul class="list" id="siteList"></ul>
           <h3 id="siteFormTitle">Add a site</h3>
           <label for="sAddr">Site address</label>
@@ -1093,6 +1099,32 @@
   $('#pwCancel').addEventListener('click', () => { $('#pwModal').hidden = true; });
   $('#pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') pwSubmit(); if (e.key === 'Escape') $('#pwModal').hidden = true; });
   $('#adminBtn').addEventListener('click', () => openPin(users.length ? 'enter' : 'new', showAdmin));
+  // the job Sign In and Out was opened from (Oxford Project Reporting adds ?job=…&jobname=…&addr=…)
+  const JOB = (() => { try {
+      const q = new URLSearchParams(location.search); let j = q.get('job') ? { id: q.get('job'), name: (q.get('jobname') || '').slice(0, 120), addr: (q.get('addr') || '').slice(0, 300) } : JSON.parse(sessionStorage.getItem('sio_job') || 'null');
+      if (!j || !/^[A-Za-z0-9_-]{1,40}$/.test(j.id || '')) return null; j.name = String(j.name || '').trim() || 'This job'; j.addr = String(j.addr || '').trim();
+      sessionStorage.setItem('sio_job', JSON.stringify(j)); return j;
+    } catch { return null; } })();
+  let addForJob = false;
+  const jobSite = () => JOB ? (settings.sites || []).find(x => x.project === JOB.id) || null : null;
+  // link one site to the job (and no other site to it); this device then signs people in for that site
+  function linkJob(siteId) {
+    if (!JOB) return; (settings.sites || []).forEach(x => { if (x.id === siteId) { x.project = JOB.id; x.job = JOB.name; } else if (x.project === JOB.id) { x.project = ''; x.job = ''; } });
+    settings.kioskSite = siteId; saveSettings(); renderSites(); renderLocChip(); renderJob(); const x = siteById(siteId); toast(`${x ? x.name : 'The site'} is now ${JOB.name}’s site`);
+  }
+  function renderJob() {
+    if (!JOB) return; const x = jobSite();
+    // opened from the job and its site is known: this device signs people in there
+    if (x && settings.kioskSite !== x.id) { settings.kioskSite = x.id; saveSettings(); renderLocChip(); }
+    $('#jobSetup').hidden = !!x; $('#jobSetupT').textContent = `Not set up for ${JOB.name} yet: sign-ins won’t show in its crew sign-on.`;
+    const box = $('#jobBox'); box.hidden = false; box.className = 'jobBox' + (x ? ' ok' : '');
+    box.innerHTML = x ? `<b>✓ Linked to ${esc(JOB.name)}</b><span class="sub">Sign-ins on this device go to the site “${esc(x.name)}” and show in the job’s crew sign-on.</span>`
+      : `<b>Link a site to ${esc(JOB.name)}</b><span class="sub">So sign-ins here show in the job’s crew sign-on. Add a site for it, or tap “Use for this job” on one below.</span><div class="row"><button class="btn primary" id="jobAdd">Add a site for this job</button></div>`;
+    const a = $('#jobAdd'); if (a) a.onclick = () => {
+      clearSiteForm(); addForJob = true; $('#siteFormTitle').textContent = `Add ${JOB.name}’s site`; $('#sName').value = JOB.name; $('#sAddr').value = JOB.addr;
+      $('#sAddr').scrollIntoView({ block: 'center' }); if (JOB.addr) $('#sFind').click(); else $('#sAddr').focus(); };
+  }
+  $('#jobSetupBtn').addEventListener('click', () => openPin(users.length ? 'enter' : 'new', () => { tab = 'settings'; showAdmin(); setTimeout(() => { const b = $('#jobAdd') || $('#jobBox'); b && b.scrollIntoView({ block: 'center' }); }, 60); }));
   const BACK = (() => { try {
       const q = new URLSearchParams(location.search).get('back'); const v = q || sessionStorage.getItem('sio_back') || ''; if (!v) return '';
       const u = new URL(v, location.href), here = new URL('./', location.href).pathname;
@@ -1471,14 +1503,15 @@
     sel.value = siteById(settings.kioskSite) ? settings.kioskSite : 'auto';
     const counts = {}; log.forEach(e => { if (e.siteId) counts[e.siteId] = (counts[e.siteId] || 0) + 1; });
     $('#siteList').innerHTML = settings.sites.length ? settings.sites.map(x => `<li>
-      <div class="grow"><div class="name">${esc(x.name)}${settings.kioskSite === x.id ? ' <span class="pill in">This kiosk</span>' : ''}</div>
+      <div class="grow"><div class="name">${esc(x.name)}${settings.kioskSite === x.id ? ' <span class="pill in">This kiosk</span>' : ''}${x.project && x.job && x.job !== x.name ? ` <span class="pill role">${esc(x.job)}</span>` : ''}</div>
       ${x.address ? `<div class="sub">${esc(x.address)}</div>` : ''}
       <div class="sub">${x.lat.toFixed(5)}, ${x.lng.toFixed(5)} · radius ${x.radius} m · ${counts[x.id] || 0} events</div></div>
       <a class="btn small" href="${mapUrl(x)}" target="_blank" rel="noopener" style="text-decoration:none">Map</a>
+      ${JOB && x.project !== JOB.id ? `<button class="btn small" data-sact="job" data-id="${x.id}">Use for this job</button>` : ''}
       <button class="btn small" data-sact="edit" data-id="${x.id}">Edit</button>
       <button class="btn small" data-sact="delete" data-id="${x.id}">Delete</button></li>`).join('') : '<li class="empty">No sites yet — add your first site below</li>';
   }
-  function clearSiteForm() { editingSite = null; locSrc = ''; $('#sOther').open = false; $('#sLoc').hidden = true; $('#sAddr').value = ''; $('#sResults').innerHTML = ''; $('#sName').value = ''; $('#sRadius').value = 200; $('#sLat').value = ''; $('#sLng').value = ''; $('#sInfo').textContent = ''; $('#siteFormTitle').textContent = 'Add a site'; $('#sSave').textContent = 'Add site'; }
+  function clearSiteForm() { editingSite = null; addForJob = false; locSrc = ''; $('#sOther').open = false; $('#sLoc').hidden = true; $('#sAddr').value = ''; $('#sResults').innerHTML = ''; $('#sName').value = ''; $('#sRadius').value = 200; $('#sLat').value = ''; $('#sLng').value = ''; $('#sInfo').textContent = ''; $('#siteFormTitle').textContent = 'Add a site'; $('#sSave').textContent = 'Add site'; }
   $('#kioskSiteSel').addEventListener('change', e => { settings.kioskSite = e.target.value; saveSettings(); renderSites(); renderLocChip(); toast(e.target.value === 'auto' ? 'Kiosk will use the nearest site' : `Kiosk set to ${siteById(e.target.value).name}`); });
   $('#sHere').addEventListener('click', () => {
     if (!('geolocation' in navigator)) { toast('Location not supported'); return; }
@@ -1535,12 +1568,13 @@
       Object.assign(siteById(editingSite), { name, lat, lng, radius, address: $('#sAddr').value.trim() });
       log.forEach(e => { if (e.siteId === editingSite) e.siteName = name; }); saveLog();
       toast(`${name} updated`);
-    } else { settings.sites.push({ id: 's' + uid(), name, lat, lng, radius, address: $('#sAddr').value.trim() }); toast(`${name} added`); }
-    saveSettings(); clearSiteForm(); renderSites(); renderLocChip(); startLocation();
+    } else { const id = 's' + uid(); settings.sites.push({ id, name, lat, lng, radius, address: $('#sAddr').value.trim() }); toast(`${name} added`); if (addForJob && JOB) { saveSettings(); linkJob(id); } }
+    saveSettings(); clearSiteForm(); renderSites(); renderLocChip(); startLocation(); renderJob();
   });
   $('#siteList').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !can('settings')) return;
     const x = siteById(b.dataset.id); if (!x) return;
+    if (b.dataset.sact === 'job') { linkJob(x.id); return; }
     if (b.dataset.sact === 'edit') {
       editingSite = x.id; $('#sAddr').value = x.address || ''; $('#sResults').innerHTML = ''; $('#sName').value = x.name; $('#sRadius').value = x.radius; $('#sLat').value = x.lat; $('#sLng').value = x.lng;
       locSrc = 'saved'; $('#sOther').open = false; renderLoc(); $('#sInfo').textContent = '';
@@ -1582,6 +1616,8 @@
   // Every change is saved on the device first (so it works offline) and queued in an "outbox".
   // When online and connected, the outbox is uploaded, then changes from other devices are downloaded.
   const SB_URL = 'https://pcwhvtpfaszllauhbchp.supabase.co', SB_KEY = 'sb_publishable_SFzyuMEhTpfPynAxt_Jtgw_tOezgQlz';
+  const PR_KEY = 'sb-pcwhvtpfaszllauhbchp-auth-token'; // Oxford Project Reporting's sign-in on this website
+  let shared = false;
   let sb = null, sbUser = null, syncing = false, syncErr = '', lastSyncAt = store.get('sio_lastSync', 0), syncTimer = null;
   let outbox = store.get('sio_outbox', {});               // "kind|id" -> change stamp
   // prestart sign-ons made on this tablet (kept 30 days here; uploaded like sign-ins, never changed)
@@ -1676,7 +1712,7 @@
         saveUsers();
         if (currentUser) { const me = users.find(u => u.id === currentUser.id); if (!me) { toast('Your user was removed on another device'); showKiosk(); } else currentUser = me; }
       }
-      if (changed.site || changed.settings) { saveSettings(); renderLocChip(); }
+      if (changed.site || changed.settings) { saveSettings(); renderLocChip(); try { renderJob(); } catch {} }
     } finally { applyingRemote = false; }
     if (view === 'admin' && currentUser) { // refresh in place, without jumping tabs or scrolling
       $$('#nav button').forEach(b => b.hidden = !TAB_ALLOWED[b.dataset.tab]());
@@ -1700,7 +1736,7 @@
     if (!window.supabase) { st.innerHTML = '<b>Sync isn\'t available yet</b> — open the app once with internet so it can download what it needs.'; return; }
     if (!sbUser) { st.innerHTML = '<b>Not connected.</b> This device keeps everything to itself until it is connected.'; return; }
     const when = lastSyncAt ? fmtStamp(lastSyncAt) : 'not yet';
-    st.innerHTML = `<b>Connected</b> as ${esc(sbUser.email || '')} · last synced ${esc(when)}` +
+    st.innerHTML = `<b>Connected</b> as ${esc(sbUser.email || '')}${shared ? ' (your Oxford Project Reporting sign-in on this device)' : ''} · last synced ${esc(when)}` +
       `<br>${n ? `<b>${n}</b> change${n === 1 ? '' : 's'} waiting to upload` : 'Nothing waiting to upload'}${online ? '' : ' · <b>offline</b> — changes are saved and will sync when the internet is back'}` +
       (syncErr ? `<br><span style="color:#b91c1c">Last sync failed: ${esc(syncErr)}</span>` : '');
   }
@@ -1714,9 +1750,17 @@
     snapSettings();
     $('#deviceName').value = settings.deviceName || '';
     if (!window.supabase?.createClient) { renderSyncStatus(); return; }
-    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'sio-auth' } });
+    let own = false, pr = false; try { own = !!localStorage.getItem('sio-auth'); pr = !!localStorage.getItem(PR_KEY); } catch {}
+    shared = !own && pr && !store.get('sio_noshare', false);
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: shared ? PR_KEY : 'sio-auth' } });
     sb.auth.onAuthStateChange((ev, session) => { sbUser = session?.user || null; renderSyncStatus(); });
-    sb.auth.getSession().then(({ data }) => { sbUser = data?.session?.user || null; renderSyncStatus(); if (sbUser) scheduleSync(800); });
+    sb.auth.getSession().then(async ({ data }) => { sbUser = data?.session?.user || null; renderSyncStatus();
+      if (sbUser && shared) {
+        const { data: ok, error } = await sb.rpc('is_team');
+        if (error || ok !== true) { sbUser = null; shared = false; sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'sio-auth' } }); renderSyncStatus(); return; }
+        if (!store.get('sio_uploaded_' + deviceId, false)) { markAll(); store.set('sio_uploaded_' + deviceId, true); }
+      }
+      if (sbUser) scheduleSync(800); });
     setInterval(() => { if (sbUser && !syncing) syncNow(); }, 30000);
     window.addEventListener('online', () => { renderSyncStatus(); syncTime(); scheduleSync(500); });
     window.addEventListener('offline', renderSyncStatus);
@@ -1726,6 +1770,7 @@
     if (!sb) { toast('Sync needs internet the first time the app opens'); return; }
     const email = $('#syncEmail').value.trim().toLowerCase(), pass = $('#syncPass').value;
     if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter your team email'); return; }
+    if (shared) { shared = false; sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'sio-auth' } }); sb.auth.onAuthStateChange((ev, session) => { sbUser = session?.user || null; renderSyncStatus(); }); }
     $('#syncConnect').disabled = true;
     try {
       if (pass) {
@@ -1748,6 +1793,7 @@
   $('#syncNowBtn').addEventListener('click', () => { if (!navigator.onLine) { toast('No internet — changes will sync when it is back'); return; } syncNow(); });
   $('#syncOffBtn').addEventListener('click', e => armConfirm(e.currentTarget, async () => {
     if (pendingCount()) { toast(`${pendingCount()} changes haven't uploaded yet — sync first`); return; }
+    if (shared) { store.set('sio_noshare', true); toast('This device stops using your Oxford Project Reporting sign-in'); setTimeout(() => location.reload(), 800); return; }
     await sb.auth.signOut({ scope: 'local' }); sbUser = null; renderSyncStatus(); toast('Device disconnected — its data stays on the device');
   }));
   $('#deviceName').addEventListener('change', e => { settings.deviceName = e.target.value.trim(); saveSettings(); });
@@ -1765,6 +1811,7 @@
   renderSamples(); renderLocChip();
   loadModels();
   initSync();
+  renderJob();
   try { navigator.permissions.query({ name: 'camera' }).then(r => { if (r.state === 'granted') startCamera(); }).catch(() => {}); } catch {}
   if (locationWanted()) { try { navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') startLocation(); }).catch(() => {}); } catch {} }
 })();
