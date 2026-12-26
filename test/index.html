@@ -160,6 +160,11 @@ body.inv-dragging .isec-box{outline:1px dashed var(--line)}.isec-reading{margin:
 .prename{flex:1;min-width:0;background:var(--rail);color:var(--rail-hi);border:1px solid var(--accent);border-radius:5px;padding:6px 8px;font:600 15px var(--f-display)}
 .prename:focus{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
 .rail .foot{margin-top:auto;font-size:11.5px;opacity:.7;line-height:1.4}
+.acct{display:none}
+#acctMenu{position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 58px);right:max(10px,env(safe-area-inset-right,0px));width:min(290px,calc(100vw - 20px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:8px}
+#acctMenu .am-who{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}#acctMenu .am-who b{display:block;font-size:15px}#acctMenu .am-who span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#acctMenu button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:16px;padding:12px 10px;border-radius:8px;cursor:pointer}#acctMenu button:hover,#acctMenu button:focus-visible{background:var(--soft)}
+#acctMenu button.am-out{color:var(--bad);font-weight:600}
 main{min-width:0;padding-block:22px 60px;padding-left:max(16px,min(4vw,40px));padding-right:max(16px,env(safe-area-inset-right,0px),min(4vw,40px))}
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
 .top h1{font-family:var(--f-display);font-weight:700;font-size:30px;line-height:1.05;margin:0;text-wrap:balance}
@@ -1016,6 +1021,7 @@ tr.sel td{background:var(--accent-soft)}
   .rail{position:sticky;top:env(safe-area-inset-top,0px);height:auto;z-index:20;flex-direction:row;align-items:center;padding-block:10px;padding-right:max(16px,env(safe-area-inset-right,0px));overflow-x:auto;gap:14px}
   body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--rail)}
   .brand .t,.brand .s,.rail .foot{display:none}
+  .acct{display:flex;flex:none;align-items:center;justify-content:center;position:sticky;z-index:3;right:0;margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid color-mix(in srgb,var(--rail-ink) 45%,transparent);background:var(--rail);color:var(--rail-hi);font:600 14px var(--f-display);cursor:pointer;box-shadow:-14px 0 12px -4px var(--rail),30px 0 0 8px var(--rail)}
   .brand.brand-wide{flex-direction:row}.brand.brand-wide .mark.mark-logo img{max-height:36px;max-width:120px}
   .brand .mark{width:32px;height:32px;font-size:13px}
   .nav{flex-direction:row;gap:4px}
@@ -13457,6 +13463,19 @@ function makeSbAssets(sb){return {
 const browserDownloads={async save({filename,data}){const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return {status:'saved'}}};
 function loginCard(inner){const el=document.createElement('div');el.className='login';el.innerHTML=`<form class="login-card" novalidate><div class="brand${brandWide()?' brand-wide':''}">${brandImg()}<div><div class="t">Project Reporting</div><div class="s">${esc(brandSub())}</div></div></div>${inner}</form>`;document.body.appendChild(el);return el}
 const setpwRedirect=()=>/^https?:$/.test(location.protocol)?location.origin+location.pathname+'?setpw=1':undefined;
+/* phones: the side menu becomes a bar along the top and its foot (Change password, Sign out) is hidden, so an account button
+   stays at the right end of the bar and opens them */
+function acctSetup(email){const rail=document.querySelector('aside.rail');if(!rail||document.getElementById('acctBtn'))return;
+  const me=window.__me||{},nm=(me.name||'').trim(),ini=(nm?nm.split(/\s+/).slice(0,2).map(w=>w[0]):[email[0]||'?']).join('').toUpperCase();
+  const b=document.createElement('button');b.type='button';b.className='acct';b.id='acctBtn';b.textContent=ini;b.setAttribute('aria-label','Your account: '+(nm||email));b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');rail.appendChild(b);
+  const close=()=>{const m=document.getElementById('acctMenu');if(m)m.remove();b.setAttribute('aria-expanded','false')};
+  b.onclick=e=>{e.stopPropagation();if(document.getElementById('acctMenu'))return close();
+    const m=document.createElement('div');m.id='acctMenu';m.setAttribute('role','menu');
+    m.innerHTML=`<div class="am-who">${nm?`<b>${esc(nm)}</b>`:''}<span>${esc(email)}</span></div><button type="button" role="menuitem" data-am="chpw">Change password</button>${window.oxDesktop?'<button type="button" role="menuitem" data-am="oxsettings">Connection settings</button>':''}<button type="button" role="menuitem" class="am-out" data-am="signout">Sign out</button>`;
+    m.onclick=ev=>{const x=ev.target.closest('[data-am]');if(!x)return;close();const t=document.getElementById(x.dataset.am);if(t)t.click()};
+    document.body.appendChild(m);m.style.top=Math.round(b.getBoundingClientRect().bottom+10)+'px';b.setAttribute('aria-expanded','true');m.querySelector('button').focus()};
+  document.addEventListener('click',e=>{const m=document.getElementById('acctMenu');if(m&&!m.contains(e.target)&&e.target!==b)close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('acctMenu')){close();b.focus()}})}
 function loginScreen(sb,msg){
   const el=loginCard(`<h2 id="lg-title">Sign in</h2><p class="hint" id="lg-help">Sign in with your work email and password.</p>
     <div id="lg-em"><label for="loginemail">Email</label><input class="f" id="loginemail" type="email" required autocomplete="username" placeholder="name@oxfordgroup.com.au"></div>
@@ -13902,7 +13921,7 @@ async function hostedBoot(startStore,offline){
   if(!meRow){noAccess(sb,myEmail);setSave('local');document.getElementById('savepill').textContent='No access';return}
   window.__me=meRow;brandLoad();padmLoad();defAppLoad();orgLoad();
   document.getElementById('whoami').innerHTML=`<div class="who">${esc(session.user.email||'')}<button class="addproj" id="chpw" type="button">Change password</button><button class="addproj" id="signout" type="button">Sign out</button>${window.oxDesktop?'<button class="addproj" id="oxsettings" type="button">Connection settings</button>':''}</div>`;
-  document.getElementById('signout').onclick=async()=>{if(OFF.n&&!confirm(OFF.n+' change'+(OFF.n===1?' has':'s have')+' not uploaded yet because you are offline. Sign out anyway and lose '+(OFF.n===1?'it':'them')+'?'))return;await offClearUser();try{localStorage.removeItem('ox_me_'+myEmail)}catch(e){}sb.auth.signOut()};document.getElementById('chpw').onclick=()=>passwordScreen(sb,{change:true});
+  document.getElementById('signout').onclick=async()=>{if(OFF.n&&!confirm(OFF.n+' change'+(OFF.n===1?' has':'s have')+' not uploaded yet because you are offline. Sign out anyway and lose '+(OFF.n===1?'it':'them')+'?'))return;await offClearUser();try{localStorage.removeItem('ox_me_'+myEmail)}catch(e){}sb.auth.signOut()};document.getElementById('chpw').onclick=()=>passwordScreen(sb,{change:true});acctSetup(session.user.email||'');
   let wantPw=false;try{wantPw=sessionStorage.getItem('ox_setpw')==='1'}catch(e){}
   if(wantPw||/[?&]setpw=1/.test(location.search)||!(session.user.user_metadata&&session.user.user_metadata.pw_set))passwordScreen(sb);if(window.oxDesktop)document.getElementById('oxsettings').onclick=()=>window.oxDesktop.openSettings();
   assets=makeSbAssets(sb);downloads=downloads||browserDownloads;
