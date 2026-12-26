@@ -30,12 +30,16 @@
   /* ---------- KIOSK ---------- */
   #kioskView{position:fixed;inset:0;background:#0f1115;color:#fff;display:flex;flex-direction:column;
     padding:calc(var(--sat) + 10px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);gap:10px}
-  .kTop{display:flex;align-items:center;gap:10px}
+  .kTop{display:flex;align-items:center;gap:10px;min-width:0}
+  .kChips{display:flex;align-items:center;gap:8px;min-width:0}
+  .kTop .adminBtn{flex:none}
+  .kTop .chip{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #syncChip{flex:none}
   .kBrand{font-weight:700;font-size:17px;letter-spacing:-.2px}
   .kBrand span{color:#60a5fa}
-  .kClock{margin-left:auto;font-variant-numeric:tabular-nums;color:#94a3b8;font-size:14px}
+  .kClock{margin-left:auto;font-variant-numeric:tabular-nums;color:#94a3b8;font-size:14px;white-space:nowrap;flex:none}
   .adminBtn{border:1px solid #334155;background:#1e293b;color:#cbd5e1;border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap}
-  @media (max-width:520px) and (orientation:portrait){ .kBrand{display:none} .kClock{margin-left:0} #locChip{margin-left:auto} .adminBtn{padding:6px 10px} }
+  @media (max-width:520px) and (orientation:portrait){ .kBrand{display:none} .kClock{margin-left:0;margin-right:auto} .kTop{flex-wrap:wrap;row-gap:8px} .kChips{order:9;flex:1 1 100%} .adminBtn{padding:6px 10px} }
   #stage{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;background:#000}
   #camHome{position:absolute;inset:0}
   #camHome video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -72,7 +76,7 @@
     .kRight{display:flex;flex-direction:column;gap:14px;justify-content:space-between;grid-row:2/4}
     #kioskView #kInfo{display:flex}
     .kTop .kClock{display:none}
-    .kTop #locChip{margin-left:auto}
+    .kTop .kChips{margin-left:auto}
   }
   .kRight{display:flex;flex-direction:column;gap:10px}
   #kInfo{display:none;flex-direction:column;justify-content:center;flex:1;text-align:center;gap:6px}
@@ -174,8 +178,8 @@
   <div class="kTop">
     <div class="kBrand">Sign In <span>and</span> Out</div>
     <div class="kClock" id="clock"></div>
-    <div id="syncChip" class="chip none" hidden></div>
-    <div id="locChip" class="chip none">Location: off</div>
+    <div class="kChips"><div id="syncChip" class="chip none" hidden></div>
+    <div id="locChip" class="chip none">Location: off</div></div>
     <button class="adminBtn" id="indBtn" aria-label="Inductions">📋 Inductions</button>
     <button class="adminBtn" id="adminBtn" aria-label="Admin">🔒 Admin</button>
   </div>
