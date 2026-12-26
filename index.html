@@ -1222,7 +1222,8 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .boot-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:bootspin .8s linear infinite}
 @keyframes bootspin{to{transform:rotate(360deg)}}.tabs-opt.tabs-ia{border-style:dashed}
 .sg-mode{display:inline-flex;flex-wrap:wrap;gap:6px;width:fit-content;max-width:100%}.qr-card a.btn{text-decoration:none;color:inherit}.sg-src{font-size:10.5px;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--muted);font-weight:600}.fc-steps{margin:4px 0 0;padding-left:20px}.fc-steps li{margin:2px 0}
-.pre-card .pre-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.pre-card h4{margin:0 0 6px;font-size:15px}
+.pre-card .pre-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.pre-sh{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}.pre-sh h4{margin:0}.pre-sh+*{margin-top:10px}.pre-card h4{margin:0 0 6px;font-size:15px}
 .pre-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:8px}.pre-grid label{display:block}
 .pre-q{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:7px 0;border-bottom:1px dashed var(--line)}.pre-ql{flex:1 1 320px}
 .pre-yn{display:inline-flex;gap:4px}.pre-yn .seg-b{min-width:48px}.pre-yn .pre-yes.on{background:var(--ok,#2f7d4f);color:#fff;border-color:transparent}.pre-yn .pre-no.on{background:var(--neg,#b3261e);color:#fff;border-color:transparent}
@@ -9760,7 +9761,7 @@ function qrMatrix(url){const q=window.qrcode(0,'M');q.addData(url);q.make();cons
 function qrSvg(url){const M=qrMatrix(url);const n=M.length,m=3;let d='';M.forEach((row,r)=>{let c=0;while(c<n){if(!row[c]){c++;continue}let e=c;while(e<n&&row[e])e++;d+=`M${c+m} ${r+m}h${e-c}v1h-${e-c}z`;c=e}});
   return `<svg class="qr-svg" viewBox="0 0 ${n+2*m} ${n+2*m}" role="img" aria-label="QR code for this job's sign-in page" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1c2732"/></svg>`}
 /* sign-ins are read a week (Monday to Sunday) at a time and kept for a minute */
-function qrRender(){if(UI.view==='site'&&['qr','wk'].includes(UI.siteTab||'day'))render()}
+function qrRender(){if(UI.view!=='site')return;const t=UI.siteTab||'day';if(['qr','wk'].includes(t))render();else if(t==='day')scheduleRender(0)}
 function qrWeek(mon){if(QR.pid!==PID){QR.pid=PID;QR.W={}}const w=QR.W[mon];if(!qrCan())return {rows:[],err:'off',at:Date.now()};
   if(!w||(!w.busy&&Date.now()-(w.at||0)>60000))qrLoad(mon);return QR.W[mon]}
 async function qrLoad(mon){const pid=PID;const w=QR.W[mon]=Object.assign(QR.W[mon]||{rows:[]},{busy:true});
@@ -9821,6 +9822,9 @@ function prestartHtml(date){const ro=roView('site');const d=preGet(date);const p
   const onSite=(()=>{try{const mon=tsMonday(date);const i=WK_DAYS.findIndex((_,k)=>isoAddDays(mon,k)===date);return i<0?[]:qrPeople(mon).filter(x=>x.days&&x.days[i]&&x.days[i].first).map(x=>x.name)}catch(e){return []}})();
   const signedK=new Set(S2.map(x=>wkKey(x.name)));const notYet=onSite.filter(n=>!signedK.has(wkKey(n)));
   const pend=prePending(date,d,S2);const listedK=new Set([...signedK,...pend.map(x=>wkKey(x.name))]);const toPull=preSignedIn(date).filter(x=>!listedK.has(wkKey(x.name)));
+  const fUse=sgFace(),fLinked=!!faceSite(),fPull=toPull.filter(x=>(x.from||[]).includes('gate tablet'));
+  const fBtn=ro||!fUse?'':`<button class="btn${fPull.length?' primary':''}" data-act="pre-pullface" data-d="${esc(date)}"${fLinked?'':' disabled'} title="${esc(!fLinked?'Link this job to the face tablet’s site under Sign-in first':fPull.length?fPull.map(x=>x.name).join(', '):'Everyone who signed in at the face tablet is on the list')}">📷 Bring in face sign-ins (${fPull.length})</button>`;
+  const fMsg=UI.preFace&&UI.preFace.date===date&&UI.preFace.pid===PID?`<p class="hint" role="status">${esc(UI.preFace.t)}</p>`:'';
   const no=PRE_SO.some((_,i)=>(d.so||{})[i]==='no')||(d.items||[]).some(x=>x&&String(x.status||'').toLowerCase()==='no');
   const sec=(t,h)=>`<div class="pre-sec"><h4>${t}</h4>${h}</div>`;
   const hz=PRE_HZ.map(([k,l,c])=>{const v=(d.hz||{})[k]||'';return `<div class="pre-q"><div class="pre-ql">${esc(l)}</div>${preYN(date,'hz.'+k,v,ro,true)}${v==='yes'?`<div class="pre-ctl"><span class="hint">If yes:</span> ${esc(c)}${preTa(date,'hzn.'+k,(d.hzn||{})[k],ro,1,'Anything else for today (optional)',l+' controls')}</div>`:''}</div>`}).join('');
@@ -9853,11 +9857,11 @@ function prestartHtml(date){const ro=roView('site');const d=preGet(date);const p
     ${sec('Pre Start Checklist (Standing Orders)',`<table class="pre-t"><thead><tr><th>Item</th><th class="c">Result</th></tr></thead><tbody>${so}</tbody></table>${ro?'':`<button class="btn ghost" data-act="pre-allyes" data-d="${esc(date)}">All Yes</button>`}`)}
     ${sec('Other site-specific items',`${items?`<table class="pre-t"><thead><tr><th>Item</th><th class="c">Status</th><th></th></tr></thead><tbody>${items}</tbody></table>`:''}${ro?'':`<button class="btn ghost" data-act="pre-add" data-d="${esc(date)}" data-f="items">+ Add an item</button>`}
       <p class="hint" style="margin-top:8px">If you answer “No” to any of the above, don’t start work: talk to the Site Manager immediately.</p>`)}
-    ${sec(`Crew sign-on · ${S2.length} signed${pend.length?` · ${pend.length} to sign`:''}`,`${R.err==='off'?'<p class="hint">Sign-ons from phones show here once the prestart sign-on is set up on the server.</p>':''}
+    <div class="pre-sec"><div class="pre-sh"><h4>Crew sign-on · ${S2.length} signed${pend.length?` · ${pend.length} to sign`:''}</h4>${fBtn}</div>${fMsg}${fUse&&!fLinked&&!ro?'<p class="hint">To bring in face sign-ins, link this job to the face tablet’s site under Sign-in.</p>':''}${(()=>`${R.err==='off'?'<p class="hint">Sign-ons from phones show here once the prestart sign-on is set up on the server.</p>':''}
       ${crew?`<table class="pre-t pre-crew"><thead><tr><th>Name</th><th>Company</th><th>Time</th><th>Signed on</th><th>Signature</th></tr></thead><tbody>${crew}</tbody></table>`:'<p class="hint">No one has signed on yet.</p>'}
       ${(()=>{const L=notYet.filter(n=>!pend.some(x=>wkKey(x.name)===wkKey(n))&&!toPull.some(x=>wkKey(x.name)===wkKey(n)));return L.length?`<p class="hint"><b>Signed in on site but not signed on:</b> ${esc(L.join(', '))}</p>`:''})()}
       ${ro?'':`<div class="toolbar">${toPull.length?`<button class="btn primary" data-act="pre-pull" data-d="${esc(date)}" title="${esc(toPull.map(x=>x.name).join(', '))}">⬇ Pull in everyone who signed in (${toPull.length})</button>`:''}<button class="btn" data-act="pre-sign" data-d="${esc(date)}" data-v="crew"${d.ready?'':' disabled title="Mark the prestart ready first"'}>✍ Sign someone on here</button></div>
-        ${toPull.length?`<p class="hint" style="margin:4px 0 0">Signed in today (QR code, gate tablet or Dashpivot) and not on the list yet: ${esc(toPull.map(x=>x.name).join(', '))}.</p>`:''}`}`)}
+        ${toPull.length?`<p class="hint" style="margin:4px 0 0">Signed in today (QR code, gate tablet or Dashpivot) and not on the list yet: ${esc(toPull.map(x=>x.name).join(', '))}.</p>`:''}`}`)()}</div>
     ${sec('Supervisor',`<label class="pre-dec"><input type="checkbox" data-b="pre|${esc(date)}|declare"${d.declare?' checked':''}${ro?' disabled':''}> I have reviewed the scope of work, defined in the nominated SWMS / SSOW. All workers involved in performing the work task have been consulted on the risks and required controls. All workers have agreed to comply with the documented controls.</label>
       ${d.sup&&d.sup.sig?`<p><img class="pre-sig" src="${esc(d.sup.sig)}" alt="Supervisor’s signature"> <span class="hint">${esc(d.sup.name||'')} · ${esc(new Date(d.sup.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span></p>`:''}
       ${ro?'':`<button class="btn" data-act="pre-sign" data-d="${esc(date)}" data-v="sup">${d.sup&&d.sup.sig?'Sign again':'✍ Supervisor signature'}</button>`}`)}
@@ -9884,6 +9888,7 @@ function preSignBox(date,who,pid){const d=preGet(date);if(!d)return;const me=sit
 document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('site-diary-wrap'))UI.siteDiaryOpen=t.open},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="pre-"]');if(!b||UI.view!=='site'||roView('site'))return;const a=b.dataset.act,date=b.dataset.d;if(!date)return;
   if(a==='pre-sign'){preSignBox(date,b.dataset.v,b.dataset.id);return}
+  if(a==='pre-pullface'){prePullFace(date,b);return}
   undoRecord();
   if(a==='pre-new'){const [id,d]=preDoc(date);if(b.dataset.v==='copy')preFill(d,prePrev(date));persist('site/'+id);render();return}
   const [id,d]=preDoc(date);
@@ -9899,6 +9904,17 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   else if(a==='pre-unlist'){const L=d.signs||[];const i=L.findIndex(x=>x.id===b.dataset.id&&!x.sig);if(i>=0)L.splice(i,1)}
   else return;
   persist('site/'+id);render()});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-sio]');if(!a||window.__mcpMode)return;
+  const phone=(window.matchMedia&&(matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode: standalone)').matches))||navigator.standalone;if(!phone)return;
+  e.preventDefault();location.replace(a.href)});
+async function prePullFace(date,b){const f=faceSite();if(!f)return;const pid=PID;if(b){b.disabled=true;b.textContent='📷 Checking the face tablet…'}
+  try{await faceLoad(tsMonday(date),f.site)}catch(e){}
+  if(PID!==pid)return;const [id,d]=preDoc(date);d.signs=d.signs||[];const S2=preSigners(date,d);const K=new Set([...S2,...prePending(date,d,S2)].map(x=>wkKey(x.name)));const add=[];
+  for(const x of preSignedIn(date))if((x.from||[]).includes('gate tablet')&&!K.has(wkKey(x.name))){add.push({id:uid('g'),name:x.name,company:x.company||'',from:x.from,pulled:Date.now(),by:siteMe().email});K.add(wkKey(x.name))}
+  const w=(FACE.W[f.site+'|'+tsMonday(date)]||{});
+  if(add.length){undoRecord();d.signs.push(...add);persist('site/'+id)}
+  UI.preFace={date,pid,t:w.err?(w.err==='off'?'The face tablet isn’t set up on the server yet.':'Couldn’t read the face tablet: '+w.err):add.length?`Added ${add.length} from the face tablet: ${add.map(x=>x.name).join(', ')}. They sign on below.`:'No one new from the face tablet: everyone who signed in there is on the list.'};
+  render()}
 /* a new day starts from the last prestart: the work, hazards, checklist and items carry over; the sign-ons, signatures and the
    declaration don't */
 function preFill(d,p){if(!p)return;for(const k of ['addr','company','supervisor','info','location','affects','mitigate','hrcw','hrcwOther','swms','swmsN','permitsOther'])d[k]=p[k]??d[k];
@@ -9998,7 +10014,7 @@ function qrPanel(){const ro=roView('site');const q=qrDoc();const url=qrUrl();con
       ${L?`<p class="hint" style="margin:6px 0 0">Locked${L.at?' on '+esc(new Date(L.at).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})):''}: ${L.hash?'it can only be changed by unlocking it with the password.':'unlock it to change it.'}</p>`:ctl||ro?'':'<p class="hint" style="margin:6px 0 0">A project controller can lock this choice with a password.</p>'}`})()}</div>`;
   const sites=fOn?faceSites():null;const fErr=fOn&&(FACE.sitesErr==='off'||wf.err==='off')?'off':fOn?(wf.err||''):'';
   const faceCard=!fOn?'':`<div class="panel site-card qr-card"><div class="sec-head"><div><h3>Face sign-in at the gate</h3><p class="hint">A tablet at the site entry runs <b>Sign In and Out</b>. Each worker is registered on it once (after agreeing to it; only face measurements are kept, no photo), then signs in and out by looking at it.</p></div>
-    <div class="toolbar"><a class="btn" href="${SIO_URL}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
+    <div class="toolbar"><a class="btn" data-sio href="${SIO_URL}?back=${encodeURIComponent(location.origin+location.pathname+'#site')}" target="_blank" rel="noopener">Open Sign In and Out ↗</a>${fs?'<button class="btn ghost" data-act="qr-ref">↻ Refresh</button>':''}</div></div>
     ${fErr==='off'?'<p class="banner warn">The sign-in tablet isn’t set up on the server yet, so its sign-ins can’t be shown here.</p>':fErr?`<p class="banner warn">Couldn’t read the tablet’s sign-ins: ${esc(fErr)}</p>`:''}
     ${fs?`<p style="margin:0 0 8px">Linked to the tablet’s site <b>${esc(fs.name)}</b>.${ro?'':` <button class="btn ghost" data-act="fc-unlink">Unlink</button>`}</p>`:`<p class="hint" style="margin:0 0 8px"><b>Not linked to a tablet yet.</b></p>`}
     ${ro||!qrCan()?'':sites&&sites.length?`<div class="toolbar"><label class="hint" for="fc_site">${fs?'Change to':'The tablet’s site for this job'}</label><select class="f" id="fc_site" data-fcsite style="min-width:220px"><option value="">Choose a site…</option>${sites.map(x=>`<option value="${esc(x.id)}"${fs&&fs.site===x.id?' selected':''}>${esc(x.name)}${x.project&&x.project!==PID?' (linked to '+esc(x.job||'another job')+')':''}</option>`).join('')}</select></div>`:sites?`<ol class="hint fc-steps"><li>On the tablet, open <b>Sign In and Out</b> (button above) and add it to the home screen.</li><li>In its Admin (🔒), add this job’s site under <b>Sites</b> and connect <b>Settings → Sync</b> with an Oxford team email.</li><li>Come back here and choose that site.</li></ol>`:'<p class="hint">Reading the tablet’s sites…</p>'}</div>`;const di=WK_DAYS.findIndex((_,i)=>isoAddDays(mon,i)===date);

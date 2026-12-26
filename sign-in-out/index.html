@@ -22,7 +22,7 @@
     --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%}
+  html,body{margin:0;height:100%;overscroll-behavior:none}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);overscroll-behavior:none}
   [hidden]{display:none!important}
   button{font:inherit;cursor:pointer}
@@ -39,7 +39,7 @@
   .kBrand span{color:#60a5fa}
   .kClock{margin-left:auto;font-variant-numeric:tabular-nums;color:#94a3b8;font-size:14px;white-space:nowrap;flex:none}
   .adminBtn{border:1px solid #334155;background:#1e293b;color:#cbd5e1;border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap}
-  @media (max-width:520px) and (orientation:portrait){ .kBrand{display:none} .kClock{margin-left:0;margin-right:auto} .kTop{flex-wrap:wrap;row-gap:8px} .kChips{order:9;flex:1 1 100%} .adminBtn{padding:6px 10px} }
+  @media (max-width:520px) and (orientation:portrait){ .kBrand{display:none} .kClock{margin-left:0;margin-right:auto} .kTop{flex-wrap:wrap;row-gap:8px} .kChips{order:9;flex:1 1 100%} .adminBtn{padding:6px 10px} .kTop.hasBack #indBtn .bl{display:none} }
   #stage{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;background:#000}
   #camHome{position:absolute;inset:0}
   #camHome video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -180,8 +180,9 @@
     <div class="kClock" id="clock"></div>
     <div class="kChips"><div id="syncChip" class="chip none" hidden></div>
     <div id="locChip" class="chip none">Location: off</div></div>
-    <button class="adminBtn" id="indBtn" aria-label="Inductions">📋 Inductions</button>
+    <button class="adminBtn" id="indBtn" aria-label="Inductions">📋<span class="bl"> Inductions</span></button>
     <button class="adminBtn" id="adminBtn" aria-label="Admin">🔒 Admin</button>
+    <button class="adminBtn" id="backBtn" aria-label="Back to the project (needs an admin PIN)" hidden>↩ Project</button>
   </div>
   <div id="stage">
     <div id="camHome">
@@ -994,15 +995,15 @@
   let pinFails = 0, pinLockedUntil = 0;
   async function findUserByPin(pin) { for (const u of users) if (!isInd(u) && await hashPin(pin, u.salt) === u.hash) return u; return null; }
   async function findInductionUser(pw) { for (const u of users) if (isInd(u) && await hashPin(pw, u.salt) === u.hash) return u; return null; }
-  function openPin(step, onOk, forUser = null) {
-    pinState = { step, value: '', first: '', onOk, forUser };
+  function openPin(step, onOk, forUser = null, why = '') {
+    pinState = { step, value: '', first: '', onOk, forUser, why };
     renderPin(); $('#pinModal').hidden = false;
   }
   function renderPin() {
     const s = pinState;
     const setup = !s.forUser && s.step !== 'enter';
     $('#pinTitle').textContent = s.step === 'enter' ? 'Admin PIN' : s.step === 'new' ? (setup ? 'Create the owner PIN' : 'New PIN') : 'Confirm PIN';
-    $('#pinSub').textContent = s.step === 'enter' ? 'Enter your PIN to open admin' : s.step === 'new' ? (setup ? 'You will be the owner with full access. Choose 4–8 digits.' : 'Choose 4–8 digits. Keep it private.') : 'Enter the same PIN again';
+    $('#pinSub').textContent = s.step === 'enter' ? (s.why === 'leave' ? 'Enter an admin PIN to go back to the project' : 'Enter your PIN to open admin') : s.step === 'new' ? (setup ? 'You will be the owner with full access. Choose 4–8 digits.' : 'Choose 4–8 digits. Keep it private.') : 'Enter the same PIN again';
     const n = Math.max(4, s.value.length);
     $('#pinDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < s.value.length ? 'f' : ''}"></i>`).join('');
   }
@@ -1092,6 +1093,21 @@
   $('#pwCancel').addEventListener('click', () => { $('#pwModal').hidden = true; });
   $('#pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') pwSubmit(); if (e.key === 'Escape') $('#pwModal').hidden = true; });
   $('#adminBtn').addEventListener('click', () => openPin(users.length ? 'enter' : 'new', showAdmin));
+  const BACK = (() => { try {
+      const q = new URLSearchParams(location.search).get('back'); const v = q || sessionStorage.getItem('sio_back') || ''; if (!v) return '';
+      const u = new URL(v, location.href), here = new URL('./', location.href).pathname;
+      if (!/^https?:$/.test(u.protocol) || u.origin !== location.origin || u.pathname.startsWith(here)) return '';
+      sessionStorage.setItem('sio_back', u.href); return u.href;
+    } catch { return ''; } })();
+  if (BACK) { $('#backBtn').hidden = false; $('.kTop').classList.add('hasBack'); }
+  $('#backBtn').addEventListener('click', () => openPin(users.length ? 'enter' : 'new', () => { currentUser = null; location.replace(BACK); }, null, 'leave'));
+  // swiping back (or a Back button) stays on the sign-in screen: the page before it is only reached through the Project button
+  const trap = () => { try { history.pushState({ sioKiosk: 2 }, '', location.href); } catch {} };
+  try { if (!history.state || !history.state.sioKiosk) history.replaceState({ sioKiosk: 1 }, '', location.href); } catch {}
+  trap(); let trapArmed = true;
+  window.addEventListener('popstate', () => { trap(); trapArmed = false; });
+  // an entry added after a tap can't be skipped by the browser's Back, so re-arm on the next tap
+  document.addEventListener('pointerdown', () => { if (!trapArmed) { trap(); trapArmed = true; } }, true);
   $('#myPinBtn').addEventListener('click', () => currentUser && openPin('new', () => {}, currentUser.id));
   $('#exitAdmin').addEventListener('click', showKiosk);
   function showTab(t) {
