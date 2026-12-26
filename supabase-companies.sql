@@ -42,7 +42,7 @@ select 'Oxford Electrical Group',
 where not exists (select 1 from public.companies where coalesce((settings->>'home')::boolean, false));
 update public.team set company_id = (select id from public.companies where coalesce((settings->>'home')::boolean, false) order by created_at limit 1)
  where company_id is null;
-update public.team set owner = true where email in ('ahmed@oxfordgroup.com.au', 'ahmedzaineddine1991@gmail.com');
+update public.team set owner = true where email in ('zaineddin3@gmail.com', 'ahmedzaineddine1991@gmail.com');
 insert into public.company_projects (project_id, company_id)
 select distinct public.path_project(d.path), (select id from public.companies where coalesce((settings->>'home')::boolean, false) order by created_at limit 1)
   from public.docs d
