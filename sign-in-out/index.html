@@ -130,6 +130,10 @@
   .grow{flex:1;min-width:120px}
   .name{font-weight:600}
   .sub{font-size:13px;color:var(--muted)}
+  .sloc{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:10px 12px;margin:10px 0 4px}
+  .sloc b{display:block;font-size:13px;color:#166534;margin-bottom:2px}.sloc .sub a{color:var(--accent)}
+  details.sOther{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+  details.sOther>summary{cursor:pointer;color:var(--accent);font-size:14px;padding:10px 0;list-style-position:inside}
   .pill{font-size:12px;padding:3px 9px;border-radius:99px;font-weight:600;display:inline-block}
   .pill.in{background:#dcfce7;color:#166534}.pill.out{background:#ffedd5;color:#9a3412}.pill.none{background:#f1f5f9;color:#64748b}
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -412,19 +416,26 @@
             <button class="btn primary" id="sFind" style="white-space:nowrap">Find address</button>
           </div>
           <ul class="list" id="sResults"></ul>
+          <div class="sloc" id="sLoc" hidden></div>
           <div class="grid2" style="gap:10px">
             <div><label for="sName">Site name</label><input type="text" id="sName" placeholder="e.g. OX 63 Sanctuary Stage 4"></div>
             <div><label for="sRadius">Allowed radius (metres)</label><input type="number" id="sRadius" min="25" max="5000" value="200"></div>
-            <div><label for="sLat">Latitude</label><input type="text" id="sLat" inputmode="decimal" placeholder="-33.8688"></div>
-            <div><label for="sLng">Longitude</label><input type="text" id="sLng" inputmode="decimal" placeholder="151.2093"></div>
           </div>
-          <p class="note">Search the address and pick the right match. Or stand on site and tap “Use my current location”, or paste coordinates from Google Maps. Check the pin with the Map button after saving.</p>
+          <p class="note">Search the site's address and choose the right match. The site is set up at that address.</p>
           <div class="row">
-            <button class="btn" id="sHere">Use my current location</button>
             <button class="btn primary" id="sSave">Add site</button>
             <button class="btn" id="sClear">Clear</button>
             <span class="sub" id="sInfo"></span>
           </div>
+          <details class="sOther" id="sOther">
+            <summary>Other ways to set the location</summary>
+            <p class="note">Only if the address can't be found. Stand on site and use your current location, or paste coordinates from Google Maps.</p>
+            <div class="row"><button class="btn" id="sHere">Use my current location</button></div>
+            <div class="grid2" style="gap:10px;margin-top:6px">
+              <div><label for="sLat">Latitude</label><input type="text" id="sLat" inputmode="decimal" placeholder="-33.8688"></div>
+              <div><label for="sLng">Longitude</label><input type="text" id="sLng" inputmode="decimal" placeholder="151.2093"></div>
+            </div>
+          </details>
         </div>
         <div class="card">
           <h2>Admin security</h2>
@@ -1424,7 +1435,16 @@
   $('#locRequireInput').addEventListener('change', e => { settings.locRequire = e.target.checked; locChanged(); });
   $('#fenceInput').addEventListener('change', e => { settings.fence = e.target.checked; locChanged(); if (settings.fence && !settings.sites.length) toast('Now add your sites below'); });
   // ---------- sites ----------
-  let editingSite = null;
+  let editingSite = null, locSrc = '', locAcc = 0;
+  // the site's location, shown under the address: from the chosen address, from where you stood, typed coordinates, or as saved
+  function renderLoc() {
+    const lat = parseFloat($('#sLat').value), lng = parseFloat($('#sLng').value), ok = lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && $('#sLat').value.trim() !== '' && $('#sLng').value.trim() !== '';
+    const box = $('#sLoc'); if (!ok) { box.hidden = true; box.innerHTML = ''; return; }
+    const addr = $('#sAddr').value.trim();
+    const how = locSrc === 'addr' ? 'Site location: the address you chose' : locSrc === 'here' ? `Site location: where you're standing (±${locAcc} m)` : locSrc === 'saved' ? 'Site location: as saved' : 'Site location: the coordinates you entered';
+    box.innerHTML = `<b>${how}</b>${addr && locSrc !== 'coords' ? `<div>${esc(addr)}</div>` : ''}<div class="sub">${lat.toFixed(5)}, ${lng.toFixed(5)} · <a href="${mapUrl({ lat, lng })}" target="_blank" rel="noopener">Check on map</a></div>`;
+    box.hidden = false;
+  }
   function renderSites() {
     const sel = $('#kioskSiteSel');
     sel.innerHTML = '<option value="auto">Nearest site (detect by GPS)</option>' + settings.sites.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
@@ -1438,14 +1458,15 @@
       <button class="btn small" data-sact="edit" data-id="${x.id}">Edit</button>
       <button class="btn small" data-sact="delete" data-id="${x.id}">Delete</button></li>`).join('') : '<li class="empty">No sites yet — add your first site below</li>';
   }
-  function clearSiteForm() { editingSite = null; $('#sAddr').value = ''; $('#sResults').innerHTML = ''; $('#sName').value = ''; $('#sRadius').value = 200; $('#sLat').value = ''; $('#sLng').value = ''; $('#sInfo').textContent = ''; $('#siteFormTitle').textContent = 'Add a site'; $('#sSave').textContent = 'Add site'; }
+  function clearSiteForm() { editingSite = null; locSrc = ''; $('#sOther').open = false; $('#sLoc').hidden = true; $('#sAddr').value = ''; $('#sResults').innerHTML = ''; $('#sName').value = ''; $('#sRadius').value = 200; $('#sLat').value = ''; $('#sLng').value = ''; $('#sInfo').textContent = ''; $('#siteFormTitle').textContent = 'Add a site'; $('#sSave').textContent = 'Add site'; }
   $('#kioskSiteSel').addEventListener('change', e => { settings.kioskSite = e.target.value; saveSettings(); renderSites(); renderLocChip(); toast(e.target.value === 'auto' ? 'Kiosk will use the nearest site' : `Kiosk set to ${siteById(e.target.value).name}`); });
   $('#sHere').addEventListener('click', () => {
     if (!('geolocation' in navigator)) { toast('Location not supported'); return; }
     $('#sInfo').textContent = 'Getting your location…';
     navigator.geolocation.getCurrentPosition(p => {
       $('#sLat').value = p.coords.latitude.toFixed(6); $('#sLng').value = p.coords.longitude.toFixed(6);
-      $('#sInfo').textContent = `Got it (±${Math.round(p.coords.accuracy)} m)`;
+      locSrc = 'here'; locAcc = Math.round(p.coords.accuracy); renderLoc();
+      $('#sInfo').textContent = `Got it (±${locAcc} m). Check the name, then tap ${$('#sSave').textContent}`;
     }, err => { $('#sInfo').textContent = err.code === 1 ? 'Location permission blocked for this app' : 'Could not get location'; },
     { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
   });
@@ -1466,9 +1487,9 @@
     $('#sResults').innerHTML = '<li class="empty">Searching…</li>';
     try {
       geoResults = await geocode(q);
-      $('#sResults').innerHTML = geoResults.length ? geoResults.map((g, i) => `<li data-i="${i}"><div class="grow"><div class="name" style="font-weight:500">${esc(g.label)}</div><div class="sub">${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</div></div><span class="pill role">Use</span></li>`).join('')
-        : '<li class="empty">No match — try adding the suburb and state, or use your current location</li>';
-    } catch { $('#sResults').innerHTML = '<li class="empty">Address search unavailable (no internet?) — use your current location or paste coordinates</li>'; }
+      $('#sResults').innerHTML = geoResults.length ? geoResults.map((g, i) => `<li data-i="${i}"><div class="grow"><div class="name" style="font-weight:500">${esc(g.label)}</div><div class="sub">${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</div></div><span class="pill role">Choose</span></li>`).join('')
+        : '<li class="empty">No match — try adding the suburb and state. If it still can\'t be found, open “Other ways to set the location” below.</li>';
+    } catch { $('#sResults').innerHTML = '<li class="empty">Address search unavailable (no internet?) — try again, or open “Other ways to set the location” below.</li>'; }
   }
   $('#sFind').addEventListener('click', findAddress);
   $('#sAddr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findAddress(); } });
@@ -1477,14 +1498,18 @@
     const g = geoResults[+li.dataset.i];
     $('#sLat').value = g.lat.toFixed(6); $('#sLng').value = g.lng.toFixed(6); $('#sAddr').value = g.label;
     if (!$('#sName').value.trim()) $('#sName').value = g.label.split(',').slice(0, 2).join(',').trim();
-    $('#sResults').innerHTML = ''; $('#sInfo').textContent = 'Address set — check the name and radius, then save';
+    locSrc = 'addr'; $('#sOther').open = false; renderLoc();
+    $('#sResults').innerHTML = ''; $('#sInfo').textContent = `Address set. Check the name and radius, then tap ${$('#sSave').textContent}`;
   });
+  // typing a different address drops the old one's location until the new address is chosen
+  $('#sAddr').addEventListener('input', () => { if (locSrc === 'addr' || locSrc === 'saved') { $('#sLat').value = ''; $('#sLng').value = ''; locSrc = ''; renderLoc(); $('#sInfo').textContent = 'Tap Find address and choose the right match'; } });
+  ['#sLat', '#sLng'].forEach(id => $(id).addEventListener('input', () => { locSrc = 'coords'; renderLoc(); }));
   $('#sSave').addEventListener('click', () => {
     if (!can('settings')) return;
     const name = $('#sName').value.trim(), lat = parseFloat($('#sLat').value), lng = parseFloat($('#sLng').value);
     const radius = Math.max(25, Math.min(5000, parseInt($('#sRadius').value) || 200));
     if (!name) { toast('Enter a site name'); return; }
-    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) { toast('Enter a valid latitude and longitude, or use your current location'); return; }
+    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) { toast($('#sAddr').value.trim() ? 'Tap Find address and choose the right match' : 'Search the site address first'); $('#sAddr').focus(); return; }
     if (settings.sites.some(x => x.id !== editingSite && x.name.toLowerCase() === name.toLowerCase())) { toast('A site with that name already exists'); return; }
     if (editingSite) {
       Object.assign(siteById(editingSite), { name, lat, lng, radius, address: $('#sAddr').value.trim() });
@@ -1498,6 +1523,7 @@
     const x = siteById(b.dataset.id); if (!x) return;
     if (b.dataset.sact === 'edit') {
       editingSite = x.id; $('#sAddr').value = x.address || ''; $('#sResults').innerHTML = ''; $('#sName').value = x.name; $('#sRadius').value = x.radius; $('#sLat').value = x.lat; $('#sLng').value = x.lng;
+      locSrc = 'saved'; $('#sOther').open = false; renderLoc(); $('#sInfo').textContent = '';
       $('#siteFormTitle').textContent = `Edit ${x.name}`; $('#sSave').textContent = 'Save site'; $('#sName').focus();
     }
     if (b.dataset.sact === 'delete') armConfirm(b, () => {
