@@ -2589,7 +2589,7 @@ function phTake(t){if(!t||!t.files||!t.files.length)return;const fl=[...t.files]
 document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[data-phkey],input[data-sitephoto]')&&!t._phBound){t._phBound=1;t.addEventListener('change',()=>phTake(t))}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t&&t._phBound)return;if(t&&t.dataset&&(t.dataset.phkey||t.dataset.sitephoto))phTake(t)});
 function itpCell(key,f,L='ITP'){
-  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp':'application/pdf,.pdf';
+  const eid='itp_'+key.replace(/[^A-Za-z0-9_-]/g,'_');const ACC=/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)?'application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/webp'+(OFFICE_KEY.test(key)?OFFICE_ACC:''):'application/pdf,.pdf';
   if(UP[key])return `<span class="hint">Uploading…</span>`;
   const ACCM=ACC.includes('image/')?ACC:ACC+',image/jpeg,.jpg,.jpeg,image/png,.png';/* extra attachments can be PDFs or photos anywhere */
   const NM=/^ms(att|rfq)\|/.test(key);const lab=(x,d)=>NM&&x&&x.name?x.name:d;
@@ -2597,8 +2597,8 @@ function itpCell(key,f,L='ITP'){
     const ORD=assets&&/^vq\|/.test(key)&&MORE.length>0;const n=MORE.length+1;const dg=i=>ORD?` draggable="true" data-ordk="${esc(key)}" data-ordi="${i}" title="Drag to put it in another place"`:'';const gp=ORD?'<span class="att-grip" aria-hidden="true">⠿</span>':'';
     return `<div class="itp${MORE.length?' itp-multi':''}"><span class="itp-one"${dg(0)}>${gp}${lnk(f,lab(f,L+(MORE.length?' 1':'')))}${ORD?ordBtns(key,0,n,(f.name||L+' 1')):''}${assets?`<label class="btn ghost itp-act" for="${eid}" title="Replace this file">Replace</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" hidden><button class="btn ${armed?'armed':'ghost'} itp-act" data-act="del" data-kind="itpf" data-id="${esc(key)}" data-x="" aria-label="Remove ${L}${MORE.length?' 1':''}">${armed?'Confirm':'✕'}</button>`:''}</span>
       ${MORE.map((x,i)=>{const ak='itpm'+key+i;const am=UI.armed===ak;return `<span class="itp-one"${dg(i+1)}>${gp}${lnk(x,lab(x,L+' '+(i+2)))}${ORD?ordBtns(key,i+1,n,(x.name||L+' '+(i+2))):''}${assets?`<button class="btn ${am?'armed':'ghost'} itp-act" data-act="del" data-kind="itpm" data-id="${esc(key)}" data-x="${i}" aria-label="Remove ${L} ${i+2}">${am?'Confirm':'✕'}</button>`:''}</span>`}).join('')}
-      ${assets?`<label class="btn ghost itp-act itp-more" for="${eid}_m" title="Add more files (PDF or JPG / PNG). You can pick several at once.">+ Add</label><input type="file" accept="${ACCM}" id="${eid}_m" data-itpmore="${esc(key)}" multiple hidden>`:''}</div>`}
-  return assets?`<label class="btn itp-up" for="${eid}" title="${/^inv\|/.test(key)?'PDF or a JPG / PNG photo. ':''}You can pick several files at once">Upload ${/^[A-Z]{2,}\b/.test(L)?L:L.toLowerCase()}</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" multiple hidden>`:`<span class="hint">—</span>`;
+      ${assets?`<label class="btn ghost itp-act itp-more" for="${eid}_m" title="Add more files (PDF or JPG / PNG${OFFICE_KEY.test(key)?', Word or Excel':''}). You can pick several at once.">+ Add</label><input type="file" accept="${ACCM}" id="${eid}_m" data-itpmore="${esc(key)}" multiple hidden>`:''}</div>`}
+  return assets?`<label class="btn itp-up" for="${eid}" title="${/^inv\|/.test(key)?'PDF, Word, Excel or a JPG / PNG photo. ':''}You can pick several files at once">Upload ${/^[A-Z]{2,}\b/.test(L)?L:L.toLowerCase()}</label><input type="file" accept="${ACC}" id="${eid}" data-itp="${esc(key)}" multiple hidden>`:`<span class="hint">—</span>`;
 }
 function setItp(key,v){const parts=key.split('|');if(parts[0]==='cotc'){const T=COMPANY.terms={...(COMPANY.terms||{})};if(v){T.tcFile=v;T.at=Date.now();T.by=(typeof ME!=='undefined'&&ME&&ME.email)||''}else delete T.tcFile;persist('company/terms');MERGE_TRIED.clear();render();setTimeout(poMergeCheck,300);return}if(parts[0]==='mstc'){const m=S.msods[parts[1]];if(!m)return;if(v)m.tcFile=v;else delete m.tcFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='poup'){const o=S.orders[parts[1]];if(!o)return;if(v)o.poUp=Object.assign({},v,{at:v.at||Date.now(),by:v.by||((typeof ME!=='undefined'&&ME&&(ME.name||ME.email))||'')});else delete o.poUp;persist('orders/'+parts[1]);render();return}if(parts[0]==='poatt'){const o=S.orders[parts[1]];if(!o)return;if(v)o.attFile=v;else delete o.attFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='potc'){const o=S.orders[parts[1]];if(!o)return;if(v)o.tcFile=v;else delete o.tcFile;persist('orders/'+parts[1]);render();poMergeTc(parts[1]);return}if(parts[0]==='msap'){const m=S.msods[parts[1]];if(!m)return;if(v)m.approval=v;else delete m.approval;persist('msod/'+parts[1]);render();return}if(parts[0]==='msatt'){const m=S.msods[parts[1]];if(!m)return;if(v)m.attFile=v;else delete m.attFile;persist('msod/'+parts[1]);render();return}if(parts[0]==='msrfq'){const m=S.msods[parts[1]];if(!m)return;m.rfq=m.rfq||{};if(v)m.rfq.file=v;else delete m.rfq.file;persist('msod/'+parts[1]);render();return}parts.push(parts[0]==='vq'?'quoteFile':parts[0]==='inv'?'invFile':'itpFile');apply(parts,v)}
 function getItp(key){const [k,a,b,c]=key.split('|');if(k==='cotc')return coTcFile();if(k==='potc')return S.orders[a]?.tcFile||null;if(k==='poatt')return S.orders[a]?.attFile||null;if(k==='poup')return S.orders[a]?.poUp||null;if(k==='mstc')return S.msods[a]?.tcFile||null;if(k==='msap')return S.msods[a]?.approval||null;if(k==='msatt')return S.msods[a]?.attFile||null;if(k==='msrfq')return S.msods[a]?.rfq?.file||null;if(k==='msqf')return (S.msods[a]?.quotes||[])[+b]||null;if(k==='inv')return S.orders[a]?.inv?.[+b]?.invFile;if(k==='vq')return S.vars[a]?.bu?.quoteFile;if(k==='tline')return aptDoc(a).sections[+b]?.lines[+c]?.itpFile;if(k==='tsub')return aptDoc(a).sections[+b]?.lines[+c]?.subs?.[+key.split('|')[4]]?.itpFile;if(k==='isub')return subAt(taskDoc(a).items[+b],c)?.itpFile;if(k==='item')return taskDoc(a).items[+b]?.itpFile}
@@ -3134,8 +3134,10 @@ ${images.length?'The invoice is attached as page images (it has no readable text
 }
 async function uploadItp(key,file){
   if(!assets)return;
+  if(OFFICE_KEY.test(key)&&isOldDoc(file)){setSave('error','Old Word .doc files can’t be read: save it as .docx or PDF and add that');return}
+  if(OFFICE_KEY.test(key)&&isOfficeFile(file)){UP[key]=true;render();try{file=await officeToPdf(file)}catch(e){console.error(e);delete UP[key];setSave('error',`Couldn’t read ${file.name||'that file'}: save it as a PDF and add that`);render();return}delete UP[key]}
   const photoOk=/^(inv|poatt|mstc|msatt|msrfq)\|/.test(key)&&isImgFile(file);
-  if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)||photoOk)){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'File must be a PDF');return}
+  if(!(file.type==='application/pdf'||/\.pdf$/i.test(file.name)||photoOk)){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF, a Word or Excel file, or a JPG / PNG photo':'File must be a PDF');return}
   if(file.size>50*1024*1024){setSave('error','File is over 50 MB');return}
   UP[key]=true;render();
   /* invoices are read straight away, while the PDF uploads */
@@ -3147,10 +3149,11 @@ async function uploadItp(key,file){
 }
 /* several files at once: the first is the main file (the one read, merged or counted, as before); the rest are extra attachments kept with it */
 async function uploadItpFiles(key,files,extraOnly){files=[...(files||[])];if(!files.length||!assets)return;
-  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)&&isImgFile(f));
-  if(!extraOnly&&!(getItp(key)&&getItp(key).id)){const i=files.findIndex(okMain);if(i<0){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF or a JPG / PNG photo':'The first file must be a PDF');return}const [m]=files.splice(i,1);await uploadItp(key,m)}
+  const okMain=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||(/^(inv|poatt|mstc|cotc|msatt|msrfq)(\||$)/.test(key)&&isImgFile(f))||(OFFICE_KEY.test(key)&&isOfficeFile(f));
+  if(!extraOnly&&!(getItp(key)&&getItp(key).id)){const i=files.findIndex(okMain);if(i<0){setSave('error',/^inv\|/.test(key)?'Invoices must be a PDF, a Word or Excel file, or a JPG / PNG photo':'The first file must be a PDF');return}const [m]=files.splice(i,1);await uploadItp(key,m)}
   if(files.length)await uploadItpMore(key,files)}
 async function uploadItpMore(key,files){if(!assets)return;const base=getItp(key);if(!base||!base.id){return uploadItpFiles(key,files)}
+  if(OFFICE_KEY.test(key)&&files.some(f=>isOfficeFile(f)||isOldDoc(f))){UP[key]=true;render();const C=await officeConvert(files);delete UP[key];files=C.files;const on=officeNote(C);if(on)setSave('error',on.replace(/^ · /,''));if(!files.length){render();return}}
   const ok=[],bad=[];for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f))(f.size>50*1024*1024?bad:ok).push(f);else bad.push(f)}
   if(bad.length)setSave('error',`Skipped ${bad.length} file${bad.length===1?'':'s'}: attachments must be a PDF or a JPG / PNG under 50 MB`);if(!ok.length)return;
   UP[key]=true;render();const added=[];
@@ -3757,7 +3760,7 @@ function isecPanel(){const L=isecs();const ro=roView('orders');const n=L.reduce(
       return `<div class="isec-box" data-isec="${c.id}"${ro?'':` data-isecdrop="${c.id}"`}><div class="isec-head"><button class="tog" data-act="tog-sub" data-v="${key}" aria-expanded="${!closed}" aria-label="${closed?'Show':'Minimise'} ${esc(c.name||'invoice section')}">${closed?'▸':'▾'}</button>
         ${ro?`<b>${esc(c.name||'Untitled invoice section')}</b>`:`<input class="f isec-name" id="isecn_${c.id}" data-isn="${c.id}" value="${esc(c.name||'')}" placeholder="Section name, e.g. Recharged to client" aria-label="Invoice section name">`}
         <span class="hint">${its.length} invoice${its.length===1?'':'s'}</span><b class="money">${money2(isecTotal(c))}</b><span class="tag">not in material cost</span>
-        ${ro?'':`<span class="isec-hact"><label class="btn ghost" style="cursor:pointer" title="Invoice PDFs or photos: each is read (invoice no., date, amount) and checked for duplicates, then added here">Choose invoices<input type="file" data-isecpick="${c.id}" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label>${its.length?(()=>{const all=its.every(x=>INVSEL.has(x));return `<button class="btn ghost" data-act="invsel-all" data-v="sec|${c.id}" title="${all?'Untick':'Tick'} every invoice in this section, to move them">${all?'Untick all':'Tick all'}</button>`})():''}<button class="btn ghost" data-act="isec-inv" data-v="${c.id}" title="An invoice without a PDF, typed in">+ Add invoice</button><button class="btn ghost" data-act="isec-del" data-v="${c.id}" ${its.length?'disabled title="Move or delete its invoices first"':'title="Remove this empty section"'}>Remove section</button></span>`}</div>
+        ${ro?'':`<span class="isec-hact"><label class="btn ghost" style="cursor:pointer" title="Invoice PDFs, Word or Excel files, or photos: each is read (invoice no., date, amount) and checked for duplicates, then added here">Choose invoices<input type="file" data-isecpick="${c.id}" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label>${its.length?(()=>{const all=its.every(x=>INVSEL.has(x));return `<button class="btn ghost" data-act="invsel-all" data-v="sec|${c.id}" title="${all?'Untick':'Tick'} every invoice in this section, to move them">${all?'Untick all':'Tick all'}</button>`})():''}<button class="btn ghost" data-act="isec-inv" data-v="${c.id}" title="An invoice without a PDF, typed in">+ Add invoice</button><button class="btn ghost" data-act="isec-del" data-v="${c.id}" ${its.length?'disabled title="Move or delete its invoices first"':'title="Remove this empty section"'}>Remove section</button></span>`}</div>
         ${nRead?`<div class="hint isec-reading" role="status">Reading ${nRead} invoice${nRead===1?'':'s'} (in the Mass Invoice Check meanwhile): ${nRead===1?'it comes':'they come'} here once read, unless ${nRead===1?'it looks':'one looks'} like a duplicate.</div>`:''}
         ${closed?'':its.length?`<div class="isec-list">${isecSorted(its).map(x=>isecRow(c,x,ro)).join('')}</div>`:`<div class="isec-empty hint">No invoices yet. ${ro?'':'Drop invoice PDFs, photos, folders or zip files here, drag an invoice here by its ⠿, '}use <b>Move to…</b> on a PO’s invoice, or choose this section in the Mass Invoice Check.</div>`}</div>`}).join('')}
     ${L.length>1&&n?`<div class="isec-tot hint">All sections: <b class="money">${money2(tot)}</b> ex GST, not counted in material cost</div>`:''}
@@ -8970,8 +8973,8 @@ viewEl.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('.
 let SCANQ=[];
 /* ---------- folders and zip files: open them and keep the invoice PDFs and photos inside ---------- */
 const isZipFile=f=>/\.zip$/i.test(f.name||'')||/^application\/(x-)?zip(-compressed)?$/.test(f.type||'');
-const isInvFile=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')||isImgFile(f);
-const extType=n=>/\.pdf$/i.test(n)?'application/pdf':/\.png$/i.test(n)?'image/png':/\.(jpe?g)$/i.test(n)?'image/jpeg':/\.zip$/i.test(n)?'application/zip':'';
+const isInvFile=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')||isImgFile(f)||isOfficeFile(f);
+const extType=n=>/\.docx$/i.test(n)?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':/\.xls[xm]$/i.test(n)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.xls$/i.test(n)?'application/vnd.ms-excel':/\.csv$/i.test(n)?'text/csv':/\.pdf$/i.test(n)?'application/pdf':/\.png$/i.test(n)?'image/png':/\.(jpe?g)$/i.test(n)?'image/jpeg':/\.zip$/i.test(n)?'application/zip':'';
 /* folders dropped onto the page are only readable during the drop: grab their entries straight away */
 function dropEntries(dt){try{return [...(dt.items||[])].map(i=>i.kind==='file'&&i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean)}catch(e){return []}}
 const dropHasFolderOrZip=dt=>{const E=dropEntries(dt);return E.some(x=>x.isDirectory)||[...(dt.files||[])].some(isZipFile)};
@@ -8986,12 +8989,74 @@ async function unzipFiles(f,depth=0,from=''){if(!window.JSZip)await loadScript('
     const type=extType(leaf);if(!type)continue;const blob=await en.async('blob');const g=new File([blob],leaf,{type});try{Object.defineProperty(g,'_from',{value:base+' › '+nm})}catch(_){}
     if(type==='application/zip'){if(depth<3)out.push(...await unzipFiles(g,depth+1,base+' › '+nm))}else out.push(g)}
   return out}
+/* ---------- Word and Excel invoices ----------
+   A Word (.docx) or Excel (.xlsx, .xls, .csv) invoice is turned into a PDF copy of its text and tables when it's added. The copy is
+   what's kept, read, checked for double-ups, filed, approved and stamped, like any invoice PDF. Old Word .doc files can't be read. */
+const OFFICE_ACC=",.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv";
+const OFFICE_KEY=/^(inv|poatt)\|/;
+const isWordFile=f=>/\.docx$/i.test(f.name||'')||/wordprocessingml\.document/.test(f.type||'');
+const isExcelFile=f=>/\.(xlsx|xlsm|xls|csv)$/i.test(f.name||'')||/spreadsheetml\.sheet|ms-excel|^text\/csv$/.test(f.type||'');
+const isOfficeFile=f=>!!f&&(isWordFile(f)||isExcelFile(f));
+const isOldDoc=f=>/\.doc$/i.test(f.name||'')||f.type==='application/msword';
+const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+async function docxBlocks(f){if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const z=await window.JSZip.loadAsync(await f.arrayBuffer());const blocks=[];
+  const kids=(n,ln)=>[...n.childNodes].filter(c=>c.nodeType===1&&(!ln||c.localName===ln));
+  /* a paragraph's words (tabs and line breaks kept); text boxes inside it come out as their own blocks after it */
+  const para=(p,after)=>{let t='';const walk=n=>{for(const c of kids(n)){const ln=c.localName;
+      if(ln==='t')t+=c.textContent;else if(ln==='tab'||ln==='ptab')t+='\t';else if(ln==='br'||ln==='cr')t+='\n';
+      else if(ln==='Fallback'||ln==='rPr'||ln==='pPr'||ln==='instrText'||ln==='delText')continue;
+      else if(ln==='txbxContent')after.push(c);else walk(c)}};walk(p);return t};
+  const cellText=tc=>{const out=[];for(const c of kids(tc)){if(c.localName==='p'){const a=[];out.push(para(c,a));a.forEach(x=>out.push(...flat(x)))}else if(c.localName==='tbl')out.push(...kids(c,'tr').map(tr=>kids(tr,'tc').map(cellText).join('  ')))}return out.join('\n').trim()};
+  const flat=n=>{const o=[];const B=[];run(n,B);for(const b of B)o.push(b.p!=null?b.p:b.rows.map(r=>r.join('  ')).join('\n'));return o};
+  const run=(n,B)=>{for(const c of kids(n)){const ln=c.localName;
+    if(ln==='p'){const a=[];B.push({p:para(c,a)});a.forEach(x=>run(x,B))}
+    else if(ln==='tbl'){const rows=kids(c,'tr').map(tr=>kids(tr,'tc').map(cellText));if(rows.some(r=>r.some(Boolean)))B.push({rows})}
+    else if(ln==='sdt'||ln==='sdtContent'||ln==='customXml'||ln==='body'||ln==='txbxContent')run(c,B)}};
+  const part=async nm=>{const e=z.file(nm);if(!e)return;const d=new DOMParser().parseFromString(await e.async('string'),'application/xml');if(d.getElementsByTagName('parsererror').length)return;run(d.documentElement,blocks)};
+  const names=Object.keys(z.files);for(const nm of names.filter(n=>/^word\/header\d*\.xml$/.test(n)).sort())await part(nm);
+  await part('word/document.xml');for(const nm of names.filter(n=>/^word\/footer\d*\.xml$/.test(n)).sort())await part(nm);
+  return blocks}
+async function sheetBlocks(f){if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const X=window.XLSX;
+  const csv=/\.csv$/i.test(f.name||'')||f.type==='text/csv';const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array',raw:csv,cellNF:true,dense:false});
+  const blocks=[];const names=wb.SheetNames.filter(n=>{const ws=wb.Sheets[n];return ws&&ws['!ref']&&!(wb.Workbook&&(wb.Workbook.Sheets||[]).find(x=>x.name===n&&x.Hidden))}).slice(0,5);
+  for(const nm of names){const ws=wb.Sheets[nm];const R=X.utils.decode_range(ws['!ref']);let rows=[];
+    for(let r=R.s.r;r<=Math.min(R.e.r,R.s.r+800);r++){const row=[];for(let c=R.s.c;c<=Math.min(R.e.c,R.s.c+30);c++){const cell=ws[X.utils.encode_cell({r,c})];let v='';
+      if(cell&&cell.v!=null&&cell.v!==''){if(cell.t==='n'&&cell.z&&X.SSF.is_date(cell.z)){const d=X.SSF.parse_date_code(cell.v);v=d?`${d.d} ${MON3[d.m-1]} ${d.y}`:String(cell.w||cell.v)}
+        else if(cell.t==='d'&&cell.v instanceof Date)v=`${cell.v.getDate()} ${MON3[cell.v.getMonth()]} ${cell.v.getFullYear()}`;
+        else v=String(cell.w!=null&&cell.w!==''?cell.w:cell.v)}
+      row.push(v.replace(/\s+/g,' ').trim())}rows.push(row)}
+    rows=rows.filter(r=>r.some(Boolean));const w=Math.max(0,...rows.map(r=>r.length));const keep=[];for(let j=0;j<w;j++)if(rows.some(r=>r[j]))keep.push(j);rows=rows.map(r=>keep.map(j=>r[j]||''));
+    if(rows.length){if(names.length>1)blocks.push({p:nm});blocks.push({rows})}}
+  return blocks}
+async function officeToPdf(f){const word=isWordFile(f);const blocks=word?await docxBlocks(f):await sheetBlocks(f);
+  if(!blocks.some(b=>(b.p&&b.p.trim())||(b.rows&&b.rows.some(r=>r.some(Boolean))))){const e=new Error('empty');e.code='empty';throw e}
+  if(!window.jspdf||!window.jspdf.jsPDF)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const wide=blocks.some(b=>b.rows&&Math.max(...b.rows.map(r=>r.length))>7);
+  const doc=pdfSafe(new window.jspdf.jsPDF({orientation:wide?'landscape':'portrait',unit:'pt',format:'a4'}));
+  if(typeof doc.autoTable!=='function'){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')}
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=36;let y=M+8,blank=0;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(20);
+  for(const b of blocks){
+    if(b.p!=null){for(const ln of String(b.p).replace(/\t+/g,'    ').split('\n')){if(!ln.trim()){if(blank++)continue;y+=6;continue}blank=0;
+        for(const t of doc.splitTextToSize(ln,W-2*M)){if(y>H-M-16){doc.addPage();y=M+8}doc.text(t,M,y);y+=13}}}
+    else if(b.rows&&b.rows.length&&typeof doc.autoTable==='function'){blank=0;doc.autoTable({startY:y,body:b.rows,theme:'grid',margin:{left:M,right:M,bottom:M+10},styles:{font:'helvetica',fontSize:8.5,cellPadding:2.5,overflow:'linebreak',lineColor:205,lineWidth:.4,textColor:20,valign:'top'},tableWidth:'auto'});y=doc.lastAutoTable.finalY+12}
+    else if(b.rows){for(const r of b.rows){const t=r.filter(Boolean).join('    ');for(const u of doc.splitTextToSize(t,W-2*M)){if(y>H-M-16){doc.addPage();y=M+8}doc.text(u,M,y);y+=13}}}}
+  /* the same file gives the same PDF (so a second copy shows as a double-up) */
+  try{const by=new Uint8Array(await f.arrayBuffer());let id='';for(const seed of [2166136261,374761393,2246822519,3266489917]){let h=seed>>>0;for(let i=0;i<by.length;i++){h^=by[i];h=Math.imul(h,16777619)>>>0}id+=h.toString(16).padStart(8,'0')}doc.setFileId(id.toUpperCase());doc.setCreationDate(new Date(Date.UTC(2020,0,1)))}catch(_){}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(140);doc.text(`PDF copy of ${word?'a Word document':'a spreadsheet'}${n>1?` · page ${i} of ${n}`:''}`,M,H-18)}
+  const base=String(f.name||'invoice').replace(/\.[^.]+$/,'');const out=new File([doc.output('blob')],`${base} (${word?'Word':'Excel'}).pdf`,{type:'application/pdf'});
+  try{Object.defineProperty(out,'_from',{value:f._from||f.name});Object.defineProperty(out,'_office',{value:word?'Word':'Excel'})}catch(_){}return out}
+/* the files picked or dropped: Word and Excel invoices turned into their PDF copies; ones that can't be read are counted */
+async function officeConvert(files){const out=[];let conv=0,convBad=0,oldDoc=0;
+  for(const f of files){if(isOfficeFile(f)){try{out.push(await officeToPdf(f));conv++}catch(e){console.error(e);convBad++}}else if(isOldDoc(f))oldDoc++;else out.push(f)}
+  return {files:out,conv,convBad,oldDoc}}
+const officeNote=X=>`${X.convBad?` · ${X.convBad} Word / Excel file${X.convBad===1?'':'s'} couldn’t be read (save as PDF and add that)`:''}${X.oldDoc?` · ${X.oldDoc} old Word .doc file${X.oldDoc===1?'':'s'} skipped: save as .docx or PDF`:''}`;
 /* everything dropped or picked → just the invoice files, with folders opened and zips unpacked */
 async function expandInvFiles(files,entries){let all=[];if(entries&&entries.length)all=await entryFiles(entries);else all=[...files];
   const out=[];let skipped=0,zips=0,bad=0;
-  for(const f of all){if(isZipFile(f)){zips++;try{out.push(...await unzipFiles(f))}catch(e){console.error(e);bad++}}else if(isInvFile(f))out.push(f);else skipped++}
+  for(const f of all){if(isZipFile(f)){zips++;try{out.push(...await unzipFiles(f))}catch(e){console.error(e);bad++}}else if(isInvFile(f)||isOldDoc(f))out.push(f);else skipped++}
   if(out.length>500){setSave('error',`That's ${out.length} invoices: only the first 500 were taken`);out.length=500}
-  return {files:out,skipped,zips,bad}}
+  const C=await officeConvert(out);return {files:C.files,skipped,zips,bad,conv:C.conv,convBad:C.convBad,oldDoc:C.oldDoc}}
 
 /* ---------- Mass Invoice Check: drop many invoices, check them for double-ups, then file each one into its PO ---------- */
 /* S.invchk = {items:[{id,name,file:{id,name,type,size},hash,ref,date,amount,lines,po,by,st:'busy'|'ok'|'err',msg,dupOk,at}]} */
@@ -9086,8 +9151,8 @@ function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)
       <div class="mic-act">${s==='busy'?'':`${roView('orders')?'':`<span class="inv-grip" draggable="true" data-invdrag="mic|${it.id}" title="Drag this invoice onto an invoice section or a PO" aria-hidden="true">⠿</span>`}${it.st==='err'||micStalled(it)||it.upErr?`<button class="btn" data-act="mic-retry" data-v="${it.id}" title="Read this invoice again">Retry</button>`:''}${(()=>{const T=micTarget(it);return `<button class="btn ${s==='clear'?'primary':''}" data-act="mic-add" data-v="${it.id}" ${s==='clear'&&T?'':'disabled'} title="${s==='amt'?'Check the amount first: use the invoice’s total or keep the approved amount':s==='nojob'?'No job number or site address on it: check it’s for this job first':s!=='clear'?'Check the duplicate first: discard it, or mark it Not a duplicate':!T?'Choose the PO first':T.sec?'Add this invoice to the section (not counted in material cost)':'Add this invoice to the PO'}">${T&&T.sec?'Add to section':'Add to PO'}</button>`})()}${s==='dup'||s==='maybe'?`<button class="btn" data-act="mic-ok" data-v="${it.id}" title="It isn’t a double-up: let it be added">Not a duplicate</button>`:''}<button class="btn ${s==='dup'?'danger-t':'ghost'}" data-act="mic-x" data-v="${it.id}">${s==='dup'?'Discard duplicate':'Remove'}</button>`}</div>
       ${what?`<div class="mic-why">${what}</div>`:''}${s!=='busy'&&micCopies(it).length?`<div class="mic-note hint">A copy of this invoice is also in this check (${micCopies(it).map(y=>esc(y.name)).join(', ')}): that one is flagged, this one can be added.</div>`:''}</div>`}).join('');
   return `<div class="panel mic" data-micdrop="1" id="mic_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="mic-tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Mass Invoice Check">${open?'▾':'▸'}</button>Mass Invoice Check${L.length?` <span class="tag">${L.length}</span>`:''}${nDup?` <span class="tag bad">${nDup} duplicate${nDup===1?'':'s'}</span>`:''}${nJob?` <span class="tag bad">${nJob} no job no. or address</span>`:''}</h3>
-    ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.${micJob()?` One that names another job’s number (e.g. OX57) and not ${esc(micJob())} is taken out of the check automatically; one that shows neither ${esc(micJob())} nor the site address is flagged to check.`:''}</p>`:''}</div>
-    <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label></span></div>
+    ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, Word or Excel files, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.${micJob()?` One that names another job’s number (e.g. OX57) and not ${esc(micJob())} is taken out of the check automatically; one that shows neither ${esc(micJob())} nor the site address is flagged to check.`:''}</p>`:''}</div>
+    <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label></span></div>
     ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · ${nAmt?`<b class="mic-c-may">${nAmt}</b> amount${nAmt===1?'':'s'} to check · `:''}${nJob?`<b class="mic-c-dup">${nJob}</b> without job no. or address · `:''}<b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div>${bulk}${micGoneNote()}<div class="mic-list${ro?'':' ck'}">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>${micGoneNote()}`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
   </div>`}
 /* the supplier named on an invoice: read from the top of page 1 (the business that issued it), not the "bill to" / "deliver to" */
@@ -9189,7 +9254,7 @@ async function micReadFile(f){const imt=await blobImgType(f);if(imt){const img=a
 async function micFiles(files,entries,again,to){const D=micDoc();UI.micOpen=true;let items;
   if(again){items=again}else{if(!files.length&&!(entries&&entries.length))return;
   const needOpen=(entries&&entries.some(x=>x.isDirectory))||files.some(isZipFile);if(needOpen){UI.micMsg='Opening folders and zip files…';micRefresh()}
-  const X=await expandInvFiles(files,entries);const ok=X.files;UI.micMsg=(X.zips||needOpen)?`Found ${ok.length} invoice${ok.length===1?'':'s'}${X.zips?` (including ${X.zips} zip file${X.zips===1?'':'s'})`:''}${X.skipped?` · ${X.skipped} other file${X.skipped===1?'':'s'} skipped`:''}${X.bad?` · ${X.bad} zip${X.bad===1?'':'s'} couldn’t be opened`:''}.`:(X.skipped?`${X.skipped} file${X.skipped===1?' isn’t':'s aren’t'} a PDF or photo and ${X.skipped===1?'was':'were'} skipped.`:'');if(!ok.length){micRefresh();return}
+  const X=await expandInvFiles(files,entries);const ok=X.files;UI.micMsg=(X.zips||needOpen)?`Found ${ok.length} invoice${ok.length===1?'':'s'}${X.zips?` (including ${X.zips} zip file${X.zips===1?'':'s'})`:''}${X.skipped?` · ${X.skipped} other file${X.skipped===1?'':'s'} skipped`:''}${X.bad?` · ${X.bad} zip${X.bad===1?'':'s'} couldn’t be opened`:''}.`:(X.skipped?`${X.skipped} file${X.skipped===1?' isn’t':'s aren’t'} a PDF, Word, Excel or photo and ${X.skipped===1?'was':'were'} skipped.`:'');{const on=officeNote(X).replace(/^ · /,'');if(on)UI.micMsg=(UI.micMsg?UI.micMsg.replace(/\.$/,'')+' · ':'')+on+'.'}if(!ok.length){micRefresh();return}
   const t0=Date.now();items=ok.map((f,k)=>({id:uid('mic'),name:f.name||'invoice.pdf',from:f._from&&f._from!==f.name?String(f._from).slice(0,200):'',st:'busy',at:t0,seq:t0+k/1000,_f:f,...(to?{po:to,auto:1}:{})}));D.items.unshift(...items);micRefresh();if(to)render()}
   const one=async it=>{const f=it._f;delete it._f;MIC_FILES.set(it.id,f);MIC_LIVE.add(it.id);it.st='busy';delete it.msg;
     try{const hashP=micHash(f);let upP=Promise.resolve(null);
@@ -9319,8 +9384,8 @@ viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[
 /* a job number written any of the usual ways (OX63, OX-63, OX 63, OX063) → OX63 */
 const isCode=s=>{const m=String(s||'').match(/(?:^|[^A-Za-z0-9])OX[\s\-_]*0*(\d{1,4})(?![0-9])/i);return m?'OX'+(+m[1]):''};
 
-function scanDropPanel(){return `<div class="panel scan-drop" data-scandrop="1"><div class="sec-head" style="margin:0"><div><b>Drop scanned invoices here</b><p class="hint" style="margin:2px 0 0">Drop scans, PDFs or photos anywhere on this tab (not on an order) and they’re read automatically: the PO number or supplier on the document picks the order, then its lines, total, invoice number and date are filled in.</p></div>
-  <label class="btn" style="cursor:pointer">Choose scans<input type="file" data-scanpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-scanpick="1" webkitdirectory directory multiple hidden></label></div>
+function scanDropPanel(){return `<div class="panel scan-drop" data-scandrop="1"><div class="sec-head" style="margin:0"><div><b>Drop scanned invoices here</b><p class="hint" style="margin:2px 0 0">Drop scans, PDFs, Word or Excel invoices or photos anywhere on this tab (not on an order) and they’re read automatically: the PO number or supplier on the document picks the order, then its lines, total, invoice number and date are filled in.</p></div>
+  <label class="btn" style="cursor:pointer">Choose scans<input type="file" data-scanpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-scanpick="1" webkitdirectory directory multiple hidden></label></div>
   ${SCANQ.length?`<div class="scan-q">${SCANQ.map((q,i)=>`<div class="scan-qi ${q.st}"><span class="mono">${esc(q.name)}</span> <span class="hint">${esc(q.msg)}</span>${q.st==='ask'?` <select class="f" data-scanord="${i}" style="width:auto;display:inline-block" aria-label="Which order is ${esc(q.name)} for?"><option value="">Choose the order…</option>${ordTreeRows().map(([id,o])=>`<option value="${id}">${esc(ordOptLab(o))}</option>`).join('')}</select>`:''}${q.st!=='busy'?` <button class="btn ghost" data-scanx="${i}" style="padding:1px 6px;font-size:12px" aria-label="Clear">✕</button>`:''}</div>`).join('')}</div>`:''}</div>`}
 const scanNorm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 async function scanText(f){let blob=f;const imt=await blobImgType(blob);if(imt){if(!window.jspdf||!window.jspdf.jsPDF)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');blob=await imgToPdf(blob,imt)}
@@ -9337,7 +9402,7 @@ async function scanFiles(files){if(!assets){setSave('error','File storage is not
     catch(e){console.error(e);q.st='ask';q.msg='Couldn’t read it. Which order is it for?'}
     if(UI.view==='orders')render()}}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return;
-  if(t.dataset.scanpick){const fl=[...t.files];t.value='';if(fl.length)expandInvFiles(fl).then(X=>{if(X.files.length)scanFiles(X.files);else setSave('error','No invoice PDFs or photos found')});return}
+  if(t.dataset.scanpick){const fl=[...t.files];t.value='';if(fl.length)expandInvFiles(fl).then(X=>{if(X.files.length){scanFiles(X.files);const on=officeNote(X);if(on)setSave('error',on.replace(/^ · /,''))}else setSave('error','No invoice PDFs, Word or Excel files or photos found'+officeNote(X))});return}
   if(t.dataset.scanord!==undefined&&t.value){const q=SCANQ[+t.dataset.scanord];if(q&&q.f){scanFile(t.value,q.f);const o=S.orders[t.value];q.st='ok';q.msg='Filed under '+(o.poNo||'the order')+'. Reading it now.';render()}}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-scanx]');if(!t)return;SCANQ.splice(+t.dataset.scanx,1);render()});
 const ordHasFiles=e=>{const t=e.dataTransfer&&e.dataTransfer.types;return !!t&&[...t].includes('Files')};
@@ -9346,11 +9411,18 @@ function ordMark(el){document.querySelectorAll('.ord-dropping').forEach(x=>{if(x
 viewEl.addEventListener('dragover',e=>{if(UI.view!=='orders'||!ordHasFiles(e))return;e.preventDefault();const t=ordDropTarget(e);ordMark(t);try{e.dataTransfer.dropEffect='copy'}catch(x){}viewEl.querySelector('.scan-drop')?.classList.toggle('scan-on',!t)});
 viewEl.addEventListener('dragleave',e=>{if(UI.view!=='orders')return;if(!e.relatedTarget||!viewEl.contains(e.relatedTarget)){ordMark(null);viewEl.querySelector('.scan-drop')?.classList.remove('scan-on')}});
 viewEl.addEventListener('drop',e=>{if(UI.view!=='orders'||!ordHasFiles(e))return;e.preventDefault();ordMark(null);viewEl.querySelector('.scan-drop')?.classList.remove('scan-on');const t=ordDropTarget(e);
-  if(dropHasFolderOrZip(e.dataTransfer)){const E=dropEntries(e.dataTransfer);const F=[...e.dataTransfer.files];setSave('saving','Opening folders and zip files…');expandInvFiles(F,E.some(x=>x.isDirectory)?E:null).then(X=>{if(!X.files.length){setSave('error','No invoice PDFs or photos found in that folder / zip');return}ordDropFiles(t,X.files);setSave('saved',`Found ${X.files.length} invoice${X.files.length===1?'':'s'}${X.skipped?` · ${X.skipped} other file${X.skipped===1?'':'s'} skipped`:''}`)});return}
-  const xl=[...e.dataTransfer.files].find(f=>/\.(xlsx|xls|csv)$/i.test(f.name));if(xl){const oid=t&&(t.dataset.ord||(t.dataset.inv||'').split('|')[0]);if(!oid){setSave('error','Drop the Excel sheet onto the order it belongs to');return}ordPoImport(oid,xl);return}
-  const fs=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));
-  if(!fs.length){setSave('error','Drop invoice PDFs, JPG / PNG photos, folders or zip files');return}
+  if(dropHasFolderOrZip(e.dataTransfer)){const E=dropEntries(e.dataTransfer);const F=[...e.dataTransfer.files];setSave('saving','Opening folders and zip files…');expandInvFiles(F,E.some(x=>x.isDirectory)?E:null).then(X=>{if(!X.files.length){setSave('error','No invoice PDFs, Word or Excel files or photos found in that folder / zip'+officeNote(X));return}ordDropFiles(t,X.files);setSave(officeNote(X)?'error':'saved',`Found ${X.files.length} invoice${X.files.length===1?'':'s'}${X.skipped?` · ${X.skipped} other file${X.skipped===1?'':'s'} skipped`:''}${officeNote(X)}`)});return}
+  const all=[...e.dataTransfer.files];const xl=all.find(f=>/\.(xlsx|xlsm|xls|csv)$/i.test(f.name));
+  if(xl&&t&&t.dataset.ord&&!t.dataset.inv&&all.every(f=>/\.(xlsx|xlsm|xls|csv)$/i.test(f.name))){officeIsInvoice(xl).then(inv=>{if(inv)ordDropOffice(t,all);else ordPoImport(t.dataset.ord,xl)});return}
+  const fs=all.filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f)||isOfficeFile(f)||isOldDoc(f));
+  if(!fs.length){setSave('error','Drop invoice PDFs, Word or Excel files, JPG / PNG photos, folders or zip files');return}
+  if(fs.some(f=>isOfficeFile(f)||isOldDoc(f))){ordDropOffice(t,fs);return}
   ordDropFiles(t,fs)});
+/* Word / Excel files dropped: turned into their PDF copies first */
+async function ordDropOffice(t,fs){setSave('saving','Reading the Word / Excel files…');const C=await officeConvert(fs);const on=officeNote(C);
+  if(!C.files.length){setSave('error',on.replace(/^ · /,'')||'Nothing to add');return}ordDropFiles(t,C.files);if(on)setSave('error',on.replace(/^ · /,''));else setSave('saved',`${C.conv} Word / Excel invoice${C.conv===1?'':'s'} added as PDF copies`)}
+/* an Excel file dropped on an order: an invoice (it says invoice, and has a total or GST), or the order's lines to fill in */
+async function officeIsInvoice(f){try{const B=await sheetBlocks(f);const t=B.map(b=>b.p!=null?b.p:b.rows.map(r=>r.join(' ')).join('\n')).join('\n');return /\b(tax\s+)?invoice\b/i.test(t)&&/\b(total|gst|amount due|balance due)\b/i.test(t)}catch(e){return false}}
 function ordDropFiles(t,fs){
   if(!t){scanFiles(fs);return}
   if(!assets){setSave('error','File storage is not available in this view');return}
@@ -9492,7 +9564,7 @@ viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[
 viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-poatt]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
-  const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f));if(!fl.length){setSave('error','Attachments must be PDFs or JPG / PNG photos');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('poatt|'+t.dataset.poatt,fl)},true);
+  const fl=[...e.dataTransfer.files].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name)||isImgFile(f)||isOfficeFile(f));if(!fl.length){setSave('error','Attachments must be PDFs, Word or Excel files, or JPG / PNG photos');return}if(!assets){setSave('error','File storage is not available in this view');return}uploadItpFiles('poatt|'+t.dataset.poatt,fl)},true);
 viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-potc]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('msq-dropping')},true);
 viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-potc]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('msq-dropping')},true);
 viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-potc]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('msq-dropping');
