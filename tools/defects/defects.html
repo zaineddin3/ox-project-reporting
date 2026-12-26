@@ -252,7 +252,7 @@ function drawReg(){
  $('selb').textContent=selMode?'Done':'Select';$('selb').hidden=!defs.length||RO;
  const r=shown(),pg=r.slice(0,max),key={Area:d=>d.area||'No area','Assigned to':d=>d.co||'Not assigned','Raised by':d=>d.src||'Not recorded',Status:d=>ST[d.status]}[F.group];
  $('bulk').hidden=!selMode;
- if(selMode)$('bulk').innerHTML=`<div class="row"><strong>${picked.size} selected</strong><button class="b s" data-a="pickAll">Select all ${r.length}</button><button class="b s" data-a="bulkIssue"${picked.size?'':' disabled'}>Issue drafts</button><button class="b s" data-a="bulkEdit"${picked.size?'':' disabled'}>Change assignee or due date</button>${canArch?`<button class="b s" data-a="bulkArch"${picked.size?'':' disabled'}>${ARCH?'Take out of archive':'Move to archive'}</button>`:''}</div>`;
+ if(selMode)$('bulk').innerHTML=`<div class="row"><strong>${picked.size} selected</strong><button class="b s" data-a="pickAll">Select all ${r.length}</button><button class="b s" data-a="bulkIssue"${picked.size?'':' disabled'}>Issue drafts</button><button class="b s" data-a="bulkEdit"${picked.size?'':' disabled'}>Change assignee or due date</button>${canArch?`<button class="b s" data-a="bulkArch"${picked.size?'':' disabled'}>${ARCH?'Take out of archive':'Move to archive'}</button>`:''}${canArch&&ARCH?`<button class="b s d" data-a="bulkDel"${picked.size?'':' disabled'}>Delete</button>`:''}</div>`;
  let h='';
  if(!defs.length&&RO)h=`<div class="empty"><h3>No defects yet</h3><p>Controllers lodge defects here. An admin chooses the controllers in Team & users.</p></div>`;
  else if(!defs.length)h=`<div class="empty"><h3>No defects yet</h3><p>Walk the job and log what you find, or import the builder's list from Procore or Aconex as a CSV or Excel export.</p>${RO?'':'<div class="row"><button class="b p" data-a="newDefect">Log the first defect</button><button class="b" data-a="import">Import a list</button></div>'}</div>`;
@@ -274,7 +274,7 @@ function drawDetail(){
  <div><h2>${esc(d.title)}</h2><p>${pill(d.status,d)}${d.arch?' <span class="pill" style="background:#6b6e75">In the archive</span>':''}</p></div>
  ${d.status==='closed'?`<p>Closed ${fd(ld(d.closed||d.log.at(-1).at))}, ${days(ld(d.at),ld(d.closed||d.log.at(-1).at))} days after it was raised.</p>`:`<div class="court"><span class="sm">Next action with</span><strong>${esc(court(d)||'Not set')}</strong>${d.due&&['work','rejected'].includes(d.status)?(late(d)?`Overdue by ${days(d.due,today())} days`:'Due '+fd(d.due)):''}</div>`}
  ${!moves(d).length?'':`<div class="row">${moves(d).map(([l],i)=>`<button class="b ${i?'':'p'}" data-a="move" data-i="${i}">${l}</button>`).join('')}</div>`}
- ${d.status==='closed'&&(!RO||appr())?`<div class="row"><button class="b s" data-a="archOne">${d.arch?'Take out of archive':'Move to archive'}</button></div>`:''}
+ ${d.status==='closed'&&(!RO||appr())?`<div class="row"><button class="b s" data-a="archOne">${d.arch?'Take out of archive':'Move to archive'}</button>${d.arch?'<button class="b s d" data-a="delArch">Delete</button>':''}</div>`:''}
  ${d.status==='inspect'&&!moves(d).some(m=>m[1]==='closed')?`<p class="mut sm" style="margin:0">${appr()&&mine(d)?'It’s assigned to you, so someone else reviews it and marks the works done.':'Waiting for '+esc(reviewers())+' to review it and mark the works done.'}</p>`:''}
  ${d.photos?.length?`<div class="ph">${figs(d.photos)}</div>`:''}
  <dl>${I('Description',d.desc)}${I('Area',d.area)}${I('Exact spot',d.spot)}${I('Priority',d.pri)}${I('Assigned to',d.co)}${I('Raised by',d.src)}${I('Due',fd(d.due))}${I('Raised on',fd(ld(d.at)))}${I('Client reference',d.ref)}</dl>
@@ -550,6 +550,9 @@ const A={
    await go({p_note:q.mn,p_photos:ph});return toast('Sent for review')}
   const due=o.due&&!RO,q=await ask({title:l,body:area('mn',o.note,'')+(due?inp('md','New due date',add(3),'date'):''),ok:l,check:()=>o.req&&!val('mn')?`Fill in "${o.note}".`:due&&!val('md')?'Set a due date.':''});if(!q)return;
   await go({p_note:q.mn,...(due?{p_due:q.md}:{})});toast(ST[to])},
+ delArch:async()=>{const d=D(openId);if(!d?.arch||!await ask({title:`Delete ${num(d)}?`,text:'It is removed for good, with its photos and history. This cannot be undone.',ok:'Delete',danger:1}))return;$('dD').close();await run('delete_archived',{p_id:d.id});if(d.photos?.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{});toast(num(d)+' deleted')},
+ bulkDel:async()=>{const r=[...picked].map(D).filter(d=>d&&d.arch);if(!r.length)return toast('Only defects in the archive can be deleted.');if(!await ask({title:`Delete ${r.length} archived defect${r.length===1?'':'s'}?`,text:'They are removed for good, with their photos and history. This cannot be undone.',ok:'Delete',danger:1}))return;
+   for(const d of r)await B.rpc('delete_archived',{p_id:d.id});B.flush();await refresh();for(const d of r)if(d.photos?.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{});selMode=false;picked.clear();render();toast(`${r.length} deleted`)},
  delDefect:async()=>{const d=D(openId);if(d?.status!=='draft'||!await ask({title:`Delete ${num(d)}?`,text:'This cannot be undone.',ok:'Delete',danger:1}))return;$('dD').close();await run('delete_draft',{p_id:d.id});if(d.photos.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{})},
  inspNew:async()=>{const a=await ask({title:'Start a checklist',body:sel('ct','Checklist',Object.keys(tpls()))+sel('ca','Area',areas(),'','Choose an area'),ok:'Start'});if(!a)return;const id=uid();await B.insert('inspections',{id,project_id:P.id,data:{name:a.ct,area:a.ca,by:me.mem.find(m=>m.project_id===P.id).name,status:'Not started',items:tpls()[a.ct].map(t=>({t,r:'',n:''}))}});inspId=id;await refresh()},
  insp:b=>{inspId=b.dataset.id;render();H.top()},inspBack:()=>{inspId=null;render()},
@@ -585,7 +588,7 @@ function makeB(){
  const F=['desc','type','area','spot','pri','src','ref','list','std','safety','cost','prog','notes'],fields=p=>({title:String(p.title).slice(0,160),co:p.coId||'',due:p.due||'',...Object.fromEntries(F.map(k=>[k,p[k]??''])),photos:p.photos||[],pin:p.pin||null});
  const R={
   save_project:async a=>{ctl();await put('settings',{k:'set',...a.p_data})},
-  create_defect:async a=>{ctl();if(X[a.p_id])return X[a.p_id].num;const n=Math.max(0,...Object.values(X).filter(d=>d.k==='d').map(d=>d.num||0))+1;
+  create_defect:async a=>{ctl();if(X[a.p_id])return X[a.p_id].num;const n=Math.max(0,X.numbers?.hw||0,...Object.values(X).filter(d=>d.k==='d').map(d=>d.num||0))+1;
    await put(a.p_id,{k:'d',num:n,status:a.p_issue?'work':'draft',...fields(a.p),at:new Date().toISOString(),closed:null,log:[a.p_import?ent('Imported',a.p_import):ent('Raised'),...(a.p_issue?[ent('Issued')]:[])]});return n},
   edit_defect:async a=>{ctl();const d=await fresh(a.p_id),n=fields({...d,coId:d.co,...a.p});if(a.p.seen!=null&&a.p.seen!==d.log.length)bad('This defect changed while you were editing. Close it, check the latest and try again.');
    const L={title:'title',co:'assignee',due:'due date',desc:'description',type:'type',area:'area',spot:'exact spot',pri:'priority',src:'raised by',ref:'client reference',list:'punch list',std:'standard',safety:'safety flag',cost:'cost impact',prog:'program impact',notes:'private notes',photos:'photos',pin:'drawing pin'},ch=Object.keys(L).filter(k=>JSON.stringify(d[k]||'')!==JSON.stringify(n[k]||''));
@@ -596,7 +599,9 @@ function makeB(){
   archive_defect:async a=>{if(!(['manager','controller'].includes(H.role())||appr()))bad('Only admins, controllers and approvers can archive defects.');const d=await fresh(a.p_id);
    if(a.p_on&&d.status!=='closed')bad('Only works-complete defects can go in the archive.');if(!!d.arch===!!a.p_on)return;await put(a.p_id,{...d,arch:!!a.p_on,log:[...d.log,ent(a.p_on?'Moved to the archive':'Taken out of the archive')]})},
   comment_defect:async a=>{if(H.role()==='viewer')bad('This tab is view only for you.');const d=await fresh(a.p_id);await put(a.p_id,{...d,log:[...d.log,ent('Comment',a.p_note)]})},
-  delete_draft:async a=>{ctl();const d=await fresh(a.p_id);if(d.status!=='draft')bad('Only drafts can be deleted. Issued defects stay on the record.');await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)}};
+  delete_draft:async a=>{ctl();const d=await fresh(a.p_id);if(d.status!=='draft')bad('Only drafts can be deleted. Issued defects stay on the record.');await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)},
+  delete_archived:async a=>{if(!(['manager','controller'].includes(H.role())||appr()))bad('Only admins, controllers and approvers can delete archived defects.');const d=await fresh(a.p_id);
+   if(!d.arch)bad('Only defects in the archive can be deleted.');const hw=Math.max(X.numbers?.hw||0,d.num||0);if(hw>(X.numbers?.hw||0))await put('numbers',{k:'n',hw});await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)}};
  const K={drawings:'s',inspections:'c'},pack=(t,r)=>t==='inspections'?r.data:r;
  return{
   rpc:(n,a)=>R[n](a),settings:()=>{const{k,...d}=X.settings||{};return d},
