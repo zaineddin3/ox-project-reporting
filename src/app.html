@@ -1364,6 +1364,10 @@ const CS_ITEMS=[
 ];
 
 /* ---------- helpers ---------- */
+/* number and date formatting: one formatter per style, kept (making a new one for every figure was most of a big tab's drawing time) */
+(()=>{const NP=Number.prototype,DP=Date.prototype,nt=NP.toLocaleString,dt=DP.toLocaleDateString,NC=new Map(),DC=new Map();const key=(l,o)=>l+'|'+(o?JSON.stringify(o):'');
+  NP.toLocaleString=function(l,o){if(typeof l!=='string'||(o!=null&&typeof o!=='object'))return nt.apply(this,arguments);const k=key(l,o);let f=NC.get(k);if(!f){try{f=new Intl.NumberFormat(l,o||undefined)}catch(e){return nt.apply(this,arguments)}NC.set(k,f)}return f.format(this)};
+  DP.toLocaleDateString=function(l,o){if(typeof l!=='string'||!o||typeof o!=='object'||!('day' in o||'month' in o||'year' in o||'weekday' in o)||isNaN(this))return dt.apply(this,arguments);const k=key(l,o);let f=DC.get(k);if(!f){try{f=new Intl.DateTimeFormat(l,o)}catch(e){return dt.apply(this,arguments)}DC.set(k,f)}return f.format(this)}})();
 const num=v=>{if(v===null||v===undefined)return 0;const n=parseFloat(String(v).replace(/[$,\s]/g,''));return isFinite(n)?n:0};
 const money=n=>{n=Math.round((+n||0)*100)/100;return (n<0?'−$':'$')+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})};/* every dollar figure shows cents */
 const kmoney=n=>{const a=Math.abs(n);if(a>=1e6)return (n<0?'−':'')+'$'+(a/1e6).toFixed(2)+'m';if(a>=1e4)return (n<0?'−':'')+'$'+Math.round(a/1e3)+'k';return money(n)};
@@ -1485,8 +1489,8 @@ async function flush(p){
   inflight[p]--;writeEnd[p]=Date.now();let got=false;
   if(db&&db.refresh){if(!isDirty(p)&&stale[p]){delete stale[p];resyncSoon(p.split('/')[0])}}
   else if(!isDirty(p)&&latest[p]&&latestAt[p]>flushAt[p]&&!p.startsWith('variations/')&&!p.startsWith('orders/')&&!p.startsWith('procurement/')&&!p.startsWith('msod/')&&!p.startsWith('estimates/')&&!p.startsWith('site/')&&!localSame(p,latest[p])){applyDoc(p,latest[p]);got=true}
-  if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean))setSave('saved');
-  if(got||!(p==='project/claim'&&UI.view==='claim'))scheduleRender();
+  if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean)&&!llogBadShown())setSave('saved');
+  if(got||!(p==='project/claim'&&UI.view==='claim'))bgRender();
 }
 async function removeDoc(p){
   deleted.add(p);clearTimeout(pending[p]);delete pending[p];
@@ -1532,7 +1536,7 @@ function onColl(name,snap){
   /* only the Mass Invoice Check list changed: redraw just its panel */
   if(onlyMic&&UI.view==='orders'){micRefreshSoon(200);return}
   if(!changed)return;
-  scheduleRender();
+  bgRender();
 }
 /* a document as you have it, compared with one that came in (key order aside) */
 const canonJSON=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
@@ -3587,8 +3591,8 @@ const msTcs=m=>coTcFile()?fileList(coTcFile()):fileList(m.tcFile);
 async function poImgPng(bl){const u=URL.createObjectURL(bl);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);
   return await new Promise(ok=>c.toBlob(b=>ok(b),'image/png'))}finally{URL.revokeObjectURL(u)}}
 /* a PO whose PDF is missing its attachments or terms (e.g. an earlier merge was interrupted) is rebuilt when Orders & invoices is opened */
-const MERGE_TRIED=new Set();
-function poMergeCheck(){for(const [oid,o] of Object.entries(S.orders)){if(!o||!o.poFile||!o.poFile.id||MERGE_TRIED.has(oid)||UI.tcBusy)continue;
+const MERGE_TRIED=new Set();let CO_OK=false;
+function poMergeCheck(){if(!CO_OK)return;for(const [oid,o] of Object.entries(S.orders)){if(!o||!o.poFile||!o.poFile.id||MERGE_TRIED.has(oid)||UI.tcBusy)continue;
   const A=poAtts(o),T=poTcs(o);const sig=T.map(x=>x.id).join('+'),asig=A.map(x=>x.id).join('+');const merged=!!(o.poBase&&(o.poFile.tc||o.poFile.att));
   const ok=(!A.length&&!T.length)?!merged:(merged&&(o.poFile.tc||'')===sig&&(o.poFile.att||'')===asig);if(ok)continue;MERGE_TRIED.add(oid);setTimeout(()=>poMergeTc(oid),0);return}}
 async function poMergeTc(oid){const o=S.orders[oid];if(!o||!o.poFile||!o.poFile.id)return;
@@ -5239,6 +5243,7 @@ const fxOut=v=>String(Math.round(v*100)/100);
 /* the labour cost log's number boxes take sums */
 const LLOG_NUMF=/^llog\|\d+\|(hire|ox|pm|cost|hireCost|pmCost)$/;
 const llogFxv=(b,v)=>UI.llogFx&&UI.llogFx[b]!=null?UI.llogFx[b]:v;
+const llogBadShown=()=>!!(UI.llogBad&&UI.llogBad.size&&[...UI.llogBad].some(b=>{const e=viewEl.querySelector('[data-b="'+CSS.escape(b)+'"]');return !!(e&&e.classList.contains('fx-bad'))}));
 function llogFxCommit(t){const b=t&&t.dataset&&t.dataset.b;if(!b||!LLOG_NUMF.test(b))return;const F=UI.llogFx||(UI.llogFx={});
   const [,i,f]=b.split('|');const r=S.llog.rows[+i];
   if(!/^\s*=/.test(t.value)){delete F[b];return}
@@ -8461,8 +8466,15 @@ V.calc=()=>`<div class="stack">${head('Estimate hour per task','Pick items and q
 
 /* ---------- rendering ---------- */
 const viewEl=document.getElementById('view');
-let rTimer=null;
-function scheduleRender(ms=60){clearTimeout(rTimer);rTimer=setTimeout(render,ms)}
+let rTimer=null,RBG=false;const RBG_T={};
+function scheduleRender(ms=60){RBG=false;clearTimeout(rTimer);rTimer=setTimeout(()=>{rTimer=null;const bg=RBG;RBG=false;render(bg?RBG_T:undefined)},ms)}
+/* a redraw for a save finishing or someone else's change: when nothing on screen would change, the page is left as it is */
+function bgRender(ms=60){const pend=!!rTimer;clearTimeout(rTimer);if(!pend)RBG=true;rTimer=setTimeout(()=>{rTimer=null;const bg=RBG;RBG=false;render(bg?RBG_T:undefined)},ms)}
+/* every box on the page still shows what the last redraw put in it (nothing typed and not yet taken in) */
+function ctlClean(root){for(const el of root.querySelectorAll('input,textarea,select')){const t=el.type;
+  if(el.tagName==='SELECT'){if(el.multiple||el.size>1){for(const o of el.options)if(o.selected!==o.defaultSelected)return false}else{let d=-1;for(let i=0;i<el.options.length;i++)if(el.options[i].defaultSelected)d=i;if(d<0&&el.options.length)d=0;if(el.selectedIndex!==d)return false}}
+  else if(t==='checkbox'||t==='radio'){if(el.checked!==el.defaultChecked)return false}
+  else if(t!=='file'&&el.value!==el.defaultValue)return false}return true}
 const canAddProject=()=>!(HOSTED&&window.__me&&window.__me.role!=='admin'&&window.__me.scope==='packages')||!!(HOSTED&&window.__padm&&window.__padm.length);
 /* the packages I'm the package admin of (a company I've been invited as): known at start so "+ Add project" shows */
 async function padmLoad(){const sb=window.__sb,me=window.__me;if(!sb||!me||me.role==='admin'||me.scope!=='packages')return;
@@ -8807,8 +8819,8 @@ document.addEventListener('pointerdown',e=>{const t=e.target&&e.target.closest&&
 function ptrEnd(){clearTimeout(PTR.tm);if(!PTR.on)return;PTR.on=false;if(PTR.held){PTR.held=false;setTimeout(render,0)}}
 document.addEventListener('pointerup',ptrEnd,true);document.addEventListener('pointercancel',ptrEnd,true);addEventListener('blur',ptrEnd);
 let RENDER_Q=false;
-function render(){
-  MEMO_GEN++;
+function render(bgTok){
+  MEMO_GEN++;const bg=bgTok===RBG_T;
   if(inFocusMove()){if(!RENDER_Q){RENDER_Q=true;setTimeout(()=>{RENDER_Q=false;render()},0)}return}
   if(PTR.on&&Date.now()-PTR.t<3000){PTR.held=true;return}
   if(RD&&RD.on){RD.held=true;return}/* not while a row is being dragged: it redraws when you let go */
@@ -8835,9 +8847,10 @@ function render(){
   /* on a phone or tablet the box being typed in is never swapped for a new one (an iPhone keyboard jumps back to letters when it is):
      the page is updated around it instead */
   const keepBox=TOUCH()&&MORPH_VIEW===UI.view&&!!viewEl.firstChild&&!!a&&viewEl.contains(a)&&isTextBox(a);
-  if(!keepBox)focusHold(FS);
+  const same=bg&&!keepBox&&MORPH_VIEW===UI.view&&!!viewEl.firstChild&&html===LAST_HTML&&UI.view!=='notes'&&UI.view!=='claim'&&ctlClean(viewEl);/* the Claim is already updated in place */
+  if(!keepBox&&!same)focusHold(FS);
   const sameTab=MORPH_VIEW===UI.view&&!!viewEl.firstChild,sy=window.scrollY||0;
-  if((UI.view==='claim'&&MORPH_VIEW==='claim'||keepBox)&&viewEl.firstChild){if(keepBox||html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;
+  if(same){}else if((UI.view==='claim'&&MORPH_VIEW==='claim'||keepBox)&&viewEl.firstChild){if(keepBox||html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;LAST_HTML=html;
   if(sameTab&&sy>0){RENDER_SY=sy;RENDER_T0=performance.now()}MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{defHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
@@ -8857,7 +8870,7 @@ function render(){
 }
 /* the redraw keeps the page where you'd scrolled it: put back straight away, and again once its tables have settled (unless you've
    scrolled since) */
-let RENDER_SY=null,RENDER_T0=0,SCROLL_DELIB=0;
+let RENDER_SY=null,RENDER_T0=0,SCROLL_DELIB=0,LAST_HTML='';
 /* the app moving the page on purpose (to show a row, a menu, the top of a new tab) wins too */
 const SCROLL_TO0=window.scrollTo.bind(window);
 (()=>{const w=(o,k)=>{const f=o&&o[k];if(typeof f!=='function')return;o[k]=function(){SCROLL_DELIB=performance.now();return f.apply(this,arguments)}};w(window,'scrollTo');w(window,'scrollBy');w(Element.prototype,'scrollIntoView');w(Element.prototype,'scrollIntoViewIfNeeded')})();
@@ -13495,7 +13508,7 @@ const offBlobPut=(k,b)=>offPut('blobs',k,b),offBlobGet=k=>offGet('blobs',k);
 function offIsAuth(e){if(!e)return false;const m=String(e.message||e.details||e.msg||e.error_description||'')+' '+String(e.code||'');return e.status===401||/\bPGRST30[0-3]\b|JWT|jwt|token (is )?expired|invalid claim|not authenticated|refresh token/i.test(m)}
 function offIsNet(e){if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;const m=String(e&&(e.message||e.details||e)||'');return e instanceof TypeError||/Failed to fetch|NetworkError|Load failed|network ?error|fetch failed|ERR_INTERNET|ERR_NAME|timed? ?out/i.test(m)}
 async function offOutbox(){return (await offVals('outbox')).filter(x=>x&&x.u===OFF.user).sort((a,b)=>a.t-b.t)}
-async function offCount(){const n=(await offOutbox()).length+((await offVals('blobs')).length?0:0);const was=OFF.n;OFF.n=n;if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean))setSave('saved');if(was!==n&&UI.view==='site')scheduleRender(0)}
+async function offCount(){const n=(await offOutbox()).length+((await offVals('blobs')).length?0:0);const was=OFF.n;OFF.n=n;if(!Object.keys(pending).length&&!Object.values(inflight).some(Boolean)&&!llogBadShown())setSave('saved');if(was!==n&&UI.view==='site')scheduleRender(0)}
 async function offClearUser(){try{const d=await offIdb();for(const st of ['colls','outbox']){const keys=await offTx(st,'readonly',o=>o.getAllKeys());for(const k of keys||[])if(String(k).startsWith(OFF.user+'|'))await offDel(st,k)}}catch(e){}}
 function makeSbDb(sb){
   const parent=p=>p.split('/').slice(0,-1).join('/');const T='docs';const U=()=>OFF.user+'|';
@@ -13517,7 +13530,10 @@ function makeSbDb(sb){
   async function emit(c){const L=listeners[c];if(!L||!L.size)return;const at=Date.now();try{const rows=await fetchColl(c);const snap={docs:rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data})),metadata:{fromCache:false,hasPendingWrites:false},at};snap.size=snap.docs.length;snap.empty=!snap.size;for(const f of L)f.next(snap)}catch(e){if(e&&e.code==='unauthenticated'){setTimeout(()=>bump(c),8000);return}for(const f of L)f.err&&f.err(e)}}
   const timers={};const bump=c=>{clearTimeout(timers[c]);timers[c]=setTimeout(()=>emit(c),120)};
   sb.channel('docs-all').on('postgres_changes',{event:'*',schema:'public',table:T},pl=>{const p=(pl.new&&pl.new.path)||(pl.old&&pl.old.path);if(p)bump(parent(p))}).subscribe();
-  setInterval(()=>{for(const c in listeners)if(listeners[c].size)emit(c)},60000);
+  let SB_ALL=Date.now();const sbAll=()=>{SB_ALL=Date.now();for(const c in listeners)if(listeners[c].size)emit(c)};
+  setInterval(()=>{if(!document.hidden)sbAll()},60000);
+  /* back in the app after it was in the background (a phone locked, another tab): read again straight away if it's been a while */
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-SB_ALL>30000)sbAll()});
   return {
     doc(p){return {
       async set(data){if(OFF.n||navigator.onLine===false)return queue(p,data);try{const {error}=await sb.from(T).upsert({path:p,coll:parent(p),data,updated_at:new Date().toISOString()});if(error)throw error}catch(e){if(offIsNet(e)||offIsAuth(e))return queue(p,data);throw Object.assign(e,{code:'unavailable'})}cacheRow(p,data)},
@@ -14094,37 +14110,84 @@ function makeSqlSb(q){const T=new Set(['team','packages','package_members','pack
   return {from,rpc,auth:{signInWithOtp:async()=>({error:{message:'claude_page'}})}}}
 function makeMcpDb(mcp){
   const parent=p=>p.split('/').slice(0,-1).join('/');const lit=v=>"'"+String(v).replace(/'/g,"''")+"'";
-  async function q(sql){const r=await mcp.callTool('Supabase','execute_sql',{project_id:SB_PROJECT,query:sql},{cache:false});
+  /* strict (reads): a reply that can't be read is an error, never an empty list: an empty list looks as if everything was deleted */
+  async function q(sql,strict){const r=await mcp.callTool('Supabase','execute_sql',{project_id:SB_PROJECT,query:sql},{cache:false});
     const pl=r&&r.payload;if(DIAG.steps.length<12)diag('payload',typeof pl+' '+(typeof pl==='string'?pl:JSON.stringify(pl)).slice(0,300)+' | content '+JSON.stringify(r&&r.content||[]).slice(0,200));const txt=typeof pl==='string'?pl:pl&&typeof pl.result==='string'?pl.result:JSON.stringify(pl||'');
     let body=txt;const ce=txt.lastIndexOf('</untrusted-data-');if(ce>=0){const os=txt.lastIndexOf('<untrusted-data-',ce);const oe=os>=0?txt.indexOf('>',os):-1;if(oe>0&&oe<ce)body=txt.slice(oe+1,ce)}body=body.trim();
-    if(!body)return [];try{const v=JSON.parse(body);return Array.isArray(v)?v:[]}catch(e){if(/error/i.test(body))throw {code:'tool_error',message:body.slice(0,200)};return []}}
-  const listeners={},sig={};let want=new Set(),timer=null;
-  const snap=(rows,at)=>{const docs=rows.map(r=>({id:r.path.split('/').pop(),exists:true,data:()=>r.data}));return {docs,metadata:{fromCache:false,hasPendingWrites:false},size:docs.length,empty:!docs.length,at}};
-  const BIGC=c=>/(^|\/)dwgreg$/.test(c);
-  async function fetchColls(cs){if(!cs.length)return;const at=Date.now();const small=cs.filter(c=>!BIGC(c));const rows=small.length?await q(`select path, coll, data from public.docs where coll in (${small.map(lit).join(',')})`):[];
-    for(const c of cs.filter(BIGC))for(let off=0;;off+=1500){const part=await q(`select path, coll, data from public.docs where coll = ${lit(c)} order by path limit 1500 offset ${off}`);rows.push(...part);if(part.length<1500)break}
-    const by={};for(const c of cs)by[c]=[];for(const r of rows)if(by[r.coll])by[r.coll].push({path:r.path,data:typeof r.data==='string'?JSON.parse(r.data):r.data});
-    if(cs.includes('projects'))diag('projects rows',by.projects.length);
-    for(const c of cs){const L=listeners[c];if(L)for(const f of L)f.next(snap(by[c],at))}}
-  function bump(c){want.add(c);clearTimeout(timer);timer=setTimeout(()=>{const cs=[...want].filter(x=>listeners[x]&&listeners[x].size);want=new Set();fetchColls(cs).catch(e=>{console.error(e);for(const x of cs)for(const f of listeners[x]||[])f.err&&f.err(e)})},80)}
-  async function poll(){const cs=Object.keys(listeners).filter(c=>listeners[c].size);if(!cs.length||document.hidden)return;
-    try{const rows=await q(`select coll, count(*)::int as n, max(updated_at)::text as t from public.docs where coll in (${cs.map(lit).join(',')}) group by coll`);
-      const now={};for(const r of rows)now[r.coll]=r.n+'|'+r.t;const ch=[];for(const c of cs){const v=now[c]||'0';if(sig[c]!==undefined&&sig[c]!==v)ch.push(c);sig[c]=v}
-      if(ch.length)await fetchColls(ch)}catch(e){console.error(e)}}
+    const bad=()=>/error/i.test(body)?{code:'tool_error',message:body.slice(0,200)}:strict&&body?{code:'bad_reply',message:'The reply from Supabase couldn’t be read.'}:null;
+    let v;if(body){try{v=JSON.parse(body)}catch(e){}}if(Array.isArray(v))return v;const e=bad();if(e)throw e;return []}
+  /* T: when a record was last saved, in microseconds */
+  const T='(extract(epoch from updated_at)*1000000)::bigint';const pj=v=>typeof v==='string'?JSON.parse(v):v;
+  const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+  /* C[coll]: the list as last read, path -> {d: data, t: saved at}; W[coll]: the newest save seen in a full look at the list */
+  const C={},W={},listeners={};const live=c=>!!(listeners[c]&&listeners[c].size);const BIGC=c=>/(^|\/)dwgreg$/.test(c);
+  const snapOf=(c,at)=>{const docs=[...C[c]].map(([p,e])=>({id:p.split('/').pop(),exists:true,data:()=>e.d}));return {docs,metadata:{fromCache:false,hasPendingWrites:false},size:docs.length,empty:!docs.length,at}};
+  const emit=(c,at,only)=>{if(!C[c]||!live(c))return;const sn=snapOf(c,at);for(const f of only?[only]:[...listeners[c]])try{f.next(sn)}catch(e){console.error(e)}};
+  const fail=(cs,e)=>{console.error(e);for(const c of cs)for(const f of listeners[c]||[])f.err&&f.err(e)};
+  const row=r=>({d:pj(r.data),t:r.t==null?null:+r.t});
+  async function full(cs){const at=Date.now();const small=cs.filter(c=>!BIGC(c)),rows=[];
+    if(small.length)rows.push(...await q(`select path, coll, data, ${T} as t from public.docs where coll in (${small.map(lit).join(',')})`,true));
+    for(const c of cs.filter(BIGC))for(let off=0;;off+=1500){const part=await q(`select path, coll, data, ${T} as t from public.docs where coll = ${lit(c)} order by path limit 1500 offset ${off}`,true);rows.push(...part);if(part.length<1500)break}
+    const by={};for(const c of cs)by[c]=new Map();for(const r of rows)if(by[r.coll])by[r.coll].set(r.path,row(r));
+    if(cs.includes('projects'))diag('projects rows',by.projects.size);
+    for(const c of cs){C[c]=by[c];let w=0;for(const e of by[c].values())if(e.t>w)w=e.t;W[c]=w;emit(c,at)}}
+  /* which records changed: path and time only (with 10 seconds' overlap for the first 2 minutes, for saves that finish out of
+     order), then the data of
+     the ones that differ from what's kept. A list that has lost records is checked path by path. */
+  async function check(cs,force){cs=cs.filter(c=>C[c]);if(!cs.length)return;const at=Date.now();const changed=new Set();
+    const cut=`case coll ${cs.map(c=>{const w=`to_timestamp(${((W[c]||0)/1e6).toFixed(6)})`;return `when ${lit(c)} then ${w} - case when now() - ${w} < interval '2 minutes' then interval '10 seconds' else interval '0 seconds' end`}).join(' ')} end`;
+    const st=await q(`select coll, count(*)::int as n, coalesce(json_agg(json_build_object('p',path,'t',${T},'z',octet_length(data::text))) filter (where updated_at > ${cut}),'[]'::json) as ch from public.docs where coll in (${cs.map(lit).join(',')}) group by coll`,true);
+    const by={};for(const r of st)by[r.coll]=r;const need=new Map(),recount=[];
+    for(const c of cs){const r=by[c]||{n:0,ch:[]},m=C[c];let w=W[c]||0,add=0;
+      for(const x of pj(r.ch)||[]){const t=+x.t;if(t>w)w=t;const e=m.get(x.p);if(!e)add++;if(!e||e.t!==t)need.set(x.p,{c,z:+x.z||0})}
+      W[c]=w;if(m.size+add!==+r.n)recount.push(c)}
+    if(recount.length){const ps=await q(`select path, coll, ${T} as t from public.docs where coll in (${recount.map(lit).join(',')})`,true);const seen={};for(const c of recount)seen[c]=new Set();
+      for(const r of ps){if(!seen[r.coll])continue;seen[r.coll].add(r.path);const e=C[r.coll].get(r.path);if(!e||e.t!==+r.t)need.has(r.path)||need.set(r.path,{c:r.coll,z:0})}
+      for(const c of recount)for(const p of [...C[c].keys()])if(!seen[c].has(p)){C[c].delete(p);changed.add(c)}}
+    const chunks=[];let ch=[],sz=0;for(const [p,x] of need){if(ch.length&&(sz+x.z>400000||ch.length>=300)){chunks.push(ch);ch=[];sz=0}ch.push(p);sz+=x.z}if(ch.length)chunks.push(ch);
+    for(const k of chunks)for(const r of await q(`select path, coll, data, ${T} as t from public.docs where path in (${k.map(lit).join(',')})`,true)){const m=C[r.coll];if(!m)continue;const n=row(r),e=m.get(r.path);
+      if(e&&e.t!=null&&n.t!=null&&e.t>n.t)continue;/* yours, saved since */
+      if(e&&canon(e.d)===canon(n.d)){e.t=n.t;continue}m.set(r.path,n);changed.add(r.coll)}
+    for(const c of cs)if(changed.has(c)||(force&&force.has(c)))emit(c,at)}
+  /* one look at a time; what's asked for meanwhile waits for the next */
+  const WANT={full:new Set(),chk:new Set(),force:new Set()};let tm=null,due=0,running=false,again=false;
+  function sched(ms){const at=Date.now()+ms;if(tm&&due<=at)return;clearTimeout(tm);due=at;tm=setTimeout(()=>{tm=null;run()},ms)}
+  async function run(){if(running){again=true;return}running=true;
+    try{const fl=[...WANT.full].filter(live);WANT.full.clear();const ck=[...WANT.chk].filter(c=>live(c)&&C[c]&&!fl.includes(c));const force=new Set(WANT.force);WANT.chk.clear();WANT.force.clear();
+      if(fl.length){try{await full(fl)}catch(e){if(fl.length>1){for(const c of fl)try{await full([c])}catch(e2){fail([c],e2)}}else fail(fl,e)}}
+      if(ck.length){try{await check(ck,force)}catch(e){console.error(e)}}}
+    finally{running=false;if(again){again=false;sched(60)}}}
+  function look(c,force,ms){if(C[c]){WANT.chk.add(c);if(force)WANT.force.add(c)}else WANT.full.add(c);sched(ms)}
+  function poll(){if(document.hidden)return;for(const c in listeners)if(live(c))look(c,false,0)}
   setInterval(poll,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
-  const after=async c=>{bump(c);setTimeout(poll,1500)};
+  const after=c=>{if(live(c))look(c,false,2000)};
+  /* saves: one statement for the saves made at the same moment, run in order with deletes and reads (so a read sees your saves) */
+  let chain=Promise.resolve();const serial=fn=>{const r=chain.then(fn);chain=r.then(()=>{},()=>{});return r};
+  const WQ=[];let wqT=null;
+  function queue(){if(wqT){clearTimeout(wqT);wqT=null}const items=WQ.splice(0);if(items.length)serial(()=>writeAll(items))}
+  async function upsert(grp){const rows=await q(`insert into public.docs (path, coll, data, updated_at) values ${grp.map(it=>`(${lit(it.p)}, ${lit(parent(it.p))}, ${lit(it.json)}::jsonb, now())`).join(', ')} on conflict (path) do update set coll = excluded.coll, data = excluded.data, updated_at = now() returning path, ${T} as t`);
+    const tt={};for(const r of rows)tt[r.path]=r.t;for(const it of grp){const c=parent(it.p);if(C[c])C[c].set(it.p,{d:JSON.parse(it.json),t:tt[it.p]!=null?+tt[it.p]:null})}}
+  async function writeAll(items){const by=new Map();for(const it of items){if(!by.has(it.p))by.set(it.p,[]);by.get(it.p).push(it)}
+    const last=[...by.values()].map(a=>a[a.length-1]);const groups=[];let g=[],sz=0;for(const it of last){if(g.length&&sz+it.json.length>300000){groups.push(g);g=[];sz=0}g.push(it);sz+=it.json.length}if(g.length)groups.push(g);
+    const settle=(it,e)=>{for(const x of by.get(it.p))e?x.rej(e):x.res()};
+    for(const grp of groups){try{await upsert(grp);grp.forEach(it=>settle(it))}catch(e){if(grp.length===1)settle(grp[0],e);else for(const it of grp){try{await upsert([it]);settle(it)}catch(e2){settle(it,e2)}}}}
+    for(const c of new Set(last.map(it=>parent(it.p))))after(c)}
   return {
     sql:q,
     async ping(){const r=await q('select 1 as ok');if(!(r[0]&&r[0].ok===1))throw {code:'tool_error',message:'Supabase answered, but the reply couldn’t be read.'}},
-    doc(p){return {
-      async set(data){await q(`insert into public.docs (path, coll, data, updated_at) values (${lit(p)}, ${lit(parent(p))}, ${lit(JSON.stringify(data))}::jsonb, now()) on conflict (path) do update set coll = excluded.coll, data = excluded.data, updated_at = now()`);after(parent(p))},
-      async update(patch){const r=await q(`select data from public.docs where path = ${lit(p)}`);if(!r.length)throw {code:'invalid_argument',message:'missing'};const cur=typeof r[0].data==='string'?JSON.parse(r[0].data):r[0].data;
-        await q(`update public.docs set data = ${lit(JSON.stringify(jsonMerge(cur,patch)))}::jsonb, updated_at = now() where path = ${lit(p)}`);after(parent(p))},
-      async delete(){await q(`delete from public.docs where path = ${lit(p)}`);after(parent(p))},
-      async get(){const r=await q(`select data from public.docs where path = ${lit(p)}`);const d=r[0]&&(typeof r[0].data==='string'?JSON.parse(r[0].data):r[0].data);return {id:p.split('/').pop(),exists:!!d,data:()=>d||null}}
+    doc(p){const c=parent(p);return {
+      set(data){const json=JSON.stringify(data);return new Promise((res,rej)=>{WQ.push({p,json,res,rej});if(!wqT)wqT=setTimeout(queue,25)})},
+      update(patch){queue();return serial(async()=>{const r=await q(`select data from public.docs where path = ${lit(p)}`,true);if(!r.length)throw {code:'invalid_argument',message:'missing'};const cur=pj(r[0].data);
+        const json=JSON.stringify(jsonMerge(cur,patch));const u=await q(`update public.docs set data = ${lit(json)}::jsonb, updated_at = now() where path = ${lit(p)} returning ${T} as t`);
+        if(C[c])C[c].set(p,{d:JSON.parse(json),t:u[0]&&u[0].t!=null?+u[0].t:null});after(c)})},
+      delete(){queue();return serial(async()=>{await q(`delete from public.docs where path = ${lit(p)}`);if(C[c])C[c].delete(p);after(c)})},
+      get(){queue();return serial(async()=>{const r=await q(`select data from public.docs where path = ${lit(p)}`,true);const d=r[0]&&pj(r[0].data);return {id:p.split('/').pop(),exists:!!d,data:()=>d||null}})}
     }},
-    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);bump(c);return ()=>listeners[c].delete(f)}}},
-    refresh(c){bump(c)}
+    collection(c){return {onSnapshot(next,err){const f={next,err};(listeners[c]=listeners[c]||new Set()).add(f);
+      /* a list already kept (back to a job you had open) shows at once, then is checked */
+      if(C[c]){setTimeout(()=>{if(listeners[c]&&listeners[c].has(f))emit(c,Date.now(),f)},0);look(c,false,300)}else look(c,false,80);
+      return ()=>listeners[c].delete(f)}}},
+    refresh(c){look(c,true,80)}
   }}
 /* ---------- Notes: the project's notebook, laid out like OneNote ----------
    Coloured section tabs across the top, the section's pages down the side, and the open page: its title, the date and time it was
@@ -14759,8 +14822,8 @@ setTimeout(()=>{try{dpAutoStart()}catch(e){}},2000);
       if(PID!=='main'&&!PROJ[PID]&&!isDirty('projects/'+PID)&&!sn.metadata.fromCache){PID='main';try{localStorage.setItem('ox_pid','main')}catch(e){}blankState();subscribe()}
       if(HOSTED&&PROJ_LOADED&&!projList().some(x=>x.id===PID)){const f=projList()[0];if(f)switchProject(f.id)}
       if(HOSTED&&PROJ_LOADED&&!canAddProject()&&!projList().length)document.getElementById('banner').innerHTML='<div class="banner">No projects have been shared with you yet. Ask an admin to add you to a package.</div>';
-      scheduleRender()},e=>console.error(e));
-    db.collection('company').onSnapshot(sn=>{for(const d of sn.docs){const p='company/'+d.id;exists.add(p);if(!isDirty(p))COMPANY[d.id]=clone(d.data())}MERGE_TRIED.clear();if(UI.view==='orders')setTimeout(poMergeCheck,300);scheduleRender()},e=>console.error(e));
+      bgRender()},e=>console.error(e));
+    db.collection('company').onSnapshot(sn=>{const tc0=(coTcFile()||{}).id||'';for(const d of sn.docs){const p='company/'+d.id;exists.add(p);if(!isDirty(p))COMPANY[d.id]=clone(d.data())}if(!CO_OK||((coTcFile()||{}).id||'')!==tc0)MERGE_TRIED.clear();CO_OK=true;if(UI.view==='orders')setTimeout(poMergeCheck,300);bgRender()},e=>console.error(e));
     subscribe();
   }
 })();
