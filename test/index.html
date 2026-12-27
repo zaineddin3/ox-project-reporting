@@ -2930,14 +2930,14 @@ function invRowLine(tk,ocr){
 function invTotals(flat){
   const AMT='\\$?\\s*(\\(?-?\\$?[\\d,]+\\.\\d{2}\\)?(?:\\s?-(?![\\d$])|\\s?CR\\b)?)';
   const amts=re=>{const out=[];const g=new RegExp(re.source.replace('$AMT',AMT),'gi');let m;while((m=g.exec(flat))){const v=invNum(m[1].replace(/\s+/g,''));if(v!=null)out.push(v)}return out};
-  const exA=amts(/(?:total\s+ex(?:cl(?:uding|\.)?)?\.?\s*(?:of\s+)?gst|sub-?\s*total(?:\s+ex(?:cl)?\.?\s*gst)?|nett?\s+(?:total|amount)|amount\s+ex(?:cl)?\.?\s*gst|total\s+before\s+gst|total\s*\(?\s*ex(?:cl)?\.?\s*gst\s*\)?|sale\s+amount)[^0-9$\-(]{0,30}$AMT/);
+  const exA=amts(/(?:total[^0-9$]{0,50}?\b(?:exclusive|excluding|excl\.?)\s+(?:of\s+)?gst\s*\)?\s*:?|total\s+ex(?:cl(?:uding|\.)?)?\.?\s*(?:of\s+)?gst|sub-?\s*total(?:\s+ex(?:cl)?\.?\s*gst)?|nett?\s+(?:total|amount)|amount\s+ex(?:cl)?\.?\s*gst|total\s+before\s+gst|total\s*\(?\s*ex(?:cl)?\.?\s*gst\s*\)?|sale\s+amount)[^0-9$\-(]{0,30}$AMT/);
   const gstA=amts(/\b(?:gst(?:\s+(?:amount|total|10%|@\s*10%))?(?!\s*(?:no|reg|inc|incl))|tax(?:\s*\(\s*10\s*%\s*\)|\s*@?\s*10\s*%)?(?:\s+(?:amount|total))?(?!\s*(?:invoice|inv\b|inc|excl|ex\b|rate|code|id\b|no\b|number|file|period|point)))[^0-9$\-(a-z]{0,20}$AMT/);
   /* GST shown as included in a total (retail): "GST included in total $11.08", "Total includes GST of $11.08" */
   const gstIn=amts(/(?:gst\s+included(?:\s+in\s+(?:the\s+)?(?:total|price|amount))?|includes\s+gst(?:\s+of)?)[^0-9$\-(]{0,12}$AMT/);
   const G=gstA.concat(gstIn);
-  const incA=amts(/(?:total\s+inc(?:l(?:uding|\.)?)?\.?\s*gst|total\s*\(\s*(?:inc(?:l(?:uding|\.)?)?\.?\s*gst|aud|a\$)\s*\)|invoice\s+total|total\s+amount|amount\s+due|total\s+due|balance\s+due|total\s+payable|(?<![a-z]\s)total)(?!\s*ex)(?!\s*includes)[^0-9$\-(]{0,30}$AMT/);
+  const incA=amts(/(?:total[^0-9$]{0,50}?\b(?:inclusive|including|incl\.?)\s+(?:of\s+)?gst\s*\)?\s*:?|total\s+inc(?:l(?:uding|\.)?)?\.?\s*gst|total\s*\(\s*(?:inc(?:l(?:uding|\.)?)?\.?\s*gst|aud|a\$)\s*\)|invoice\s+total|total\s+amount|amount\s+due|total\s+due|balance\s+due|total\s+payable|(?<![a-z]\s)total)(?!\s*ex)(?!\s*includes)[^0-9$\-(]{0,30}$AMT/);
   const close=(a,b)=>Math.abs(a-b)<=Math.max(0.05,Math.abs(b)*0.002);let ex=null,ok=false;
-  for(const e of exA){if(G.some(g=>incA.some(t=>close(e+g,t)))||gstA.some(g=>close(g,e*0.1))){ex=e;ok=true;break}}
+  for(const e of exA){if(G.some(g=>incA.some(t=>close(e+g,t)))||gstA.some(g=>close(g,e*0.1))||incA.some(t=>close(e*1.1,t))){ex=e;ok=true;break}}
   /* the GST is an eleventh of the total including GST: the ex-GST total is the difference (a "subtotal" can leave out freight) */
   if(ex==null&&incA.length&&G.length){for(const t of incA.slice().sort((a,b)=>Math.abs(b)-Math.abs(a))){const g=G.find(g=>Math.abs(g)>0&&close(Math.abs(g),Math.abs(t)/11));if(g!=null){ex=Math.round((t-(t<0?-Math.abs(g):Math.abs(g)))*100)/100;ok=true;break}}}
   if(ex==null&&exA.length){const top=incA.length?Math.max(...incA.map(Math.abs)):Infinity;const c=exA.filter(v=>Math.abs(v)<top+0.01);ex=c.length?c.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a):exA[0]}
@@ -2970,7 +2970,7 @@ function parseInvoiceText(text){if(text&&text.length>250000)text=text.slice(0,25
   const colVal=(hre,vre)=>{for(let k=0;k+1<rows.length&&k<400;k++){const H=rows[k].t.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);if(H.length<2||H.some(h=>/\d/.test(h)))continue;
     const ci=H.findIndex(h=>hre.test(h));if(ci<0)continue;const V=rows[k+1].t.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);const vi=V.length>=H.length?ci:ci-(H.length-V.length);const v=vi>=0?String(V[vi]||''):'';if(vre.test(v))return v}return ''};
   const pick=re=>{const g=new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g');let m;while((m=g.exec(flat))){const v=m[m.length-1];if(v&&/\d/.test(v)&&!ISDATE.test(v)){const mm=/^\d{1,4}$/.test(v)&&flat.slice(m.index+m[0].length).match(/^ (\d[\d\-\/]{2,})\b/);return mm&&!/^\d{1,2}[\/.\-]\d{1,2}([\/.\-]|$)/.test(mm[1])?v+mm[1]:v}g.lastIndex=m.index+1}return ''};
-  const invoiceNo=(pick(/\b(?:tax\s+)?invoice\s*(?:no\.?|number|num|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\b(?:credit|adjustment)\s+note\s*(?:no\.?|number|num|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binv\.?\s*(?:no\.?|#|:)\s*:?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s+(\d{4,}[A-Z0-9\-\/]*)\b/i)
+  const invoiceNo=(pick(/\b(?:tax\s+)?invoice\s*(?:no\.?|number|num|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\b(?:credit|adjustment)\s+note\s*(?:no\.?|number|num|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s*[:#]\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binv\.?\s*(?:no\.?|#|:)\s*:?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i)||pick(/\binvoice\s+(\d{4,}[A-Z0-9\-\/]*)\b/i)||pick(/\b(?:tax\s+)?invoice\s*:?\s*#\s*([A-Z0-9\-\/]*\d[A-Z0-9\-\/]*)/i)
     ||colVal(/^(?:tax\s+)?invoice\s*(?:no\.?|number|num|#):?$/i,/^(?=[A-Z0-9\-\/]*\d)(?!\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$)[A-Z0-9][A-Z0-9\-\/]{2,}$/i)
     /* a scan: a stray mark read between the label and the number ("Invoice No: SE 966100") */
     ||(rows.some(r=>r.ocr)?pick(/\binvoice\s*(?:no\.?|number|#)\s*[:#]?\s*[A-Za-z]{1,3}\s+(\d[A-Z0-9\-\/]{3,})/i):'')).replace(/[.,;:]+$/,'');
@@ -3023,9 +3023,13 @@ function parseInvoiceText(text){if(text&&text.length>250000)text=text.slice(0,25
   /* a lump-sum or progress-claim invoice has no quantity × price lines: use one line for the ex-GST total, described by what it is */
   if(!lines.length&&totalExGst){const near=v=>x=>Math.abs(Math.abs(x)-Math.abs(v))<=Math.max(0.02,Math.abs(v)*0.002);let ds='';
     const kw=flat.match(/\b(down\s+payment|deposit|progress\s+claim(?:\s+(?:no\.?|#)?\s*\d+)?|claim\s*(?:no\.?|#)\s*\d+|retention(?:\s+release)?|variation(?:\s+(?:no\.?|#)?\s*\d+)?)\b/i);
+    let rowDs='';for(const r of rows){const ws=r.t.split(/\s+/);const nums=ws.map(invNum).filter(v=>v!=null);if(!nums.some(near(totalExGst))&&!nums.some(near(totalExGst*1.1)))continue;const words=r.t.split(/\s{2,}|\s(?=\$?[\d,]+\.\d{2}\b)/).filter(t=>/[A-Za-z]{3,}/.test(t)&&!INV_SKIP.test(t)&&!INV_STOP.test(t));if(words.length){rowDs=words.join(' ');break}}
     if(kw){ds=kw[1].replace(/\s+/g,' ');ds=ds[0].toUpperCase()+ds.slice(1).toLowerCase();const pc=flat.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:of\s+(?:the\s+)?(?:total|contract|order|value))?/i)||flat.match(/percentage[^0-9]{0,40}(\d{1,3}(?:\.\d+)?)\s*%/i);const of=flat.match(/total\s+doc(?:ument)?\s+excl?\.?\s*gst[^0-9]{0,30}([\d,]+\.\d{2})/i)||flat.match(/([\d,]+\.\d{2})[^0-9]{0,30}total\s+doc(?:ument)?\s+excl?\.?\s*gst/i);
-      if(pc&&+pc[1]>0&&+pc[1]<100)ds+=' '+(+pc[1])+'%'+(of?' of $'+of[1]:'')}
-    if(!ds)for(const r of rows){const ws=r.t.split(/\s+/);const nums=ws.map(invNum).filter(v=>v!=null);if(!nums.some(near(totalExGst))&&!nums.some(near(totalExGst*1.1)))continue;const words=r.t.split(/\s{2,}|\s(?=\$?[\d,]+\.\d{2}\b)/).filter(t=>/[A-Za-z]{3,}/.test(t)&&!INV_SKIP.test(t)&&!INV_STOP.test(t));if(words.length){ds=words.join(' ');break}}
+      if(pc&&+pc[1]>0&&+pc[1]<100)ds+=' '+(+pc[1])+'%'+(of?' of $'+of[1]:'');
+      /* "Claim #06 for the following works at …: Progress contract work …" */
+      else if(/claim/i.test(kw[1])){const kl=kw[1].replace(/\s+/g,' ').toLowerCase();const kr=rows.find(r=>r.t.replace(/\s+/g,' ').toLowerCase().startsWith(kl)&&r.t.length<=140&&!/\d[\d,]*\.\d{2}\b/.test(r.t)&&!INV_SKIP.test(r.t)&&!INV_STOP.test(r.t));
+        if(kr)ds=kr.t.replace(/\s+/g,' ').replace(/[\s:;,\-]+$/,'');if(rowDs&&!ds.toLowerCase().includes(rowDs.toLowerCase()))ds+=': '+rowDs}}
+    if(!ds)ds=rowDs;
     if(!ds){const r=rows.find(r=>/(supply|install|works|stage)/i.test(r.t)&&!INV_SKIP.test(r.t)&&!INV_STOP.test(r.t));if(r)ds=r.t}
     lines.push({mat:(ds||('Invoice '+(invoiceNo||''))).replace(/\s+/g,' ').trim().slice(0,300),qty:1,unit:'',rate:totalExGst,lump:true})}
   for(const l of lines)l.mat=l.mat.replace(/\s+/g,' ').trim();
@@ -3056,7 +3060,7 @@ async function invReadFile(file,onPage){let blob=file;const imt=await blobImgTyp
     catch(e){console.error(e)}}
   const B=best();return {P:B.P,how:B.P?B.how:'',text:B.src,images,photo:!!imt}}
 /* invoices that already have a PDF but no materials (attached before automatic reading) are read when their order is opened */
-const AUTOREAD=new Set();const READER_V=3;/* bump when the reader improves: invoices it couldn't read are tried again */
+const AUTOREAD=new Set();const READER_V=4;/* bump when the reader improves: invoices it couldn't read are tried again */
 function invAutoRead(){if(UI.view!=='orders'||roView())return;for(const [oid,o] of Object.entries(S.orders)){if(!UI.open[oid])continue;(o.inv||[]).forEach((x,j)=>{const k=oid+'_'+j;
   if(!x.invFile||!x.invFile.id||invLines(x).length||num(x.readTried)>=READER_V||AUTOREAD.has(k)||EXT[k])return;AUTOREAD.add(k);x.readTried=READER_V;
   fileBlob(x.invFile).then(b=>extractInvoice(oid,j,b,true,{auto:1})).catch(e=>{console.error(e);EXT[k]={err:'Couldn’t open this invoice PDF to read it.'};render()})})}}
