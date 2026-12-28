@@ -329,7 +329,7 @@ function defectForm(arg={},vals){
  ${inp('d-due','Due date',v.due,'date')}${inp('d-ref','Client reference',v.ref)}</div>
  <div class="row" id="fpin"></div>
  <p class="bad" id="d-err" role="alert" hidden></p></div>
- <div class="df">${d?'<button class="b p" data-a="saveDefect" data-m="edit">Save changes</button>':'<button class="b p" data-a="saveDefect" data-m="issue">Save and issue</button><button class="b" data-a="saveDefect" data-m="next">Issue and add another</button><button class="b s" data-a="saveDefect" data-m="draft">Save draft</button>'}</div>`;
+ <div class="df">${d?'<button class="b p" data-a="saveDefect" data-m="edit">Save changes</button>'+(['manager','controller'].includes(role)?'<button class="b d" data-a="delAny" style="margin-left:auto">Delete defect</button>':''):'<button class="b p" data-a="saveDefect" data-m="issue">Save and issue</button><button class="b" data-a="saveDefect" data-m="next">Issue and add another</button><button class="b s" data-a="saveDefect" data-m="draft">Save draft</button>'}</div>`;
  drawFormPhotos();drawPin();show($('dF'));snap()
 }
 const drawFormPhotos=()=>{if($('fph'))$('fph').innerHTML=figs(form.photos,1)};
@@ -553,6 +553,9 @@ const A={
  delArch:async()=>{const d=D(openId);if(!d?.arch||!await ask({title:`Delete ${num(d)}?`,text:'It is removed for good, with its photos and history. This cannot be undone.',ok:'Delete',danger:1}))return;$('dD').close();await run('delete_archived',{p_id:d.id});if(d.photos?.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{});toast(num(d)+' deleted')},
  bulkDel:async()=>{const r=[...picked].map(D).filter(d=>d&&d.arch);if(!r.length)return toast('Only defects in the archive can be deleted.');if(!await ask({title:`Delete ${r.length} archived defect${r.length===1?'':'s'}?`,text:'They are removed for good, with their photos and history. This cannot be undone.',ok:'Delete',danger:1}))return;
    for(const d of r)await B.rpc('delete_archived',{p_id:d.id});B.flush();await refresh();for(const d of r)if(d.photos?.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{});selMode=false;picked.clear();render();toast(`${r.length} deleted`)},
+ delAny:async()=>{const d=form?.arg?.id&&D(form.arg.id);if(!d||!['manager','controller'].includes(role))return;
+   if(!await ask({title:`Delete ${num(d)}?`,text:'It is removed for good, with its photos and history. This cannot be undone.',ok:'Delete',danger:1}))return;
+   closeForm();if($('dD').open)$('dD').close();await run('delete_defect',{p_id:d.id});if(d.photos?.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{});toast(num(d)+' deleted')},
  delDefect:async()=>{const d=D(openId);if(d?.status!=='draft'||!await ask({title:`Delete ${num(d)}?`,text:'This cannot be undone.',ok:'Delete',danger:1}))return;$('dD').close();await run('delete_draft',{p_id:d.id});if(d.photos.length)B.rmFiles(d.photos.map(p=>p.id)).catch(()=>{})},
  inspNew:async()=>{const a=await ask({title:'Start a checklist',body:sel('ct','Checklist',Object.keys(tpls()))+sel('ca','Area',areas(),'','Choose an area'),ok:'Start'});if(!a)return;const id=uid();await B.insert('inspections',{id,project_id:P.id,data:{name:a.ct,area:a.ca,by:me.mem.find(m=>m.project_id===P.id).name,status:'Not started',items:tpls()[a.ct].map(t=>({t,r:'',n:''}))}});inspId=id;await refresh()},
  insp:b=>{inspId=b.dataset.id;render();H.top()},inspBack:()=>{inspId=null;render()},
@@ -600,6 +603,8 @@ function makeB(){
    if(a.p_on&&d.status!=='closed')bad('Only works-complete defects can go in the archive.');if(!!d.arch===!!a.p_on)return;await put(a.p_id,{...d,arch:!!a.p_on,log:[...d.log,ent(a.p_on?'Moved to the archive':'Taken out of the archive')]})},
   comment_defect:async a=>{if(H.role()==='viewer')bad('This tab is view only for you.');const d=await fresh(a.p_id);await put(a.p_id,{...d,log:[...d.log,ent('Comment',a.p_note)]})},
   delete_draft:async a=>{ctl();const d=await fresh(a.p_id);if(d.status!=='draft')bad('Only drafts can be deleted. Issued defects stay on the record.');await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)},
+  delete_defect:async a=>{if(!['manager','controller'].includes(H.role()))bad('Only admins and controllers can delete defects.');const d=await fresh(a.p_id);
+   const hw=Math.max(X.numbers?.hw||0,d.num||0);if(hw>(X.numbers?.hw||0))await put('numbers',{k:'n',hw});await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)},
   delete_archived:async a=>{if(!(['manager','controller'].includes(H.role())||appr()))bad('Only admins, controllers and approvers can delete archived defects.');const d=await fresh(a.p_id);
    if(!d.arch)bad('Only defects in the archive can be deleted.');const hw=Math.max(X.numbers?.hw||0,d.num||0);if(hw>(X.numbers?.hw||0))await put('numbers',{k:'n',hw});await H.del(a.p_id);delete X[a.p_id];mark(a.p_id,null)}};
  const K={drawings:'s',inspections:'c'},pack=(t,r)=>t==='inspections'?r.data:r;
