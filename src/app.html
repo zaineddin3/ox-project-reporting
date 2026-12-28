@@ -236,6 +236,8 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-by{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}.site-by.blank{color:var(--warn);white-space:normal}
 .site-times{display:flex;flex-direction:column;gap:8px}.site-card{container-type:inline-size}
 .dp-card .dp-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dp-sum{margin:0 0 8px}
+/* Timesheet: Dashpivot or this app's sign-in */
+.ts-src{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.ts-src .seg{margin-top:0}
 .ts-tbl{width:100%;border-collapse:collapse;font-size:13px}.ts-tbl th,.ts-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ts-tbl th{text-align:left;font-weight:600}
 .ts-tbl .n{text-align:center}.ts-c{text-align:center;min-width:58px}.ts-on{font-weight:600}.ts-ts{color:var(--muted);font-size:12px;border-top:1px dashed var(--line);margin-top:2px;padding-top:2px}
 .ts-m{font-size:10.5px;line-height:1.2;margin-top:3px}.ts-bad{background:rgba(220,53,69,.13)}.ts-bad .ts-m{color:#b02a37}.ts-warn{background:rgba(255,193,7,.18)}.ts-warn .ts-m{color:#8a6100}.ts-note{background:rgba(13,110,253,.07)}
@@ -4967,6 +4969,90 @@ function tsPanel(){const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6)
     </tbody></table></div>
     <p class="hint" style="margin:8px 0 0">${flow?`From Dashpivot via Flowsite${c&&c.fetchedAt?`, read ${esc(dpWhen(c.fetchedAt))}`:''}.`:at?`Sign-ins and the Weekly Timesheet for this week were last pulled from Dashpivot ${esc(dpWhen(at))}.`:'Pulled from Dashpivot before.'} Pull from Dashpivot any time to update it${dpBridge()||flow?'':' (in the desktop app)'}.</p>`;
   return wrap(body,tools)}
+/* ---------- Weekly timesheet from this app's own sign-in (Timesheet → This app’s sign-in) ----------
+   The same week as the Dashpivot one, made from the job's QR and face sign-ins (the Sign-in tab), checked against the hours entered
+   in the Prestart (Hours for the day). Which one shows is kept for each job on this device; it starts on the app's own sign-in when
+   the job uses it. */
+const tsSrcKey=()=>'ox_tssrc_'+PID;
+function tsSrc(){if(UI.tsSrc&&UI.tsSrcPid===PID)return UI.tsSrc;let v='';try{v=localStorage.getItem(tsSrcKey())||''}catch(e){}
+  if(v!=='app'&&v!=='dp')v=(qrDoc()&&sgQr())||(faceSite()&&sgFace())?'app':'dp';UI.tsSrc=v;UI.tsSrcPid=PID;return v}
+const tsSrcBar=v=>`<div class="ts-src"><span class="hint">Timesheet from</span><div class="seg" role="group" aria-label="Timesheet from">${[['app','This app’s sign-in'],['dp','Dashpivot']].map(([k,l])=>`<button class="seg-b${v===k?' on':''}" data-act="ts-src" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div></div>`;
+function atsBuild(mon){const days=TS_DAYS.map((_,i)=>isoAddDays(mon,i));const today=todayISO();const qOn=!!qrDoc()&&sgQr(),fOn=!!faceSite()&&sgFace();
+  const wq=qOn?qrWeek(mon)||{rows:[],busy:true}:{rows:[]},wf=fOn?faceWeek(mon)||{rows:[],busy:true}:{rows:[]};
+  const loading=!!((qOn&&wq.busy&&!wq.sig&&!wq.err)||(fOn&&wf.busy&&!wf.sig&&!wf.err)),busy=!!(wq.busy||wf.busy);const err=(qOn&&wq.err)||(fOn&&wf.err)||'';
+  const people=qOn||fOn?qrPeople(mon):[];
+  /* hours entered in the Prestart, by person and day */
+  const E=new Map();for(const [,t] of siteTimes()){const i=days.indexOf(t.date);if(i<0)continue;const who=String(t.who||'').trim().replace(/\s+/g,' ');const h=num(t.hrs);if(!who&&!h)continue;
+    const k=dpKey(who)||'?';const e=E.get(k)||{name:who||'No name',cat:t.cat||'ox',v:days.map(()=>0),has:days.map(()=>false)};e.v[i]+=h;e.has[i]=true;E.set(k,e)}
+  const ents=[...E.values()];const T=ents.length?{n:ents.length}:null;const rows=[];const used=new Set();
+  for(const e of ents){const sc=people.map((p,i)=>[i,tsLike(e.name,p.name)]).filter(x=>x[1]&&!used.has(x[0]));const top=sc.length?Math.max(...sc.map(x=>x[1])):0;const m=sc.filter(x=>x[1]===top);
+    const pi=m.length===1?m[0][0]:-1;if(pi>=0)used.add(pi);const p=pi>=0?people[pi]:null;rows.push({name:p?p.name:e.name,tsName:e.name,company:p?p.company:'',sec:e.cat==='hire'?'hire':p?p.cat:'ox',p,t:e})}
+  people.forEach((p,i)=>{if(!used.has(i))rows.push({name:p.name,tsName:'',company:p.company,sec:p.cat,p,t:null})});
+  for(const R of rows){R.cells=days.map((d,i)=>{const x=R.p?R.p.days[i]:null;
+      const s={n:x?x.n:0,on:x?x.h:0,open:!!(x&&x.open),odd:!!(x&&x.odd),fix:x?x.fix:'',first:x&&x.first?qrT(x.first):'',last:x&&x.last?qrT(x.last):''};
+      const h=R.t&&R.t.has[i]?Math.round(R.t.v[i]*100)/100:null;const signed=s.n>0;let k='ok',msg='';
+      if(T&&h&&!signed){k='bad';msg='Hours entered, no sign in'}
+      else if(h!=null&&signed&&s.on>0&&h>s.on+0.25){k='bad';msg=`${dpH(h-s.on)} h more than on site`}
+      else if(signed&&s.open&&d>=today){k='';msg='On site now'}
+      else if(signed&&s.open){k='warn';msg='No sign out'}
+      else if(signed&&s.odd&&!s.on){k='warn';msg='Signed out without signing in'}
+      else if(T&&signed&&!h&&d<today){k='warn';msg='Signed in, no hours entered'}
+      else if(h!=null&&signed&&s.on-h>1.5){k='note';msg=`${dpH(s.on-h)} h on site not entered`}
+      else if(!signed&&!h)k='';
+      return {d,s,h,k,msg}});
+    R.on=R.cells.reduce((a,x)=>a+x.s.on,0);R.ts=R.t?R.cells.reduce((a,x)=>a+(x.h||0),0):null;const nb=R.cells.filter(x=>x.k==='bad'||x.k==='warn').length;
+    R.k=R.cells.some(x=>x.k==='bad')?'bad':nb?'warn':R.cells.some(x=>x.k==='note')?'note':'ok';
+    R.msg=!T?(nb?`${nb} day${nb===1?'':'s'} to check`:''):!R.t?(R.cells.some(x=>x.s.n&&x.d<today)?'No hours entered this week':''):!R.p?'No sign-ins this week':nb?`${nb} day${nb===1?'':'s'} to check`:R.k==='note'?'✓ Matches (some on-site time not entered)':'✓ Matches'}
+  const ord={ox:0,'':1,hire:2};rows.sort((a,b)=>(ord[a.sec]??1)-(ord[b.sec]??1)||a.name.localeCompare(b.name));
+  const at=Math.max(qOn?wq.at||0:0,fOn?wf.at||0:0);
+  return {mon,days,T,rows,people:people.length,loading,busy,err,qOn,fOn,wq,wf,at,diffs:rows.reduce((a,R)=>a+R.cells.filter(x=>x.k==='bad'||x.k==='warn').length,0)}}
+function atsPanel(){const mon=UI.tsWeek||tsLastWeek();const end=isoAddDays(mon,6);const lbl=`${fmtDate(mon)} – ${fmtDate(end)}`;const today=todayISO();
+  const nav=`<div class="site-date ts-nav"><button class="btn" data-act="ts-wk" data-v="${isoAddDays(mon,-7)}" aria-label="Previous week">‹</button><b>${esc(lbl)}</b><button class="btn" data-act="ts-wk" data-v="${isoAddDays(mon,7)}" aria-label="Next week">›</button>${mon!==tsLastWeek()?`<button class="btn ghost" data-act="ts-wk" data-v="${tsLastWeek()}">Last week</button>`:''}</div>`;
+  const how=[sgQr()?'the QR code':'',sgFace()?'face at the gate':''].filter(Boolean).join(' or ');
+  const wrap=(body,tools='')=>`<div class="panel site-card ts-card"><div class="sec-head" style="margin-bottom:6px"><div><h3>Weekly timesheet</h3><p class="hint" style="margin:2px 0 0">Everyone who signed in with this job’s sign-in (${how}), Monday to Sunday, checked against the hours entered in the Prestart.</p></div>${tools}</div>${nav}${body}</div>`;
+  if(!qrCan())return wrap(`<p class="hint" style="margin:0">${HOSTED?'Sign in to see the timesheet.':'The timesheet from sign-ins shows on the website and in the desktop app.'}</p>`);
+  const qOn=!!qrDoc()&&sgQr(),fOn=!!faceSite()&&sgFace();
+  if(!qOn&&!fOn)return wrap(`<p class="hint" style="margin:0">This job isn’t using the app’s sign-in yet. Set it up on the <b>Sign-in</b> tab: a QR code workers scan with their phone, the face sign-in tablet at the gate, or both.</p><div class="toolbar" style="margin-top:8px"><button class="btn" data-act="site-tab" data-v="qr">Go to Sign-in ›</button></div>`);
+  const W=atsBuild(mon);const T=W.T;
+  const tools=`<div class="dp-tools"><button class="btn" data-act="ats-xlsx" ${W.rows.length?'':'disabled'}>Download Excel</button><button class="btn" data-act="ats-pull" ${W.busy?'disabled':''}>${W.busy?'Reading…':'↻ Pull sign-ins'}</button></div>`;
+  const err=W.err==='off'?'<p class="banner warn">The sign-in register isn’t switched on on the server yet, so sign-ins can’t be shown here.</p>':W.err?`<p class="dp-err" role="alert">Couldn’t read the sign-ins: ${esc(W.err)}</p>`:'';
+  if(W.loading&&!W.rows.length)return wrap(err+'<p class="hint" style="margin:0">Reading the sign-ins…</p>',tools);
+  if(!W.rows.length)return wrap(`${err}<p class="hint" style="margin:0">No sign-ins or hours entered for this week.</p>`,tools);
+  const tOn=W.rows.reduce((a,R)=>a+R.on,0),tTs=W.rows.reduce((a,R)=>a+(R.ts||0),0);
+  const note=T?'Checked against the hours entered in the Prestart':end>=today?'No hours entered in the Prestart for this week yet':'<b>No hours entered in the Prestart for this week</b>';
+  const cell=x=>{const s=x.s;const tip=[s.first||s.last?`On site ${s.first||'?'} – ${s.last||(s.open?'no sign out':'?')}${s.fix?' (sign out typed here)':''}`:'No sign in',T?`entered: ${x.h!=null?dpH(x.h)+' h':'none'}`:'',x.msg].filter(Boolean).join('. ');
+    return `<td class="ts-c ts-${x.k||'none'}" title="${esc(tip)}" data-l="${esc(TS_DAYS[W.days.indexOf(x.d)])}"><div class="ts-on">${s.on?dpH(s.on):s.n?(s.open?'In':'—'):'—'}</div>${T?`<div class="ts-ts">${x.h!=null?dpH(x.h):'—'}</div>`:''}${x.msg&&x.k!=='ok'?`<div class="ts-m">${esc(x.msg)}</div>`:''}</td>`};
+  const body=`${err}<p class="dp-sum"><b>${W.people}</b> signed in · <b>${dpH(tOn)} h</b> on site${T?` · <b>${dpH(tTs)} h</b> entered`:''}${T||W.diffs?` · ${W.diffs?`<span class="tag bad">${W.diffs} difference${W.diffs===1?'':'s'}</span>`:'<span class="tag ok">✓ No differences</span>'}`:''}</p>
+    <p class="hint" style="margin:0 0 8px">${note}. In each day: <b>top</b> = hours on site from sign in to sign out (no break taken off)${T?', <b>bottom</b> = hours entered in the Prestart':''}. <span class="tag bad">Red</span> more entered than on site, or hours with no sign in. <span class="tag warn">Amber</span> signed in but no hours entered, or no sign out.</p>
+    <div class="tw"><table class="ts-tbl"><thead><tr><th>Worker</th>${W.days.map((d,i)=>`<th class="n">${TS_DAYS[i]}<br><span class="hint">${esc(fmtDate(d).replace(/ \d{4}$/,''))}</span></th>`).join('')}<th class="n">Total</th><th>Check</th></tr></thead><tbody>
+    ${W.rows.map(R=>`<tr class="ts-r ts-r-${R.k}"><td><b>${esc(R.name)}</b>${R.company?`<div class="hint" style="font-size:11px">${esc(R.company)}</div>`:''}${R.tsName&&dpKey(R.tsName)!==dpKey(R.name)?`<div class="hint" style="font-size:11px">Entered as: ${esc(R.tsName)}</div>`:''}${R.sec==='hire'?'<div class="hint" style="font-size:11px">Labour hire</div>':''}</td>${R.cells.map(cell).join('')}
+      <td class="n ts-c" data-l="Total"><div class="ts-on">${dpH(R.on)}</div>${T?`<div class="ts-ts">${R.t?dpH(R.ts):'—'}</div>`:''}</td><td>${R.msg?`<span class="tag ${R.k==='ok'||R.k==='note'?'ok':R.k}">${esc(R.msg)}</span>`:''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint" style="margin:8px 0 0">${W.at?`Sign-ins read ${esc(dpWhen(new Date(W.at).toISOString()))}. `:''}A missing sign out can be given a time on the <b>Sign-in</b> tab, on that day.</p>`;
+  return wrap(body,tools)}
+async function atsXlsx(){try{const mon=UI.tsWeek||tsLastWeek();const W=atsBuild(mon);const T=W.T;if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Timesheet');
+  ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – weekly timesheet ${fmtDate(mon)} to ${fmtDate(isoAddDays(mon,6))}`]).font={bold:true,size:13};
+  ws.addRow([`From this app’s sign-in (${[W.qOn?'QR code':'',W.fOn?'face at the gate':''].filter(Boolean).join(' and ')})${T?', checked against the hours entered in the Prestart':'; no hours entered in the Prestart for this week'}`]);ws.addRow([]);
+  const hd=['Worker','Company','Type'];W.days.forEach((d,i)=>{const l=`${TS_DAYS[i]} ${fmtDate(d).replace(/ \d{4}$/,'')}`;hd.push(l+' in',l+' out',l+' on site');if(T)hd.push(l+' entered')});hd.push('Total on site');if(T)hd.push('Total entered');hd.push('Check');
+  const h=ws.addRow(hd);h.font={bold:true};h.alignment={wrapText:true,vertical:'top'};const fill={bad:'FFF8D7DA',warn:'FFFFF3CD',note:'FFE7F1FB'};
+  for(const R of W.rows){const vals=[R.name,R.company||'',R.sec==='hire'?'Labour hire':'Oxford'];const kinds=[null,null,null];
+    R.cells.forEach(x=>{const s=x.s;vals.push(s.first||'',s.last?s.last+(s.fix?' (typed)':''):s.open?(x.d>=todayISO()?'on site':'no sign out'):'',s.on?Math.round(s.on*100)/100:'');kinds.push(x.k,x.k,x.k);if(T){vals.push(x.h!=null?x.h:'');kinds.push(x.k)}});
+    vals.push(Math.round(R.on*100)/100);kinds.push(null);if(T){vals.push(R.t?Math.round(R.ts*100)/100:'');kinds.push(null)}
+    vals.push([R.msg,...R.cells.filter(x=>x.msg&&x.k!=='ok').map(x=>`${TS_DAYS[W.days.indexOf(x.d)]}: ${x.msg}`)].filter(Boolean).join('; '));kinds.push(R.k);
+    const row=ws.addRow(vals);row.eachCell((cl,i)=>{const k=kinds[i-1];if(fill[k])cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:fill[k]}}})}
+  ws.getColumn(1).width=26;ws.getColumn(2).width=22;ws.getColumn(3).width=12;for(let i=4;i<=hd.length;i++)ws.getColumn(i).width=10;ws.getColumn(hd.length).width=60;
+  ws.addRow([]);ws.addRow(['On site = sign in to sign out each day, with no break taken off. Red: more hours entered than on site, or hours with no sign in. Amber: signed in but no hours entered, or no sign out.']);
+  /* every sign in and out of the week, with where the phone was */
+  const ws2=wb.addWorksheet('Sign-ins');const h2=ws2.addRow(['Date','Day','Time','Name','Company','In / out','How','Latitude','Longitude','Accuracy (m)','Map']);h2.font={bold:true};
+  const all=[...(W.qOn?W.wq.rows||[]:[]),...(W.fOn?W.wf.rows||[]:[])].filter(r=>!isNaN(Date.parse(r.at))).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  for(const r of all){const t=Date.parse(r.at);const d=qrDay(t);const i=W.days.indexOf(d);const has=r.lat!=null&&r.lng!=null;
+    const row=ws2.addRow([fmtDate(d),i>=0?TS_DAYS[i]:'',qrT(t),String(r.name||'').trim(),r.company||'',r.kind==='in'?'In':'Out',r.src==='face'?'Face (gate tablet)':'QR code',has?Number(r.lat):'',has?Number(r.lng):'',r.acc!=null?Math.round(r.acc):'',has?{text:'Map',hyperlink:`https://www.google.com/maps?q=${Number(r.lat).toFixed(6)},${Number(r.lng).toFixed(6)}`}:'']);
+    if(has)row.getCell(11).font={color:{argb:'FF1F5FBF'},underline:true}}
+  for(const R of W.rows)for(const x of R.cells)if(x.s.fix)ws2.addRow([fmtDate(x.d),TS_DAYS[W.days.indexOf(x.d)],x.s.fix,R.name,R.company||'','Out','Typed in the app (no sign out)','','','','']);
+  [12,6,9,26,22,8,26,12,12,12,8].forEach((w,i)=>ws2.getColumn(i+1).width=w);
+  const buf=await wb.xlsx.writeBuffer();const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Timesheet from sign-ins ${mon}.xlsx`;if(!downloads){setSave('error','Downloads are not available in this view');return}
+  await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
 async function tsXlsx(){try{const mon=UI.tsWeek||tsLastWeek();const W=tsBuild(mon);if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
   const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Timesheet');const T=W.T;
   ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – weekly timesheet ${fmtDate(mon)} to ${fmtDate(isoAddDays(mon,6))}`]).font={bold:true,size:13};
@@ -5208,7 +5294,7 @@ V.site=()=>{const date=UI.siteDate||todayISO();const tab=UI.siteTab||'day';const
   return `<div class="stack site">${head('Sign in & Prestart','Fill this in on site from your phone: the weather and people on site, the day’s prestart and everyone’s hours. Hours are kept here as a record. Week by task puts each person’s week on task lines, and the labour cost log takes that week’s hours from it. Sign-in: each job uses a QR code that workers scan with their phone, the face sign-in tablet at the gate, or both.')}${off}
   <div class="site-bar"><div class="site-tabs">${[['day','Prestart'],['wk','Week by task'],['ts','Timesheet'],['qr','Sign-in'],['all','All entries'],['rates','Rates']].map(([v,l])=>`<button class="seg-b${tab===v?' on':''}" data-act="site-tab" data-v="${v}">${l}</button>`).join('')}</div><button type="button" class="btn sp-btn" data-sp="open" aria-expanded="${SPX.open}" title="Print the site diary as a PDF (or press Ctrl+P)">🖨 Print PDF</button>
   ${tab==='day'?`<div class="site-date"><button class="btn" data-act="site-go" data-v="${shift(-1)}" aria-label="Previous day">‹</button><input class="f" type="date" id="site_date" data-ui="siteDate" value="${esc(date)}" aria-label="Date"><button class="btn" data-act="site-go" data-v="${shift(1)}" aria-label="Next day">›</button><span class="site-dow">${esc(dayName(date))}</span>${date!==todayISO()?`<button class="btn ghost" data-act="site-go" data-v="${todayISO()}">Today</button>`:''}</div>`:''}</div>
-  ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?tsPanel()+dpRegPanel():tab==='wk'?wkPanel():tab==='qr'?qrPanel():siteDayHtml(date)}</div>`};
+  ${spPanel()}${tab==='all'?siteListHtml():tab==='rates'?siteRatesHtml():tab==='ts'?(tsSrc()==='app'?tsSrcBar('app')+atsPanel():tsSrcBar('dp')+tsPanel()+dpRegPanel()):tab==='wk'?wkPanel():tab==='qr'?qrPanel():siteDayHtml(date)}</div>`};
 function sitePhotoView(id){document.getElementById('site_lb')?.remove();const el=document.createElement('div');el.id='site_lb';el.className='site-lb';el.innerHTML=`<button class="btn" aria-label="Close photo">✕ Close</button><img data-ph="${esc(id)}" src="${photoSrc(id)}" alt="Site photo">`;el.onclick=()=>el.remove();document.body.appendChild(el)}
 /* the labour cost log in date order: week starting, then week ending; rows with no dates go last. Rows keep their place in the saved
    list (and so their boxes keep their ids): a row moves into place when you leave its date, and you stay in the box you were in. */
@@ -9860,7 +9946,7 @@ function qrMatrix(url){const q=window.qrcode(0,'M');q.addData(url);q.make();cons
 function qrSvg(url){const M=qrMatrix(url);const n=M.length,m=3;let d='';M.forEach((row,r)=>{let c=0;while(c<n){if(!row[c]){c++;continue}let e=c;while(e<n&&row[e])e++;d+=`M${c+m} ${r+m}h${e-c}v1h-${e-c}z`;c=e}});
   return `<svg class="qr-svg" viewBox="0 0 ${n+2*m} ${n+2*m}" role="img" aria-label="QR code for this job's sign-in page" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1c2732"/></svg>`}
 /* sign-ins are read a week (Monday to Sunday) at a time and kept for a minute */
-function qrRender(){if(UI.view!=='site')return;const t=UI.siteTab||'day';if(['qr','wk'].includes(t))render();else if(t==='day')scheduleRender(0)}
+function qrRender(){if(UI.view!=='site')return;const t=UI.siteTab||'day';if(['qr','wk'].includes(t)||(t==='ts'&&tsSrc()==='app'))render();else if(t==='day')scheduleRender(0)}
 function qrWeek(mon){if(QR.pid!==PID){QR.pid=PID;QR.W={}}const w=QR.W[mon];if(!qrCan())return {rows:[],err:'off',at:Date.now()};
   if(!w||(!w.busy&&Date.now()-(w.at||0)>60000))qrLoad(mon);return QR.W[mon]}
 async function qrLoad(mon){const pid=PID;const w=QR.W[mon]=Object.assign(QR.W[mon]||{rows:[]},{busy:true});
@@ -11544,6 +11630,9 @@ document.addEventListener('click',async e=>{
   if(act==='site-tab'){UI.siteTab=btn.dataset.v;render();return}
   if(act==='ts-wk'){UI.tsWeek=tsMonday(btn.dataset.v);render();return}
   if(act==='ts-xlsx'){tsXlsx();return}
+  if(act==='ts-src'){const v=btn.dataset.v==='app'?'app':'dp';UI.tsSrc=v;UI.tsSrcPid=PID;try{localStorage.setItem(tsSrcKey(),v)}catch(e){}render();return}
+  if(act==='ats-xlsx'){atsXlsx();return}
+  if(act==='ats-pull'){const w=QR.W[UI.tsWeek||tsLastWeek()];if(w)w.at=0;for(const k in FACE.W)FACE.W[k].at=0;render();return}
   if(act==='site-go'){UI.siteDate=btn.dataset.v;UI.siteTab='day';UI.siteMsg='';if(UI.view!=='site'){UI.view='site';try{history.replaceState(null,'','#site')}catch(err){}}render();window.scrollTo&&window.scrollTo(0,0);return}
   if(act==='site-wx'){const date=UI.siteDate||todayISO();const [id,d]=siteDiaryDoc(date);d.weather=d.weather===btn.dataset.v?'':btn.dataset.v;persist('site/'+id);render();return}
   if(act==='dp-link'){DP.edit=true;DP.form={};DP.err='';DP.msg='';DP.info=null;render();setTimeout(()=>document.getElementById('dp_url')?.focus(),30);return}
