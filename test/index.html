@@ -263,6 +263,18 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .site-times{display:flex;flex-direction:column;gap:8px}.site-card{container-type:inline-size}
 .dp-card .dp-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.dp-sum{margin:0 0 8px}
 /* Timesheet: Dashpivot or this app's sign-in */
+/* Invoice distribution */
+.id-drop.mic-on{outline:2px dashed var(--or);outline-offset:-6px;background:color-mix(in srgb,var(--or) 6%,var(--surface))}
+.id-q{margin-top:8px;display:flex;flex-direction:column;gap:4px;max-height:360px;overflow:auto}.id-qr{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+.id-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}.id-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.id-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 320px;font-size:13px}.id-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.id-act select{max-width:260px}
+.id-job{margin-top:10px}.id-job-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.id-sent{padding:6px 10px}
+.id-sup-t input,.id-mat-t td{font-size:13px}.id-sup-t td{padding:3px 4px}.id-miss{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.id-mic{grid-column:1/-1;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--or);border-radius:8px;background:var(--surface)}
+.id-mic-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.id-pc{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:13px}
+.id-rev{margin-top:8px}.id-rev-t td{font-size:13px;vertical-align:top}.id-rev-t tr.id-pc-up td{background:color-mix(in srgb,#d33 7%,transparent)}.id-rev-t tr.id-pc-down td{background:color-mix(in srgb,#36c 6%,transparent)}
+.id-sup{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px}.id-sup .mic-f{min-width:240px}
+.tag.info{background:#e7f0fb;color:#1f5fbf}
 .ts-src{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.ts-src .seg{margin-top:0}
 .ts-tbl{width:100%;border-collapse:collapse;font-size:13px}.ts-tbl th,.ts-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ts-tbl th{text-align:left;font-weight:600}
 .ts-tbl .n{text-align:center}.ts-c{text-align:center;min-width:58px}.ts-on{font-weight:600}.ts-ts{color:var(--muted);font-size:12px;border-top:1px dashed var(--line);margin-top:2px;padding-top:2px}
@@ -1347,7 +1359,7 @@ const CALC_HTML="<!DOCTYPE html>\n<html lang=\"en\"><head><script>window.claude=
 const UNITS_RAW={"E": "0101:2,0102:2,0103:2,0104:3,0105:3,0106:3,0107:3,0108:3,0109:3,0201:2,0202:2,0203:2,0301:2,0302:2,0303:2,0304:2,0305:2,0306:2,0307:2,0308:2,0309:2,0310:2,0311:2,0401:2,0402:2,0403:2,0404:2,0405:2,0406:2,0407:2,0408:2,0409:2,0410:2,0411:2,0501:2,0502:2,0503:2,0504:1,0505:2,0506:2,0507:2,0508:2,0509:2,0510:2,0601:2,0602:2,0603:1,0604:2,0605:2,0606:2,0607:2,0608:2,0701:2,0702:2,0703:1,0704:2,0705:2,0706:2,0707:2,0708:2,0801:2,0802:2,0803:1,0804:2,0805:2,0806:2,0807:2,0808:2,0901:2,0902:2,0903:1,0904:2,0905:2,0906:2,0907:2,0908:2,1001:2,1002:2,1003:1,1004:2,1005:2,1006:2,1007:2,1008:2,1101:2,1102:2,1103:1,1104:2,1105:2,1106:2,1107:2,1108:2,1201:2,1202:2,1203:1,1204:2,1205:5,1206:2,1207:2,1208:2,1301:2,1302:2,1303:1,1304:2,1305:5,1306:2,1307:2,1308:2,1401:2,1402:2,1403:1,1404:2,1405:5,1406:2,1407:2,1408:2,1501:2,1502:2,1503:1,1504:2,1505:2,1506:2,1507:2,1508:2,1601:2,1602:2,1603:1,1604:2,1605:2,1606:2,1607:2,1608:2,1701:2,1702:2,1703:1,1704:2,1705:2,1706:2,1707:2,1708:2,1801:2,1802:2,1803:1,1804:2,1805:2,1806:2,1807:2,1808:2,1901:2,1902:2,1903:1,1904:2,1905:2,1906:2,1907:2,1908:2,2001:2,2002:2,2003:1,2004:2,2005:2,2006:2,2007:2,2008:2,2101:2,2102:2,2103:1,2104:2,2105:2,2106:2,2107:2,2108:2,2201:2,2202:2,2203:1,2204:2,2205:2,2206:2,2207:2,2208:2,2301:2,2302:2,2303:1,2304:2,2305:2,2306:2,2307:2,2308:2,2401:2,2402:2,2403:1,2404:2,2405:2,2406:2,2407:2,2408:2,2501:2,2502:2,2503:1,2504:2,2505:2,2506:2,2507:2,2508:2,2601:2,2602:2,2603:1,2604:2,2605:2,2606:2,2607:2,2608:2,2701:2,2702:2,2703:1,2704:2,2705:2,2706:2,2707:2,2708:2,2801:2,2802:2,2803:1,2804:2,2805:2,2806:2,2901:2,2902:2,2903:1,2904:2,2905:2,3001:2,3002:2,3003:1,3004:4,3101:2,3102:2,3103:1,3104:3,3105:4,3201:2,3202:2,3203:1,3204:3,3205:4,3301:2,3302:2,3303:1,3304:3,3305:4,3401:2,3402:2,3403:1,3404:3,3405:4,3501:2,3502:2,3503:1,3504:3,3505:4,3601:2,3602:2,3603:1,3604:3,3605:4,3701:2,3702:2,3703:1,3704:3,3705:4,3801:2,3802:2,3803:1,3804:3,3805:4,3901:2,3902:2,3903:1,3904:3,3905:4", "F": "0312:2,0313:2,0314:2,0315:2,0316:2,0412:2,0413:2,0414:2,0415:2,0416:2,0511:2,0512:2,0513:2,0514:2,0609:2,0610:2,0611:2,0612:2,0613:2,0614:1,0615:2,0616:2,0709:2,0710:2,0711:2,0712:2,0713:2,0714:1,0715:2,0716:2,0809:2,0810:2,0811:2,0812:2,0813:1,0814:1,0815:2,0816:2,0909:2,0910:2,0911:2,0912:2,0913:2,0914:1,0915:2,0916:2,1009:2,1010:2,1011:2,1012:2,1013:2,1014:1,1015:2,1016:1,1109:2,1110:2,1111:2,1112:2,1113:2,1114:1,1115:2,1116:2,1209:2,1210:2,1211:2,1212:2,1213:2,1214:1,1215:2,1216:2,1309:2,1310:2,1311:2,1312:2,1313:2,1314:1,1315:2,1316:2,1409:2,1410:2,1411:2,1412:2,1413:2,1414:1,1415:2,1416:2,1509:2,1510:2,1511:2,1512:2,1513:2,1514:1,1515:2,1516:2,1609:2,1610:2,1611:2,1612:2,1613:2,1614:1,1615:2,1616:1,1709:2,1710:2,1711:2,1712:2,1713:2,1714:1,1715:2,1716:2,1809:2,1810:2,1811:2,1812:2,1813:2,1814:1,1815:2,1816:2,1909:2,1910:2,1911:2,1912:2,1913:2,1914:1,1915:2,1916:2,2009:2,2010:2,2011:2,2012:2,2013:2,2014:1,2015:2,2016:2,2109:2,2110:2,2111:2,2112:2,2113:2,2114:1,2115:2,2116:2,2209:2,2210:2,2211:2,2212:2,2213:2,2214:1,2215:2,2216:2,2309:2,2310:2,2311:1,2312:2,2313:2,2409:2,2410:2,2411:1,2412:2,2413:2,2509:2,2510:2,2511:3,2512:1,2513:2,2514:2,2609:2,2610:2,2611:3,2612:1,2613:2,2614:2,2709:2,2710:2,2711:3,2712:1,2713:2,2714:2,2809:2,2810:2,2811:3,2812:1,2813:2,2814:2,2906:2,2907:2,2908:3,2909:1,2910:2,2911:2,3006:2,3007:2,3008:3,3009:1,3010:2,3011:2,3106:2,3107:2,3108:3,3109:1,3110:2,3111:2,3206:2,3207:2,3208:3,3209:1,3210:2,3211:2"};
 const VIEWS_LIST=[
   ['overview','Overview'],['exceptions','Exceptions'],['site','Sign in & Prestart'],['details','Project detail and set up'],['cost','Cost to complete'],['claim','Progress claim'],['pcview','Claim viewer'],['variations','Variations'],
-  ['orders','Orders & invoices'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['lbu','Labour break up'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['defects','Defects'],['drawings','Drawings'],['takeoff','Take off'],['msod','MOSD'],['calc','Estimate hour per task'],['history','Change history'],['notes','To Do List']
+  ['orders','Orders & invoices'],['invdist','Invoice distribution'],['procurement','Procurement'],['cashflow','Cash flow'],['subcontractors','Subcontractors'],['labour','Labour & tasks'],['lbu','Labour break up'],['progress','Progress'],['itps','Submitted ITPs'],['programme','Programme'],['boq','Order Costing Summary'],['defects','Defects'],['drawings','Drawings'],['takeoff','Take off'],['msod','MOSD'],['calc','Estimate hour per task'],['history','Change history'],['notes','To Do List']
 ];
 const TASKS=["Temporary works","Deck work","Rough in","Fit off","Containment","Mains rough in","Riser work","Main switchboard","Commissioning","As built","Variation","Apartment QA","Fire rating","Landscape","Management & supervision","Downtime & defects"];
 const TASK_IDS=TASKS.map((_,i)=>'t'+String(i+1).padStart(2,'0'));
@@ -2575,7 +2587,7 @@ async function sharedReachable(){const to=ms=>new Promise((_,rej)=>setTimeout(()
 let assets=null;const UP={};
 /* every drop-down section starts minimised: OPENED holds what you've opened (per device). Keys starting "todsopen:" already mean "open". */
 let OPENED=new Set();try{OPENED=new Set(JSON.parse(localStorage.getItem('ox_open')||'[]'))}catch(e){}
-const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='ctccc'||k==='ctcwip'||k==='evpanel'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
+const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('idv:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='ctccc'||k==='ctcwip'||k==='evpanel'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
 const COLL={has:k=>collPlain(k)?OPENED.has(k):!OPENED.has(k),add:k=>{collPlain(k)?OPENED.add(k):OPENED.delete(k);nodeCollNote(k)},delete:k=>{collPlain(k)?OPENED.delete(k):OPENED.add(k);nodeCollNote(k)}};
 /* Labour & tasks lines remember open / minimised by the line itself, not its position: adding, pasting, moving or deleting lines
    no longer shifts what is open, and new lines show open. Everything is minimised again only when you come back to the tab. */
@@ -8653,7 +8665,7 @@ function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){
   const b=document.createElement('div');b.className='ro-banner';b.setAttribute('role','status');b.textContent=UI.roMsg||'View only: you can look at this tab but not change it. Ask an admin if you need to edit it.';viewEl.prepend(b);UI.roMsg=''}
 const teamOn=()=>!!((HOSTED||window.__mcpMode)&&window.__me);
 /* what this person may see (their tabs in Team & users) */
-function canViewUser(k){if(k==='admin')return isOwner()&&(HOSTED||!!window.__mcpMode);if(k==='history')return hstCan();if(k==='team')return teamOn()&&(!myTabs()||myTabs().has('team'));const T=myTabs();return !T||T.has(k)}
+function canViewUser(k){if(k==='invdist'&&!idCan())return false;if(k==='admin')return isOwner()&&(HOSTED||!!window.__mcpMode);if(k==='history')return hstCan();if(k==='team')return teamOn()&&(!myTabs()||myTabs().has('team'));const T=myTabs();return !T||T.has(k)}
 /* tabs a project doesn't use: unticked in Project detail and set up, they're left out of that project's menu for everyone (nothing
    in them is deleted). Project detail and set up itself always shows, so a tab can always be brought back */
 const TAB_FIXED=new Set(['details','team','admin']);
@@ -9283,13 +9295,13 @@ function micDups(it){const out=[];const r=micNref(it.ref),amt=num(it.amount),fn=
   return out}
 function micCopies(it){const sq=x=>num(x.seq)||num(x.at);const r=micNref(it.ref);return micDoc().items.filter(y=>y!==it&&y.st!=='busy'&&sq(y)>sq(it)&&((it.hash&&y.hash===it.hash)||(r&&micNref(y.ref)===r)))}
 function micStalled(it){return it.st==='busy'&&!MIC_LIVE.has(it.id)&&!MIC_Q.includes(it)}
-function micState(it){if(it.st==='busy'&&!micStalled(it))return 'busy';if(it.amtChk&&!it.amtOk)return 'amt';if(it.noJob&&!it.noJobOk)return 'nojob';if(it.dupOk)return 'clear';const D=micDups(it);if(D.some(d=>d.strong))return 'dup';if(D.length)return 'maybe';return 'clear'}
+function micState(it){if(it.st==='busy'&&!micStalled(it))return 'busy';if(it.dist&&!it.ap)return 'appr';if(it.amtChk&&!it.amtOk)return 'amt';if(it.noJob&&!it.noJobOk)return 'nojob';if(it.dupOk)return 'clear';const D=micDups(it);if(D.some(d=>d.strong))return 'dup';if(D.length)return 'maybe';return 'clear'}
 function micPoOpts(sel){if(!MPO_C||MPO_C.g!==MEMO_GEN){MPO_C={g:MEMO_GEN,v:micPoOpts0(null)};memoArm()}
   const base=sel?MPO_C.v.split(`<option value="${sel}" >`).join(`<option value="${sel}" selected>`):MPO_C.v;return base.replace(/<optgroup label="Invoice sections · not in material cost">[\s\S]*$/,'')+isecOpts(sel)}
 function micPoOpts0(sel){const SECS=ordSecs();const rows=ordTreeRows();const lab=o=>esc(ordOptLab(o));
   const loose=rows.filter(([,o])=>!ordSecOf(o)||!SECS.some(s=>s.id===ordSecOf(o)));
   return `<option value="">Choose the PO…</option>${loose.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}${ordSecDisp().map(s=>{const R=rows.filter(([,o])=>ordSecOf(o)===s.id);return R.length?`<optgroup label="${esc(ordSecName(s))}">${R.map(([id,o])=>`<option value="${id}" ${sel===id?'selected':''}>${lab(o)}</option>`).join('')}</optgroup>`:''}).join('')}${isecOpts(sel)}`}
-function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)}try{micIaSoon()}catch(e){}setTimeout(()=>{try{micThumbPump()}catch(e){console.error(e)}},60);const D=micDoc();const L=D.items;const open=UI.micOpen!==false;const st=L.map(micState);const nDup=st.filter(x=>x==='dup').length,nAmt=st.filter(x=>x==='amt').length,nMay=st.filter(x=>x==='maybe').length,nClr=st.filter(x=>x==='clear').length,nBusy=st.filter(x=>x==='busy').length,nJob=st.filter(x=>x==='nojob').length;
+function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)}try{micIaSoon()}catch(e){}setTimeout(()=>{try{micThumbPump()}catch(e){console.error(e)}},60);const D=micDoc();const L=D.items;const open=UI.micOpen!==false;const st=L.map(micState);const nDup=st.filter(x=>x==='dup').length,nAmt=st.filter(x=>x==='amt').length,nMay=st.filter(x=>x==='maybe').length,nClr=st.filter(x=>x==='clear').length,nBusy=st.filter(x=>x==='busy').length,nJob=st.filter(x=>x==='nojob').length,nAppr=st.filter(x=>x==='appr').length;
   const ready=L.filter((it,i)=>st[i]==='clear'&&micTarget(it)).length;
   const ro=roView('orders');const SEL=micSel();for(const id of [...SEL])if(!L.some(x=>x.id===id))SEL.delete(id);
   const selL=L.filter(x=>SEL.has(x.id));const selGo=selL.filter(x=>st[L.indexOf(x)]==='clear'&&micTarget(x));
@@ -9304,7 +9316,7 @@ function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)
     const amtW=s==='amt'?`<div>Invoice Approvals approved <b>${money2(num(it.amtChk.ia))}</b> ex GST, but the invoice comes to <b>${money2(num(it.amtChk.pdf))}</b> ex GST (its total less GST: it may include freight or shipping). <button class="btn ghost mic-mini" data-act="mic-amt" data-v="${it.id}" data-w="pdf">Use ${money2(num(it.amtChk.pdf))}</button> <button class="btn ghost mic-mini" data-act="mic-amt" data-v="${it.id}" data-w="ia">Keep ${money2(num(it.amtChk.ia))}</button></div>`:'';
     const jobW=s==='nojob'?`<div><b>No job number or site address on this invoice.</b> It doesn’t show ${esc(micJob()||'the job number')}${micAddrLab()?` or ${esc(micAddrLab())}`:''}: check it’s for this job before adding it. <button class="btn ghost mic-mini" data-act="mic-jobok" data-v="${it.id}" title="It is for this job: let it be added">It’s for this job</button></div>`:'';
     const what=jobW+amtW+Ds.slice(0,3).map(d=>d.kind==='po'?(()=>{const o=S.orders[d.oid];const x=o&&o.inv[d.j];return `<div>Matches <b>PO ${esc(o&&o.poNo||'?')}</b>${o&&o.supplier?' · '+esc(o.supplier):''}: invoice ${esc(x&&x.ref||'(no number)')}${x&&x.date?' of '+fmtDate(x.date):''}${x?' for '+money2(invAmt(x)):''} — ${d.why.join(', ')}. <button class="btn ghost mic-mini" data-act="mic-see" data-v="${d.oid}|${d.j}">View it</button></div>`})():d.kind==='sec'?`<div>Matches invoice ${esc(d.x.ref||'(no number)')}${d.x.date?' of '+fmtDate(d.x.date):''} for ${money2(invAmt(d.x))} in <b>${esc(d.name)}</b> (not in material cost) — ${d.why.join(', ')}. <button class="btn ghost mic-mini" data-act="isec-see" data-v="${d.sid}|${d.xid}">View it</button></div>`:`<div>Matches <b>${esc(d.name)}</b> in this check — ${d.why.join(', ')}.</div>`).join('');
-    const badge=s==='busy'?(MIC_Q.includes(it)?'<span class="tag">Waiting…</span>':'<span class="tag">Reading…</span>'):micStalled(it)?'<span class="tag warn">Stopped</span>':it.st==='err'?'<span class="tag warn">Not read</span>':s==='amt'?'<span class="tag warn">Check the amount</span>':s==='nojob'?'<span class="tag bad">⚠ No job no. or address</span>':s==='dup'?'<span class="tag bad">⚠ Duplicate</span>':s==='maybe'?'<span class="tag warn">Possible duplicate</span>':it.dupOk?'<span class="tag good">✓ Not a duplicate (checked)</span>':'<span class="tag good">✓ No duplicate</span>';
+    const badge=s==='busy'?(MIC_Q.includes(it)?'<span class="tag">Waiting…</span>':'<span class="tag">Reading…</span>'):micStalled(it)?'<span class="tag warn">Stopped</span>':it.st==='err'?'<span class="tag warn">Not read</span>':s==='appr'?'<span class="tag warn">To approve</span>':s==='amt'?'<span class="tag warn">Check the amount</span>':s==='nojob'?'<span class="tag bad">⚠ No job no. or address</span>':s==='dup'?'<span class="tag bad">⚠ Duplicate</span>':s==='maybe'?'<span class="tag warn">Possible duplicate</span>':it.dupOk?'<span class="tag good">✓ Not a duplicate (checked)</span>':'<span class="tag good">✓ No duplicate</span>';
     return `<div class="mic-row mic-${s}${SEL.has(it.id)?' mic-sel':''}" data-micid="${it.id}">
       ${ro?'':`<label class="mic-ck" title="Tick to assign or submit with others (Shift-click ticks a run)"><input type="checkbox" data-micsel="${it.id}" ${SEL.has(it.id)?'checked':''} aria-label="Tick ${esc(it.name)}"></label>`}
       <div class="mic-file">${micThumbHtml(it)}${it.file&&it.file.id?`<a class="itp-file" href="${HOSTED?'#':'/_blob/'+esc(it.file.id)}" data-file="${esc(it.file.id)}" target="_blank" rel="noopener" title="View ${esc(it.name)}">${esc(it.name)}</a>`:`<span class="mono">${esc(it.name)}</span>`}${(()=>{if(s==='busy')return '';const own=it.sup&&!/^(approved|paid|entered|received|checked|posted)$/i.test(it.sup)?it.sup:'';const sp=own||(it.ia&&it.ia.sup)||'';
@@ -9313,13 +9325,307 @@ function micPanel(){try{if(!roView('orders'))micHeal()}catch(e){console.error(e)
       <label class="mic-f"><span class="hint">Date</span><input class="f" type="date" data-micf="${it.id}|date" value="${esc(it.date||'')}" aria-label="Invoice date of ${esc(it.name)}"></label>
       <label class="mic-f"><span class="hint">Amount ex GST</span><input class="f num" data-micf="${it.id}|amount" value="${esc(it.amount||'')}" placeholder="0.00" inputmode="decimal" aria-label="Amount of ${esc(it.name)}"></label>
       <label class="mic-f mic-po"><span class="hint">${isecs().length?'Add to PO or section':'Add to PO'}</span><select class="f" data-micf="${it.id}|po" aria-label="PO for ${esc(it.name)}">${micPoOpts(it.po)}</select></label>
-      <div class="mic-act">${s==='busy'?'':`${roView('orders')?'':`<span class="inv-grip" draggable="true" data-invdrag="mic|${it.id}" title="Drag this invoice onto an invoice section or a PO" aria-hidden="true">⠿</span>`}${it.st==='err'||micStalled(it)||it.upErr?`<button class="btn" data-act="mic-retry" data-v="${it.id}" title="Read this invoice again">Retry</button>`:''}${(()=>{const T=micTarget(it);return `<button class="btn ${s==='clear'?'primary':''}" data-act="mic-add" data-v="${it.id}" ${s==='clear'&&T?'':'disabled'} title="${s==='amt'?'Check the amount first: use the invoice’s total or keep the approved amount':s==='nojob'?'No job number or site address on it: check it’s for this job first':s!=='clear'?'Check the duplicate first: discard it, or mark it Not a duplicate':!T?'Choose the PO first':T.sec?'Add this invoice to the section (not counted in material cost)':'Add this invoice to the PO'}">${T&&T.sec?'Add to section':'Add to PO'}</button>`})()}${s==='dup'||s==='maybe'?`<button class="btn" data-act="mic-ok" data-v="${it.id}" title="It isn’t a double-up: let it be added">Not a duplicate</button>`:''}<button class="btn ${s==='dup'?'danger-t':'ghost'}" data-act="mic-x" data-v="${it.id}">${s==='dup'?'Discard duplicate':'Remove'}</button>`}</div>
-      ${what?`<div class="mic-why">${what}</div>`:''}${s!=='busy'&&micCopies(it).length?`<div class="mic-note hint">A copy of this invoice is also in this check (${micCopies(it).map(y=>esc(y.name)).join(', ')}): that one is flagged, this one can be added.</div>`:''}</div>`}).join('');
-  return `<div class="panel mic" data-micdrop="1" id="mic_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="mic-tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Mass Invoice Check">${open?'▾':'▸'}</button>Mass Invoice Check${L.length?` <span class="tag">${L.length}</span>`:''}${nDup?` <span class="tag bad">${nDup} duplicate${nDup===1?'':'s'}</span>`:''}${nJob?` <span class="tag bad">${nJob} no job no. or address</span>`:''}</h3>
+      <div class="mic-act">${s==='busy'?'':`${roView('orders')?'':`<span class="inv-grip" draggable="true" data-invdrag="mic|${it.id}" title="Drag this invoice onto an invoice section or a PO" aria-hidden="true">⠿</span>`}${it.st==='err'||micStalled(it)||it.upErr?`<button class="btn" data-act="mic-retry" data-v="${it.id}" title="Read this invoice again">Retry</button>`:''}${(()=>{const T=micTarget(it);return `<button class="btn ${s==='clear'?'primary':''}" data-act="mic-add" data-v="${it.id}" ${s==='clear'&&T?'':'disabled'} title="${s==='appr'?'Approve it first (an admin or a controller)':s==='amt'?'Check the amount first: use the invoice’s total or keep the approved amount':s==='nojob'?'No job number or site address on it: check it’s for this job first':s!=='clear'?'Check the duplicate first: discard it, or mark it Not a duplicate':!T?'Choose the PO first':T.sec?'Add this invoice to the section (not counted in material cost)':'Add this invoice to the PO'}">${T&&T.sec?'Add to section':'Add to PO'}</button>`})()}${s==='dup'||s==='maybe'?`<button class="btn" data-act="mic-ok" data-v="${it.id}" title="It isn’t a double-up: let it be added">Not a duplicate</button>`:''}<button class="btn ${s==='dup'?'danger-t':'ghost'}" data-act="mic-x" data-v="${it.id}">${s==='dup'?'Discard duplicate':'Remove'}</button>`}</div>
+      ${it.dist?idMicBlock(it,s):''}${what?`<div class="mic-why">${what}</div>`:''}${s!=='busy'&&micCopies(it).length?`<div class="mic-note hint">A copy of this invoice is also in this check (${micCopies(it).map(y=>esc(y.name)).join(', ')}): that one is flagged, this one can be added.</div>`:''}</div>`}).join('');
+  return `<div class="panel mic" data-micdrop="1" id="mic_panel"><div class="sec-head" style="margin:0"><div><h3 style="display:flex;align-items:center;gap:8px"><button class="tog" data-act="mic-tog" aria-expanded="${open}" aria-label="${open?'Minimise':'Show'} Mass Invoice Check">${open?'▾':'▸'}</button>Mass Invoice Check${L.length?` <span class="tag">${L.length}</span>`:''}${nDup?` <span class="tag bad">${nDup} duplicate${nDup===1?'':'s'}</span>`:''}${nJob?` <span class="tag bad">${nJob} no job no. or address</span>`:''}${nAppr?` <span class="tag warn">${nAppr} to approve</span>`:''}</h3>
     ${open?`<p class="hint" style="margin:2px 0 0">Drop or choose a batch of invoices: PDFs, Word or Excel files, photos, whole folders or zip files (they’re opened and everything inside is read). Each one is read and checked against every invoice already on your POs, and against the others in the batch, <b>before</b> anything is added. Then choose its PO and add it, or discard the double-ups.${micJob()?` One that names another job’s number (e.g. OX57) and not ${esc(micJob())} is taken out of the check automatically; one that shows neither ${esc(micJob())} nor the site address is flagged to check.`:''}</p>`:''}</div>
-    <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label></span></div>
+    <span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-micpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label><label class="btn" style="cursor:pointer" title="Pick a whole folder: every PDF and photo inside it (and in its folders and zip files) is checked">Choose folder<input type="file" data-micpick="1" webkitdirectory directory multiple hidden></label><button class="btn ghost" data-act="idv-xlsx" data-v="${PID}" title="An Excel file: a summary laid out like the POs, and a tab for each PO with every approved invoice">⤓ Approved invoices</button></span></div>
     ${open?`${L.length?`<div class="mic-sum hint">${nBusy?`Reading ${nBusy}… · `:''}<b class="mic-c-dup">${nDup}</b> duplicate${nDup===1?'':'s'} · <b class="mic-c-may">${nMay}</b> possible · ${nAmt?`<b class="mic-c-may">${nAmt}</b> amount${nAmt===1?'':'s'} to check · `:''}${nJob?`<b class="mic-c-dup">${nJob}</b> without job no. or address · `:''}<b class="mic-c-ok">${nClr}</b> clear${ready?` · <button class="btn primary" data-act="mic-addall">Add all ${ready} clear invoice${ready===1?'':'s'} to their ${L.some(x=>String(x.po||'').startsWith(ISEC))?'POs and sections':'POs'}</button>`:''}${nDup?` <button class="btn ghost" data-act="mic-xdup">Discard all ${nDup} duplicate${nDup===1?'':'s'}</button>`:''} <button class="btn ghost" data-act="mic-clear" title="Empty the checking list">Clear list</button></div>${bulk}${micGoneNote()}<div class="mic-list${ro?'':' ck'}">${rows}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here to check them</div>${micGoneNote()}`}${UI.micMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.micMsg)}</p>`:''}`:''}
   </div>`}
+/* ---------- Invoice distribution (a company tab, the same in every job) ----------
+   Drop all the company's invoices here (PDFs, Word, Excel, photos, screenshots, folders, zips). Each is read and matched to its job by
+   the job number, the site address or the job name on it, then sent to that job's Mass Invoice Check (Orders & invoices). There an admin
+   or a controller reviews it (each line's price against what was paid before) and approves it: approving stamps it APPROVED, and it then
+   goes onto its PO as usual. One that's already in its job (the same file, or the same invoice number, on a PO or in the check) is
+   removed rather than sent again; one with no job on it waits in No Job Allocated to be assigned.
+   Kept for the company (Oxford's records): invdist/<id> (each invoice dropped and where it went), suppliers/<id> (name, email, phone),
+   matdb/<supplier> (the price paid for each item: from approved invoices, and from past invoices once "Build from past invoices" runs). */
+const IDV={sub:false,docs:{},sups:{},mat:{},ok:{docs:false,sups:false,mat:false},q:[],msg:'',jobs:null,jobsAt:0,jobsBusy:false,chain:{},orders:{},build:null};
+const ID_OVER={docs:{},sups:{},mat:{}};const ID_KEY={invdist:'docs',suppliers:'sups',matdb:'mat'};
+const idMe=()=>{try{const m=siteMe();return m.name||m.email||'Someone'}catch(e){return 'Someone'}};
+const idIso=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* who approves: admins and project controllers (everyone on this device's own copy) */
+function idApprover(){if(!HOSTED||window.__mcpMode)return true;const me=window.__me;return !!me&&(isOwner()||me.role==='admin'||!!me.controller)}
+/* Oxford's staff (the records are kept with Oxford's) */
+function idCan(){try{if(!orgOn()||!(HOSTED||window.__mcpMode)||isOwner())return true;return coProjIds(myCo()).includes('main')}catch(e){return true}}
+/* the jobs invoices go to: the open job's company's projects */
+function idProjects(){const L=projList();try{if(!orgOn()||!(HOSTED||window.__mcpMode))return L;const co=coOfProj(PID)||myCo();if(!co)return L;const ids=new Set(coProjIds(co));const f=L.filter(p=>ids.has(p.id));return f.length?f:L}catch(e){return L}}
+const idKey=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/\b(pty|ltd|limited|p\/l|aust(ralia)?|the|inc|co)\b/g,' ').replace(/[^a-z0-9]+/g,'').slice(0,60);
+const idLineKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9.\/]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90);
+function idSub(){if(IDV.sub||!db)return;IDV.sub=true;
+  const on=(c,k)=>{try{db.collection(c).onSnapshot(sn=>{const o={};for(const d of sn.docs)o[d.id]=d.data();
+      for(const [id,v] of Object.entries(ID_OVER[k])){if(Date.now()-v.t>20000){delete ID_OVER[k][id];continue}if(v.d===null)delete o[id];else o[id]=v.d}
+      IDV[k]=o;IDV.ok[k]=true;idRedraw()},e=>{console.error(e);IDV.ok[k]=true;IDV.err=String(e&&e.message||e);idRedraw()})}catch(e){console.error(e)}};
+  on('invdist','docs');on('suppliers','sups');on('matdb','mat')}
+let ID_RT=null;function idRedraw(){clearTimeout(ID_RT);ID_RT=setTimeout(()=>{if(UI.view==='invdist')bgRender();else if(UI.view==='orders')micRefreshSoon(150)},120)}
+function idPut(c,id,d){const k=ID_KEY[c];IDV[k][id]=d;ID_OVER[k][id]={d,t:Date.now()};idRedraw();return db.doc(c+'/'+id).set(JSON.parse(JSON.stringify(d)))}
+function idDel(c,id){const k=ID_KEY[c];delete IDV[k][id];ID_OVER[k][id]={d:null,t:Date.now()};idRedraw();return db.doc(c+'/'+id).delete()}
+/* a list read once (another job's orders) */
+function idCollOnce(c){return new Promise((res,rej)=>{let u=null,done=false;const fin=f=>{if(done)return;done=true;setTimeout(()=>{try{u&&u()}catch(e){}},0);f()};
+  try{u=db.collection(c).onSnapshot(sn=>fin(()=>res(sn.docs.map(d=>[d.id,d.data()]))),e=>fin(()=>rej(e)))}catch(e){rej(e)}setTimeout(()=>fin(()=>rej(new Error('Took too long to read '+c))),60000)})}
+/* ---- matching an invoice to its job ---- */
+const ID_COMMON=new Set(['stage','level','levels','project','projects','building','buildings','apartments','apartment','residential','electrical','oxford','tower','towers','street','works','north','south','east','west','point','block','precinct','development','group','other','general','office','offices','retail','construction']);
+function idWords(name){return [...new Set(String(name||'').toLowerCase().replace(/(?:^|[^a-z0-9])ox[\s\-_]*0*\d{1,4}(?![0-9])/g,' ').split(/[^a-z]+/).filter(w=>w.length>=5&&!ID_COMMON.has(w)&&!MIC_STY.test(w)&&!MIC_SKIP.test(w)))]}
+function idAddrKeys(addr){const a=String(addr||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ');const W=a.split(/\s+/).filter(Boolean);if(!W.length)return null;
+  const i=W.findIndex(w=>MIC_STY.test(w));const sig=L=>L.filter(w=>w.length>=3&&!/\d/.test(w)&&!MIC_STY.test(w)&&!MIC_SKIP.test(w));
+  const st=sig(i>0?W.slice(0,i):W.slice(0,1)),sub=sig(i>0?W.slice(i+1):W.slice(1));return st.length||sub.length?{st,sub}:null}
+async function idJobs(force){if(!force&&IDV.jobs&&Date.now()-IDV.jobsAt<300000)return IDV.jobs;const out=[];
+  for(const p of idProjects()){let info=null;if(p.id===PID)info=S.info||{};else{try{const r=await db.doc(iaPath(p.id,'project/info')).get();info=(r.exists&&r.data())||{}}catch(e){info={}}}
+    const name=projName(p.id);out.push({pid:p.id,name,code:isCode(info.job)||isCode(name)||isCode(info.name),addr:String(info.siteAddr||''),words:idWords(name+' '+(info.name||''))})}
+  IDV.jobs=out;IDV.jobsAt=Date.now();return out}
+function idJobsSoon(){if(IDV.jobsBusy||(IDV.jobs&&Date.now()-IDV.jobsAt<300000)||!db)return;IDV.jobsBusy=true;idJobs(true).catch(e=>console.error(e)).finally(()=>{IDV.jobsBusy=false;idRedraw()})}
+const idJobLab=pid=>{const j=(IDV.jobs||[]).find(x=>x.pid===pid);const n=projName(pid);return j&&j.code&&!isCode(n)?j.code+' '+n:n};
+function idMatch(t,jobs){const T=String(t||'').toLowerCase();if(!T.trim())return {why:'No text could be read from it'};
+  const codes=new Set();{const re=/(?:^|[^a-z0-9])ox[\s\-_]*0*(\d{1,4})(?![0-9])/g;let m;while((m=re.exec(T)))codes.add('OX'+(+m[1]))}
+  const sc=[];for(const j of jobs){let s=0;const why=[];
+    if(j.code&&codes.has(j.code)){s+=10;why.push('job number '+j.code)}
+    else if(j.code){const n=+j.code.slice(2);if(new RegExp('\\bjob\\b[^\\n]{0,15}?\\b0*'+n+'\\b').test(T)){s+=6;why.push('job '+n)}}
+    const A=idAddrKeys(j.addr);if(A){const w=x=>new RegExp('\\b'+x+'\\b').test(T);const st=A.st.filter(w);if(st.length){s+=4;why.push('site address ('+st.join(' ')+')')}else if(A.sub.length&&A.sub.every(w)){s+=2;why.push('suburb ('+A.sub.join(' ')+')')}}
+    const nw=j.words.filter(x=>new RegExp('\\b'+x+'\\b').test(T));if(nw.length){s+=3;why.push('job name ('+nw.join(', ')+')')}
+    if(s)sc.push({j,s,why})}
+  const away=[...codes].filter(c=>!jobs.some(j=>j.code===c));
+  if(!sc.length)return {why:away.length?`It names ${away.join(', ')}, which isn’t one of the jobs`:'No job number, site address or job name found on it'};
+  sc.sort((a,b)=>b.s-a.s);const top=sc[0],tie=sc.filter(x=>x.s===top.s);
+  if(tie.length>1)return {why:'Could be '+tie.map(x=>idJobLab(x.j.pid)).join(' or '),maybe:tie.map(x=>x.j.pid)};
+  if(top.s<10&&away.length)return {why:`It names ${away.join(', ')}, which isn’t one of the jobs`,maybe:[top.j.pid]};
+  return {pid:top.j.pid,how:top.why.join(', ')}}
+/* ---- already in the job? (on a PO, or in its Mass Invoice Check): the same file, or the same invoice number from the same supplier ---- */
+async function idJobInv(pid){if(pid===PID)return {orders:S.orders,chk:micDoc()};const c=IDV.orders[pid];if(c&&Date.now()-c.at<120000)return c;
+  const orders={};for(const [id,d] of await idCollOnce(iaPath(pid,'orders')))orders[id]=d;const chk=await iaCheckDoc(pid);const r={orders,chk,at:Date.now()};IDV.orders[pid]=r;return r}
+function idDupIn(J,it){const r=micNref(it.ref),sk=idKey(it.sup),amt=num(it.amount);const sameSup=s=>!sk||!idKey(s)||idKey(s)===sk;
+  for(const o of Object.values(J.orders||{}))for(const x of (o&&o.inv)||[]){if(!x)continue;
+    if((it.hash&&x.hash&&it.hash===x.hash)||(r&&invNoOk(it.ref)&&r===micNref(x.ref)&&(sameSup(ordSupName(o)||o.supplier)||Math.abs(invAmt(x)-amt)<0.01)))return {where:`PO ${o.poNo||'(no PO no.)'}${o.supplier?' · '+o.supplier:''}`,ap:!!(x.ap||x.ia)}}
+  for(const y of (J.chk&&J.chk.items)||[]){if(!y)continue;if((it.hash&&y.hash&&it.hash===y.hash)||(r&&invNoOk(it.ref)&&r===micNref(y.ref)&&sameSup(y.sup)))return {where:'its Mass Invoice Check',ap:!!(y.ap||y.ia)}}
+  return null}
+/* into the job's Mass Invoice Check: one job at a time, so two invoices for the same job never overwrite each other */
+function idSendTo(pid,it,rec,how){const run=async()=>{const x={id:uid('mic'),name:it.name,file:it.file,hash:it.hash||'',ref:it.ref||'',date:it.date||'',amount:it.amount||'',...(Array.isArray(it.lines)&&it.lines.length?{lines:it.lines}:{}),...(it.sup?{sup:it.sup}:{}),supTried:1,st:'ok',at:Date.now(),seq:Date.now(),from:'Invoice distribution',dist:{id:rec.id,at:Date.now(),by:idMe(),how:how||''}};
+    if(pid===PID){if(!(await projWaitReady(20000)))throw new Error('The job is still loading');micDoc().items.unshift(x);persist('project/invcheck');micRefreshSoon(300)}
+    else{const d=await iaCheckDoc(pid);d.items.unshift(x);await db.doc(iaPath(pid,'project/invcheck')).set(d);const c=IDV.orders[pid];if(c)c.chk=d}return x};
+  const p=(IDV.chain[pid]||Promise.resolve()).then(run,run);IDV.chain[pid]=p.catch(()=>{});return p}
+/* ---- dropping invoices on the tab ---- */
+async function idFiles(files,entries){if(!db||!assets){IDV.msg='File storage isn’t ready yet. Try again in a moment.';render();return}idSub();
+  IDV.msg='Opening the files…';render();const X=await expandInvFiles(files,entries);const ok=X.files;
+  IDV.msg=[`${ok.length} invoice${ok.length===1?'':'s'} to read`,X.zips?`${X.zips} zip file${X.zips===1?'':'s'} opened`:'',X.skipped?`${X.skipped} other file${X.skipped===1?'':'s'} skipped`:'',X.bad?`${X.bad} zip${X.bad===1?'':'s'} couldn’t be opened`:'',officeNote(X).replace(/^ · /,'')].filter(Boolean).join(' · ');
+  if(!ok.length){render();return}
+  let jobs=[];try{jobs=await idJobs(true)}catch(e){console.error(e)}
+  const t0=Date.now();const items=ok.map((f,k)=>({id:uid('idv'),name:f.name||'invoice.pdf',st:'wait',at:t0,seq:t0+k/1000,_f:f}));IDV.q.unshift(...items);if(IDV.q.length>300)IDV.q.length=300;render();
+  const seen=new Set();
+  const one=async it=>{const f=it._f;delete it._f;it.st='busy';idRedraw();
+    try{const hash=await micHash(f);it.hash=hash;const prev=hash&&Object.values(IDV.docs).find(d=>d&&d.hash===hash&&d.st!=='gone');
+      if(prev||(hash&&seen.has(hash))){it.st='gone';it.msg=prev?(prev.st==='nojob'?'Already in No Job Allocated':`Already sent to ${idJobLab(prev.pid)}${prev.sentAt?' on '+fmtDate(idIso(prev.sentAt)):''}`):'The same file is in this batch twice';return}
+      if(hash)seen.add(hash);
+      let t='';try{t=await micLimit(micReadFile(f),MIC_T.read,'Reading')}catch(e){console.error(e);try{t=await micLimit(scanText(f),MIC_T.read,'Reading')}catch(e2){console.error(e2)}}
+      const P=t?parseInvoiceText(t):{};if(P.invoiceNo)it.ref=String(P.invoiceNo).slice(0,60);if(/^\d{4}-\d{2}-\d{2}$/.test(P.date||''))it.date=P.date;if(num(P.totalExGst)>0)it.amount=String(Math.round(num(P.totalExGst)*100)/100);
+      if(P.lines&&P.lines.length&&!(P.lines.length===1&&P.lines[0].lump))it.lines=P.lines.map(l=>({id:uid('m'),mat:String(l.mat||'').slice(0,300),qty:String(num(l.qty)||1),unit:String(l.unit||'').slice(0,20),rate:String(Math.round(num(l.rate)*10000)/10000)}));
+      if(t){const sp=invSupplier(t);if(sp)it.sup=sp}
+      const M=idMatch(t,jobs);
+      if(M.pid){let J=null;try{J=await idJobInv(M.pid)}catch(e){console.error(e)}const D=J&&idDupIn(J,it);
+        if(D){it.st='gone';it.pid=M.pid;it.msg=`Already in ${idJobLab(M.pid)}: ${D.where}${D.ap?' (approved)':''}. Not sent again.`;return}}
+      const img=isImgFile(f)&&!/\.pdf$/i.test(f.name);const type=img?(f.type||(/\.png$/i.test(f.name)?'image/png':'image/jpeg')):'application/pdf';
+      const up=await micLimit(assets.upload(f,{type,pid:M.pid||'main'}),MIC_T.upload,'Uploading');it.file={id:up.id,name:it.name,type,size:f.size};
+      const rec={id:it.id,name:it.name,file:it.file,hash:it.hash||'',ref:it.ref||'',date:it.date||'',amount:it.amount||'',sup:it.sup||'',at:Date.now(),by:idMe()};
+      if(M.pid){await idSendTo(M.pid,it,rec,M.how);Object.assign(rec,{st:'sent',pid:M.pid,how:M.how,sentAt:Date.now()});it.st='sent';it.pid=M.pid;it.how=M.how}
+      else{Object.assign(rec,{st:'nojob',why:M.why||'',maybe:M.maybe||[],...(it.lines?{lines:it.lines}:{})});it.st='nojob';it.msg=M.why||''}
+      await idPut('invdist',rec.id,rec)}
+    catch(e){console.error(e);it.st='err';it.msg=e&&e.code==='timeout'?'Took too long to read or store. Drop it again.':'Couldn’t read or store this file'+(e&&e.message?': '+e.message:'.')}
+    finally{idRedraw()}};
+  const Q=[...items];const lane=async()=>{while(Q.length){const it=Q.shift();await one(it)}};await Promise.all([lane(),lane()]);
+  const n=k=>items.filter(x=>x.st===k).length;IDV.msg='Done: '+([n('sent')?`${n('sent')} sent to ${n('sent')===1?'its job':'their jobs'}`:'',n('nojob')?`${n('nojob')} in No Job Allocated`:'',n('gone')?`${n('gone')} removed (already in a job, or a repeat)`:'',n('err')?`${n('err')} couldn’t be read`:''].filter(Boolean).join(' · ')||'nothing to send')+'.';idRedraw()}
+/* No Job Allocated → a job */
+async function idAssign(id,pid){const rec=IDV.docs[id];if(!rec||!pid)return;UI.idBusy=id;render();
+  try{let J=null;try{J=await idJobInv(pid)}catch(e){console.error(e)}const D=J&&idDupIn(J,rec);
+    if(D){await idPut('invdist',id,{...rec,st:'gone',pid,why:`Already in ${idJobLab(pid)}: ${D.where}`});UI.idMsg=`${rec.name} is already in ${idJobLab(pid)} (${D.where}${D.ap?', approved':''}), so it was removed rather than sent again.`}
+    else{if(HOSTED&&window.__sb&&rec.file&&rec.file.id){try{await window.__sb.from('file_projects').insert({id:rec.file.id,project_id:pid})}catch(e){}}
+      const how='assigned by '+idMe();await idSendTo(pid,rec,rec,how);const {lines,why,maybe,...keep}=rec;await idPut('invdist',id,{...keep,st:'sent',pid,how,sentAt:Date.now()});UI.idMsg=`Sent ${rec.name} to ${idJobLab(pid)}’s Mass Invoice Check.`}}
+  catch(e){console.error(e);UI.idMsg='Couldn’t send it: '+(e&&e.message||e)}UI.idBusy=null;render()}
+/* ---- APPROVED stamp: on the first page, top right; a photo becomes a one-page PDF first ---- */
+async function idStamp(blob,type,label){if(!window.PDFLib)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js');const {PDFDocument,rgb,StandardFonts}=window.PDFLib;
+  let doc;if(/^image\//.test(type||blob.type||'')){doc=await PDFDocument.create();let bytes=new Uint8Array(await blob.arrayBuffer());let png=/png/.test(type||blob.type);
+    if(!/png|jpe?g/.test(type||blob.type)){const bm=await createImageBitmap(blob);const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);bytes=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer());png=true}
+    const img=png?await doc.embedPng(bytes):await doc.embedJpg(bytes);const W=595,H=842,m=24;const k=Math.min((W-2*m)/img.width,(H-2*m)/img.height);const w=img.width*k,h=img.height*k;const pg=doc.addPage([W,H]);pg.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
+  else doc=await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()),{ignoreEncryption:true});
+  const f1=await doc.embedFont(StandardFonts.HelveticaBold),f2=await doc.embedFont(StandardFonts.Helvetica);const pg=doc.getPage(0);const {width,height}=pg.getSize();
+  const c=rgb(0.07,0.5,0.22),bw=Math.max(170,f2.widthOfTextAtSize(label,8.5)+28),bh=56,x=width-bw-26,y=height-bh-26;
+  pg.drawRectangle({x,y,width:bw,height:bh,color:rgb(1,1,1),opacity:0.9,borderColor:c,borderWidth:2.5});
+  pg.drawText('APPROVED',{x:x+14,y:y+bh-31,size:24,font:f1,color:c});pg.drawText(label,{x:x+14,y:y+11,size:8.5,font:f2,color:c});
+  return new Blob([await doc.save()],{type:'application/pdf'})}
+async function idApprove(id){const D=micDoc();const it=D.items.find(x=>x.id===id);if(!it||!it.dist||it.ap||it.apBusy||!idApprover()||roView('orders'))return;
+  if(!it.file||!it.file.id){UI.micMsg='This invoice has no file to stamp.';micRefresh();return}it.apBusy=true;micRefresh();
+  try{const bl=await fileBlob(it.file);if(!bl)throw new Error('the invoice file couldn’t be opened');const by=idMe(),at=todayISO();
+    const out=await idStamp(bl,it.file.type||bl.type,`by ${by} on ${fmtDate(at)}`);const base=String(it.name||'invoice').replace(/\.[a-z0-9]{2,5}$/i,'').replace(/ approved$/i,'');const name=base+' approved.pdf';
+    const up=await micLimit(assets.upload(out,{type:'application/pdf',pid:PID}),MIC_T.upload,'Uploading');
+    it.file0=it.file;it.file={id:up.id,name,type:'application/pdf',size:out.size};it.name=name;it.ap={by,at,t:Date.now()};delete it.apBusy;persist('project/invcheck');
+    try{await idMatAdd(it.sup,it.lines,it.date||at,it.ref,PID)}catch(e){console.error(e)}
+    const r=it.dist.id&&IDV.docs[it.dist.id];if(r)idPut('invdist',r.id,{...r,ap:{by,at}}).catch(e=>console.error(e));
+    UI.micMsg=`Approved ${it.ref?'invoice '+it.ref:it.name}: it’s stamped APPROVED. Choose its PO and add it.`}
+  catch(e){console.error(e);delete it.apBusy;UI.micMsg='Couldn’t approve it: '+(e&&e.message||e)}micRefresh()}
+/* ---- prices: what was paid for each item, by supplier ---- */
+function idPriceChk(sup,l,date,ref){const rate=num(l&&l.rate);const lk=idLineKey(l&&l.mat);if(!(rate>0)||!lk)return {k:'none'};const sk=idKey(sup);const doc=sk&&IDV.mat[sk];const e=doc&&doc.items&&doc.items[lk];
+  const prior=e?(e.h||[]).filter(h=>!(ref&&h[2]===ref)&&(!date||!h[0]||h[0]<=date)):[];
+  if(!prior.length){let o=null;for(const [k,d] of Object.entries(IDV.mat)){if(k===sk||!d||!d.items)continue;const x=d.items[lk];if(x&&x.h&&x.h.length){const h=x.h[x.h.length-1];if(!o||String(h[0])>String(o.h[0]))o={sup:d.sup||k,h}}}return {k:'new',o}}
+  const last=prior[prior.length-1];const was=num(last[1]);if(!(was>0))return {k:'new'};const d=(rate-was)/was;
+  return {k:Math.abs(d)<0.005?'ok':d>0?'up':'down',was,rate,when:last[0],ref:last[2],pid:last[3],d,unit:e.u||''}}
+async function idMatAdd(sup,lines,date,ref,pid){const L=(lines||[]).filter(l=>num(l.rate)>0&&idLineKey(l.mat));if(!L.length)return;const sk=idKey(sup)||'unknown';
+  const doc=JSON.parse(JSON.stringify(IDV.mat[sk]||{sup:sup||'Supplier not known',items:{}}));doc.items=doc.items||{};if(!doc.sup)doc.sup=sup;
+  for(const l of L){const k=idLineKey(l.mat);const e=doc.items[k]=doc.items[k]||{d:String(l.mat).slice(0,200),u:l.unit||'',h:[]};e.h=(e.h||[]).filter(h=>!(h[2]===(ref||'')&&h[3]===(pid||'')));
+    e.h.push([date||'',Math.round(num(l.rate)*10000)/10000,ref||'',pid||'',num(l.qty)||1]);e.h.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));if(e.h.length>12)e.h=e.h.slice(-12);if(l.unit)e.u=l.unit}
+  doc.at=Date.now();await idPut('matdb',sk,doc)}
+/* the price history from the invoices already on every job's POs (run once; running it again adds only what's new) */
+async function idMatBuild(){if(IDV.build)return;idSub();IDV.build={done:0,of:0,n:0};render();
+  try{const P=idProjects();IDV.build.of=P.length;const acc={};const r4=v=>Math.round(num(v)*10000)/10000;
+    for(const p of P){let orders={};if(p.id===PID)orders=S.orders;else{try{for(const [id,d] of await idCollOnce(iaPath(p.id,'orders')))orders[id]=d}catch(e){console.error(e)}}
+      for(const o of Object.values(orders)){if(!o)continue;const sup=ordSupName(o)||o.supplier||'';const sk=idKey(sup)||'unknown';
+        for(const x of o.inv||[]){if(!x||!Array.isArray(x.lines))continue;const date=/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:'';
+          for(const l of x.lines){const r=r4(l.rate),k=idLineKey(l.mat);if(!(r>0)||!k)continue;const doc=acc[sk]=acc[sk]||JSON.parse(JSON.stringify(IDV.mat[sk]||{sup,items:{}}));doc.items=doc.items||{};
+            const e=doc.items[k]=doc.items[k]||{d:String(l.mat).slice(0,200),u:l.unit||'',h:[]};if(e.h.some(h=>h[2]===(x.ref||'')&&h[3]===p.id&&h[1]===r))continue;e.h.push([date,r,x.ref||'',p.id,num(l.qty)||1]);IDV.build.n++}}}
+      IDV.build.done++;idRedraw()}
+    for(const [sk,doc] of Object.entries(acc)){for(const e of Object.values(doc.items)){e.h.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));if(e.h.length>12)e.h=e.h.slice(-12)}doc.at=Date.now();await idPut('matdb',sk,doc)}
+    UI.idMatMsg=`Price history built from past invoices: ${IDV.build.n} price${IDV.build.n===1?'':'s'} from ${Object.keys(acc).length} supplier${Object.keys(acc).length===1?'':'s'}.`}
+  catch(e){console.error(e);UI.idMatMsg='Couldn’t build the price history: '+(e&&e.message||e)}IDV.build=null;render()}
+/* ---- suppliers ---- */
+const idSupOf=name=>{const k=idKey(name);if(!k)return null;return Object.values(IDV.sups).find(s=>s&&(idKey(s.name)===k||(Array.isArray(s.aka)&&s.aka.some(a=>idKey(a)===k))))||null};
+const idNice=n=>{n=String(n||'').replace(/\s+/g,' ').trim();if(!/[A-Z]{3}/.test(n)||/[a-z]/.test(n))return n;return n.toLowerCase().replace(/(^|[\s(&/-])([a-z])/g,(m,a,c)=>a+c.toUpperCase()).replace(/\b(Nsw|Vic|Qld|Wa|Sa|Act|Nt|Abn|Llc|Uk|Usa)\b/g,m=>m.toUpperCase())};/* SPARKY SUPPLIES PTY LTD → Sparky Supplies Pty Ltd */
+function idSupAdd(name,extra){const id=uid('sup');const s={id,name:idNice(name),email:'',phone:'',at:Date.now(),...(extra||{})};idPut('suppliers',id,s).catch(e=>console.error(e));return s}
+/* ---- emailing the supplier: a ready-to-send email with the invoice attached (Outlook draft on a computer, Mail app on a phone) ---- */
+async function idEml({to,subject,body,file,fname}){const b64=await b64Of(file);const wrap=s=>s.replace(/.{1,76}/g,'$&\r\n').replace(/\r\n$/,'');const u8=s=>btoa(unescape(encodeURIComponent(s)));const B='----=_ox'+Date.now().toString(36);
+  return ['To: '+to,'Subject: =?utf-8?B?'+u8(subject)+'?=','X-Unsent: 1','MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${B}"`,'','--'+B,'Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',wrap(u8(body)),'--'+B,
+    `Content-Type: ${file.type||'application/pdf'}; name="${fname}"`,`Content-Disposition: attachment; filename="${fname}"`,'Content-Transfer-Encoding: base64','',wrap(b64),'--'+B+'--',''].join('\r\n')}
+function idMailBody(it){const sup=idSupOf(it.sup);const nm=(sup&&sup.name)||it.sup||'there';const job=[S.info.job,projName(PID)].filter(Boolean).join(' ');
+  const C=(it.lines||[]).map(l=>[l,idPriceChk(it.sup,l,it.date,it.ref)]).filter(([,c])=>c.k==='up'||c.k==='down');
+  const lines=C.map(([l,c])=>`- ${String(l.mat||'').slice(0,120)}: ${money2(c.rate)}${c.unit?' per '+c.unit:''} on this invoice; we paid ${money2(c.was)} on ${c.when?fmtDate(c.when):'an earlier invoice'}${c.ref?' (invoice '+c.ref+')':''}: ${c.d>0?'up':'down'} ${Math.abs(c.d*100).toFixed(1)}%`);
+  return {subject:`Invoice ${it.ref||''} – price query${job?' – '+job:''}`.replace(/\s+/g,' ').trim(),
+    body:`Hi ${nm},\n\nWe’ve received your invoice ${it.ref||''}${it.date?' dated '+fmtDate(it.date):''}${job?' for '+job:''} (attached). Some prices are different from what we paid you before:\n\n${lines.join('\n')||'- (see the attached invoice)'}\n\nCould you please check these and confirm them, or send us a corrected invoice or a credit.\n\nThank you,\n${idMe()}\nOxford Electrical Group`}}
+async function idEmail(id){const it=micDoc().items.find(x=>x.id===id);if(!it)return;const sup=idSupOf(it.sup);const to=String((sup&&sup.email)||'').trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){UI.micMsg=`Add ${it.sup||'the supplier'}’s email first (in the box next to Email supplier).`;UI.micRev=id;micRefresh();return}
+  try{const f=it.file0||it.file;const bl=f&&f.id?await fileBlob(f):null;if(!bl)throw new Error('the invoice file couldn’t be opened');const {subject,body}=idMailBody(it);
+    const fname=(String(f.name||'invoice').replace(/[^\w .()-]+/g,'_').replace(/ approved(\.pdf)?$/i,'$1')||'invoice')+(/\.[a-z0-9]{2,5}$/i.test(f.name||'')?'':'.pdf');
+    const file=new File([bl],fname,{type:bl.type||f.type||'application/pdf'});
+    if(TOUCH()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.clipboard.writeText(to)}catch(e){}await navigator.share({files:[file],title:subject,text:`To: ${to}\n\n${body}`});UI.micMsg=`Choose your Mail app: the invoice is attached. ${to} is copied, ready to paste as the address.`}
+    else{if(!downloads)throw new Error('downloads aren’t available here');const eml=await idEml({to,subject,body,file,fname});await downloads.save({filename:`Email to ${String(sup.name||it.sup||'supplier').replace(/[^\w .()-]+/g,'_')} - invoice ${String(it.ref||'').replace(/[^\w.-]+/g,'_')}.eml`,data:new Blob([eml],{type:'message/rfc822'})});
+      UI.micMsg='Downloaded a ready-to-send email: open it and it opens in Outlook as a draft, with the invoice attached. Check it, then press Send.'}
+    it.mailed=[...(it.mailed||[]),{to,at:Date.now(),by:idMe()}];persist('project/invcheck')}
+  catch(e){if(e&&e.name==='AbortError'){return}console.error(e);UI.micMsg='Couldn’t make the email: '+(e&&e.message||e)}micRefresh()}
+/* ---- in a job's Mass Invoice Check: an invoice from Invoice distribution, to review and approve ---- */
+function idMicBlock(it,s){idSub();const ro=roView('orders');const L=Array.isArray(it.lines)?it.lines:[];const C=L.map(l=>idPriceChk(it.sup,l,it.date,it.ref));const n=k=>C.filter(c=>c.k===k).length;const up=n('up'),dn=n('down'),ok=n('ok'),nw=n('new');
+  const open=UI.micRev===it.id;const sup=idSupOf(it.sup);
+  const pc=L.length?[up?`<span class="tag bad">▲ ${up} price${up===1?'':'s'} up</span>`:'',dn?`<span class="tag info">▼ ${dn} down</span>`:'',ok?`<span class="tag good">✓ ${ok} same price</span>`:'',nw?`<span class="tag">${nw} not bought before</span>`:''].filter(Boolean).join(' '):'<span class="hint">no lines read, so no price check</span>';
+  const apr=it.ap?`<span class="tag good">✓ Approved by ${esc(it.ap.by||'')}${it.ap.at?' on '+esc(fmtDate(it.ap.at)):''}</span>`:it.apBusy?'<span class="tag">Stamping APPROVED…</span>':idApprover()&&!ro?`<button class="btn primary" data-act="idv-appr" data-v="${it.id}" ${s==='busy'?'disabled':''} title="Stamp it APPROVED; it can then go onto its PO">Approve</button>`:'<span class="hint">Waiting for an admin or a controller to approve it.</span>';
+  const mail=(up||dn)&&!ro?`<button class="btn ${up?'':'ghost'}" data-act="idv-mail" data-v="${it.id}" title="A ready-to-send email to the supplier with this invoice attached, listing the price differences">✉ Email supplier</button>`:'';
+  const mailed=(it.mailed||[]).length?`<span class="hint">Emailed ${esc((it.mailed[it.mailed.length-1]||{}).to||'')} ${esc(fmtDate(idIso((it.mailed[it.mailed.length-1]||{}).at||Date.now())))}</span>`:'';
+  return `<div class="id-mic"><div class="id-mic-h"><span class="hint">From <b>Invoice distribution</b>${it.dist&&it.dist.how?` · ${/^assigned/.test(it.dist.how)?'':'matched by '}${esc(it.dist.how)}`:''}</span><span class="id-pc">Price check: ${pc}</span>
+    ${L.length?`<button class="btn ghost" data-act="idv-rev" data-v="${it.id}" aria-expanded="${open}">${open?'Hide the lines ▴':'Review the lines ▾'}</button>`:''}${apr}${mail}${mailed}</div>
+    ${open||(UI.micRev===it.id)?idRevTable(it,L,C,sup,ro):''}</div>`}
+function idRevTable(it,L,C,sup,ro){const pidLab=p=>p?(p===PID?(S.info.job||projName(p)):idJobLab(p)):'';
+  const cell=c=>c.k==='up'||c.k==='down'?`<span class="tag ${c.k==='up'?'bad':'info'}">${c.k==='up'?'▲ +':'▼ −'}${Math.abs(c.d*100).toFixed(1)}%</span> <span class="hint">was ${money2(c.was)}${c.when?' on '+esc(fmtDate(c.when)):''}${c.ref?' · inv '+esc(c.ref):''}${c.pid?' · '+esc(pidLab(c.pid)):''}</span>`
+    :c.k==='ok'?`<span class="tag good">✓ Same</span> <span class="hint">${money2(c.was)}${c.when?' on '+esc(fmtDate(c.when)):''}</span>`:c.k==='new'?`<span class="tag">Not bought before</span>${c.o?` <span class="hint">from ${esc(c.o.sup)}: ${money2(num(c.o.h[1]))}${c.o.h[0]?' on '+esc(fmtDate(c.o.h[0])):''}</span>`:''}`:'<span class="hint">—</span>';
+  return `<div class="id-rev"><div class="tw"><table class="tbl id-rev-t"><thead><tr><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n">Price ex GST</th><th>Against earlier purchases</th></tr></thead><tbody>
+    ${L.map((l,i)=>`<tr class="id-pc-${C[i].k}"><td>${esc(l.mat||'')}</td><td class="n">${esc(String(l.qty||''))}</td><td>${esc(l.unit||'')}</td><td class="n money">${num(l.rate)?money2(num(l.rate)):'—'}</td><td>${cell(C[i])}</td></tr>`).join('')}</tbody></table></div>
+    <div class="id-sup"><span class="hint">Supplier</span> <b>${esc((sup&&sup.name)||it.sup||'not found on the invoice')}</b>${sup&&sup.phone?` · ${esc(sup.phone)}`:''}
+      ${ro?(sup&&sup.email?` · ${esc(sup.email)}`:''):`<label class="mic-f"><span class="hint">Email</span><input class="f" type="email" data-idmailto="${it.id}" value="${esc((sup&&sup.email)||'')}" placeholder="accounts@supplier.com.au" aria-label="Supplier’s email"></label>`}
+      <span class="hint">Prices come from approved invoices${Object.keys(IDV.mat).length?'':' (none yet: build the history from past invoices in Invoice distribution)'}.</span></div></div>`}
+/* ---- the approved invoices of a job, for Excel: a summary laid out like the POs (sections, sub-POs), and a tab for each PO ---- */
+async function idApprovedXlsx(pid){pid=pid||PID;try{let orders,info;if(pid===PID){orders=S.orders;info=S.info}else{orders={};for(const [id,d] of await idCollOnce(iaPath(pid,'orders')))orders[id]=d;const r=await db.doc(iaPath(pid,'project/info')).get();info=(r.exists&&r.data())||{}}
+  if(!window.ExcelJS)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const secs=Array.isArray(info.ordSecs)?info.ordSecs:[];const par=x=>{const p=x&&x.parent;return p&&p!==x.id&&secs.some(y=>y.id===p&&!y.parent)?p:''};
+  const cmp=(a,b)=>{const x=String(a.name||'').trim(),y=String(b.name||'').trim();if(!x!==!y)return x?-1:1;return x.localeCompare(y,'en-AU',{numeric:true,sensitivity:'base'})};
+  const disp=[];for(const x of secs.filter(x=>!par(x)).sort(cmp)){disp.push(x);disp.push(...secs.filter(y=>par(y)===x.id).sort(cmp))}
+  const secName=x=>{const p=par(x);const P=p&&secs.find(y=>y.id===p);return (P?(P.name||'Untitled section')+' › ':'')+(x.name||'Untitled section')};
+  const isKid=o=>!!(o&&o.parent&&orders[o.parent]&&orders[o.parent]!==o&&!orders[o.parent].parent);const secOf=o=>{if(isKid(o))o=orders[o.parent];return secs.some(x=>x.id===o.sec)?o.sec:''};
+  const apOf=x=>x?x.ap?{by:x.ap.by||'',at:x.ap.at||''}:x.ia&&x.ia.id?{by:(x.ia.by||'')+' (Invoice Approvals)',at:x.ia.at||''}:null:null;
+  const pon=o=>String(o.poNo||'');const byNo=(a,b)=>pon(a[1]).localeCompare(pon(b[1]),'en-AU',{numeric:true})||String(a[1].supplier||'').localeCompare(String(b[1].supplier||''));
+  const all=Object.entries(orders).filter(([,o])=>o&&!o.removed);const tops=all.filter(([,o])=>!isKid(o)).sort(byNo);const ordered=[];for(const r of tops){ordered.push(r);ordered.push(...all.filter(([,o])=>isKid(o)&&o.parent===r[0]).sort(byNo))}
+  const groups=[...disp.map(x=>({id:x.id,name:secName(x)})),{id:'',name:secs.length?'Not in a section':'Purchase orders'}];
+  const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Summary');const pn=String(projName(pid)||'');const job=info.job&&!pn.toUpperCase().includes(String(info.job).toUpperCase())?info.job+' '+pn:pn||info.job||'';
+  ws.addRow([`${job} – approved invoices`]).font={bold:true,size:13};ws.addRow([`Downloaded ${fmtDate(todayISO())}. Approved = approved in the Mass Invoice Check (stamped APPROVED) or in Invoice Approvals. Amounts ex GST.`]);ws.addRow([]);
+  const hd=ws.addRow(['Section','PO no.','Supplier','Description','PO value','Approved invoices','Approved','All invoiced','Left on PO']);hd.font={bold:true};
+  const money=[5,7,8,9];const fmt='#,##0.00;[Red]-#,##0.00';let G={po:0,n:0,ap:0,inv:0};const tabs=[];
+  for(const g of groups){const rows=ordered.filter(([,o])=>secOf(o)===g.id);if(!rows.length)continue;let T={po:0,n:0,ap:0,inv:0};
+    for(const [oid,o] of rows){const inv=(o.inv||[]).filter(Boolean);const A=inv.filter(x=>apOf(x));const ap=A.reduce((a,x)=>a+invAmt(x),0),tot=inv.reduce((a,x)=>a+invAmt(x),0),po=num(o.po);
+      const r=ws.addRow([g.name,(isKid(o)?'↳ ':'')+(o.poNo||'(no PO no.)'),o.supplier||'',String(o.itemDesc||'').slice(0,120),po||null,A.length,ap,tot,po?po-tot:null]);money.forEach(i=>r.getCell(i).numFmt=fmt);
+      T.po+=po;T.n+=A.length;T.ap+=ap;T.inv+=tot;if(A.length)tabs.push({o,A})}
+    const r=ws.addRow([`${g.name} total`,'','','',T.po||null,T.n,T.ap,T.inv,null]);r.font={bold:true};money.forEach(i=>r.getCell(i).numFmt=fmt);ws.addRow([]);for(const k in G)G[k]+=T[k]}
+  const gt=ws.addRow(['All POs','','','',G.po||null,G.n,G.ap,G.inv,null]);gt.font={bold:true};money.forEach(i=>gt.getCell(i).numFmt=fmt);
+  [30,14,28,40,14,10,14,14,14].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const used=new Set(['summary']);for(const {o,A} of tabs){let nm=('PO '+(o.poNo||'no number')+(o.supplier?' '+o.supplier:'')).replace(/[\\\/\?\*\[\]:]+/g,' ').slice(0,31).trim();let k=2;while(used.has(nm.toLowerCase())){const sx=' ('+k+++')';nm=nm.slice(0,31-sx.length)+sx}used.add(nm.toLowerCase());
+    const s=wb.addWorksheet(nm);s.addRow([`PO ${o.poNo||'(no PO no.)'}${o.supplier?' · '+o.supplier:''}`]).font={bold:true,size:12};s.addRow([`PO value ${num(o.po)?money2(num(o.po)):'not set'} ex GST${o.itemDesc?' · '+String(o.itemDesc).slice(0,100):''}`]);s.addRow([]);
+    const h=s.addRow(['Invoice no.','Date','Amount ex GST','Approved by','Approved on','File']);h.font={bold:true};
+    for(const x of [...A].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))){const ap=apOf(x);const r=s.addRow([x.ref||'',x.date&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?new Date(x.date+'T00:00:00Z'):x.date||'',invAmt(x),ap.by,ap.at&&/^\d{4}-\d{2}-\d{2}/.test(ap.at)?new Date(String(ap.at).slice(0,10)+'T00:00:00Z'):ap.at||'',(x.invFile&&x.invFile.name)||'']);r.getCell(2).numFmt='dd/mm/yyyy';r.getCell(5).numFmt='dd/mm/yyyy';r.getCell(3).numFmt=fmt}
+    const t=s.addRow(['Total','',A.reduce((a,x)=>a+invAmt(x),0)]);t.font={bold:true};t.getCell(3).numFmt=fmt;[16,12,16,28,14,44].forEach((w,i)=>s.getColumn(i+1).width=w)}
+  const buf=await wb.xlsx.writeBuffer();const name=`${(info.job||projName(pid)||'Project').replace(/[^\w.-]+/g,'_')} - Approved invoices ${todayISO()}.xlsx`;if(!downloads){setSave('error','Downloads are not available in this view');return}
+  await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});return {tabs:tabs.length,n:G.n}}
+  catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
+/* ---- the tab ---- */
+V.invdist=()=>{idSub();idJobsSoon();const H=head('Invoice distribution','Drop all the company’s invoices here. Each one is read and sent to its job’s Mass Invoice Check (Orders &amp; invoices) by the job number, site address or job name on it, ready to review and approve there. Ones with no job on them wait below in No Job Allocated; ones already in their job are removed.');
+  if(!idCan())return `<div class="stack">${H}<div class="panel"><p class="hint" style="margin:0">Invoice distribution is for Oxford’s staff.</p></div></div>`;
+  const ro=roView('invdist');const D=Object.values(IDV.docs).filter(Boolean);const nj=D.filter(d=>d.st==='nojob').sort((a,b)=>(b.at||0)-(a.at||0));
+  const since=Date.now()-60*864e5;const sent=D.filter(d=>d.st==='sent'&&(d.sentAt||0)>=since).sort((a,b)=>(b.sentAt||0)-(a.sentAt||0));const P=idProjects();
+  const fl=d=>d.file&&d.file.id?`<a class="itp-file" href="${HOSTED?'#':'/_blob/'+esc(d.file.id)}" data-file="${esc(d.file.id)}" target="_blank" rel="noopener">${esc(d.name||'Invoice')}</a>`:`<span class="mono">${esc(d.name||'')}</span>`;
+  const facts=d=>[d.sup?`<b>${esc(d.sup)}</b>`:'',d.ref?'Invoice '+esc(d.ref):'',d.date?esc(fmtDate(d.date)):'',num(d.amount)?money2(num(d.amount))+' ex GST':''].filter(Boolean).join(' · ');
+  const tg=(k,l)=>`<button class="tog" data-act="tog-sub" data-v="idv:${k}" aria-expanded="${!COLL.has('idv:'+k)}" aria-label="${COLL.has('idv:'+k)?'Show':'Minimise'} ${l}">${COLL.has('idv:'+k)?'▸':'▾'}</button>`;
+  const Q=IDV.q;const busy=Q.filter(x=>x.st==='wait'||x.st==='busy').length;
+  const qst=it=>it.st==='wait'?'<span class="tag">Waiting…</span>':it.st==='busy'?'<span class="tag">Reading…</span>':it.st==='sent'?`<span class="tag good">→ ${esc(idJobLab(it.pid))}</span>`:it.st==='nojob'?'<span class="tag warn">No Job Allocated</span>':it.st==='gone'?'<span class="tag">Removed</span>':'<span class="tag bad">Not read</span>';
+  const drop=`<div class="panel id-drop" data-iddrop="1"><div class="sec-head" style="margin:0"><div><h3 style="margin:0">Drop invoices here</h3><p class="hint" style="margin:2px 0 0">PDFs, Word or Excel files, photos and screenshots, whole folders or zip files. ${P.length} job${P.length===1?'':'s'} to send to${IDV.jobs?'':' (reading their job numbers and addresses…)'}.</p></div>
+      ${ro?'':`<span class="mic-pick"><label class="btn primary" style="cursor:pointer">Choose invoices<input type="file" data-idpick="1" accept="application/pdf,.pdf,image/*,.jpg,.jpeg,.png,.webp,.heic,.zip,application/zip,.docx,.xlsx,.xlsm,.xls,.csv" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-idpick="1" webkitdirectory directory multiple hidden></label></span>`}</div>
+    ${Q.length?`<div class="id-q">${busy?`<p class="hint" role="status" style="margin:6px 0">Reading… ${busy} of ${Q.length} still to go</p>`:''}${Q.slice(0,60).map(it=>`<div class="id-qr"><span class="mono">${esc(it.name)}</span>${qst(it)}${it.st==='sent'&&it.how?`<span class="hint">by ${esc(it.how)}</span>`:''}${it.msg?`<span class="hint">${esc(it.msg)}</span>`:''}</div>`).join('')}${Q.length>60?`<p class="hint">and ${Q.length-60} more</p>`:''}${busy?'':'<button class="btn ghost" data-act="idv-qclear" style="margin-top:6px">Clear this list</button>'}</div>`:`<div class="mic-empty">Drop invoices, folders or zip files here</div>`}
+    ${IDV.msg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(IDV.msg)}</p>`:''}</div>`;
+  const opts=d=>`<option value="">Assign to job…</option>${P.map(p=>`<option value="${p.id}" ${(UI.idAsg&&UI.idAsg[d.id])===p.id?'selected':''}>${esc(idJobLab(p.id))}${(d.maybe||[]).includes(p.id)?' (could be)':''}</option>`).join('')}`;
+  const noj=`<div class="panel id-nj"><div class="sec-head" style="margin:0"><h3 style="margin:0;display:flex;gap:8px;align-items:center">${tg('nj','No Job Allocated')}No Job Allocated ${nj.length?`<span class="tag warn">${nj.length}</span>`:'<span class="tag good">0</span>'}</h3></div>
+    ${COLL.has('idv:nj')?'':nj.length?`<div class="id-list">${nj.map(d=>`<div class="id-row" data-idrow="${d.id}"><div class="id-main">${fl(d)}<div>${facts(d)||'<span class="hint">Nothing could be read from it</span>'}</div><div class="hint">${esc(d.why||'')}</div></div>
+      ${ro?'':`<div class="id-act"><select class="f" data-idasg="${d.id}" aria-label="Job for ${esc(d.name)}">${opts(d)}</select><button class="btn primary" data-act="idv-asg" data-v="${d.id}" ${UI.idBusy===d.id?'disabled':''}>${UI.idBusy===d.id?'Sending…':'Send to job'}</button><button class="btn ${UI.idArm===d.id?'danger':'ghost'}" data-act="idv-del" data-v="${d.id}">${UI.idArm===d.id?'Press again to delete':'Delete'}</button></div>`}</div>`).join('')}</div>`:'<p class="hint" style="margin:6px 0 0">None: every invoice dropped found its job.</p>'}
+    ${UI.idMsg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(UI.idMsg)}</p>`:''}</div>`;
+  const byJob={};for(const d of sent)(byJob[d.pid]=byJob[d.pid]||[]).push(d);
+  const snt=`<div class="panel"><div class="sec-head" style="margin:0"><h3 style="margin:0;display:flex;gap:8px;align-items:center">${tg('sent','Sent to jobs')}Sent to jobs <span class="hint" style="font-weight:400">· last 60 days</span> <span class="tag">${sent.length}</span></h3></div>
+    ${COLL.has('idv:sent')?'':sent.length?Object.entries(byJob).map(([pid,L])=>`<div class="id-job"><div class="id-job-h"><b>${esc(idJobLab(pid))}</b> <span class="hint">${L.length} invoice${L.length===1?'':'s'} · ${L.filter(d=>d.ap).length} approved</span> <button class="btn ghost" data-act="idv-open" data-v="${pid}">Open its Mass Invoice Check ›</button></div>
+      <div class="id-list">${L.slice(0,40).map(d=>`<div class="id-row id-sent"><div class="id-main">${fl(d)}<div>${facts(d)}</div><div class="hint">Sent ${esc(fmtDate(idIso(d.sentAt||d.at||Date.now())))}${d.how?(/^assigned/.test(d.how)?' · ':' · matched by ')+esc(d.how):''}${d.by?' · dropped by '+esc(d.by):''}</div></div><div>${d.ap?`<span class="tag good">✓ Approved by ${esc(d.ap.by||'')}</span>`:'<span class="tag warn">To approve</span>'}</div></div>`).join('')}${L.length>40?`<p class="hint">and ${L.length-40} more</p>`:''}</div></div>`).join(''):'<p class="hint" style="margin:6px 0 0">Nothing sent yet.</p>'}</div>`;
+  const SU=Object.values(IDV.sups).filter(Boolean).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'en-AU',{sensitivity:'base'}));
+  const seenS=new Set();const miss=[];for(const n of [...Object.values(IDV.mat).map(d=>d&&d.sup),...D.map(d=>d.sup)]){const k=idKey(n);if(!n||!k||seenS.has(k)||k==='unknown'||idSupOf(n))continue;seenS.add(k);miss.push(n)}
+  const sup=`<div class="panel id-sups"><div class="sec-head" style="margin:0"><h3 style="margin:0;display:flex;gap:8px;align-items:center">${tg('sup','Suppliers')}Suppliers <span class="tag">${SU.length}</span></h3>${ro?'':'<button class="btn" data-act="idv-supadd">+ Add supplier</button>'}</div>
+    ${COLL.has('idv:sup')?'':`<p class="hint" style="margin:4px 0 8px">Their email is used by <b>Email supplier</b> when an invoice’s prices differ from what was paid before.</p>
+    ${SU.length?`<div class="tw"><table class="tbl id-sup-t"><thead><tr><th>Supplier</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>${SU.map(s=>`<tr><td><input class="f" data-idsup="${s.id}|name" value="${esc(s.name||'')}" placeholder="Supplier name" ${ro?'disabled':''} aria-label="Supplier name"></td><td><input class="f" type="email" data-idsup="${s.id}|email" value="${esc(s.email||'')}" placeholder="accounts@…" ${ro?'disabled':''} aria-label="Email of ${esc(s.name||'the supplier')}"></td><td><input class="f" type="tel" data-idsup="${s.id}|phone" value="${esc(s.phone||'')}" placeholder="02 …" ${ro?'disabled':''} aria-label="Phone of ${esc(s.name||'the supplier')}"></td><td>${ro?'':`<button class="btn ${UI.idArm==='s'+s.id?'danger':'ghost'}" data-act="idv-supdel" data-v="${s.id}">${UI.idArm==='s'+s.id?'Press again':'Remove'}</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">No suppliers yet.</p>'}
+    ${miss.length&&!ro?`<div class="id-miss"><span class="hint">On invoices, not in this list yet:</span> ${miss.slice(0,30).map(n=>`<button class="btn ghost mic-mini" data-act="idv-supnew" data-v="${esc(n)}">+ ${esc(n)}</button>`).join(' ')}</div>`:''}`}</div>`;
+  const q=String(UI.idQ||'').trim().toLowerCase();const items=[];for(const [sk,d] of Object.entries(IDV.mat)){if(!d||!d.items)continue;for(const [k,e] of Object.entries(d.items)){if(!e||!e.h||!e.h.length)continue;if(q&&!(String(e.d||k).toLowerCase().includes(q)||String(d.sup||'').toLowerCase().includes(q)))continue;items.push({sup:d.sup||sk,e})}}
+  items.sort((a,b)=>String(b.e.h[b.e.h.length-1][0]).localeCompare(String(a.e.h[a.e.h.length-1][0])));
+  const nItems=Object.values(IDV.mat).reduce((a,d)=>a+Object.keys((d&&d.items)||{}).length,0);
+  const chg=e=>{const h=e.h;if(h.length<2)return '<span class="hint">—</span>';const a=num(h[h.length-2][1]),b=num(h[h.length-1][1]);if(!(a>0))return '';const d=(b-a)/a;return Math.abs(d)<0.005?'<span class="tag good">✓ Same</span>':`<span class="tag ${d>0?'bad':'info'}">${d>0?'▲ +':'▼ −'}${Math.abs(d*100).toFixed(1)}%</span> <span class="hint">from ${money2(a)}</span>`};
+  const B=IDV.build;
+  const mat=`<div class="panel id-mat"><div class="sec-head" style="margin:0"><h3 style="margin:0;display:flex;gap:8px;align-items:center">${tg('mat','Material prices')}Material prices <span class="tag">${nItems} item${nItems===1?'':'s'}</span></h3>
+      <span class="mic-pick">${ro?'':`<button class="btn" data-act="idv-build" ${B?'disabled':''}>${B?`Reading jobs… ${B.done} of ${B.of}`:'Build from past invoices'}</button>`}</span></div>
+    ${UI.idMatMsg?`<p class="hint" role="status" style="margin:4px 0 0">${esc(UI.idMatMsg)}</p>`:''}
+    ${COLL.has('idv:mat')?'':`<p class="hint" style="margin:4px 0 8px">What was paid for each item, by supplier: from every invoice approved in a job’s Mass Invoice Check (and from the invoices already on your POs once you press <b>Build from past invoices</b>). An invoice’s lines are checked against it when it’s reviewed for approval.</p>
+    <label class="mic-f" style="max-width:360px"><span class="hint">Search</span><input class="f" data-idq="1" value="${esc(UI.idQ||'')}" placeholder="Item or supplier" aria-label="Search the material prices"></label>
+    ${items.length?`<div class="tw"><table class="tbl id-mat-t"><thead><tr><th>Item</th><th>Supplier</th><th>Unit</th><th class="n">Last price</th><th>Bought</th><th>Change</th></tr></thead><tbody>${items.slice(0,200).map(({sup,e})=>{const h=e.h[e.h.length-1];return `<tr><td>${esc(e.d||'')}</td><td>${esc(sup)}</td><td>${esc(e.u||'')}</td><td class="n money">${money2(num(h[1]))}</td><td class="hint">${h[0]?esc(fmtDate(h[0])):''}${h[3]?' · '+esc(idJobLab(h[3])):''}${e.h.length>1?` · ${e.h.length} times`:''}</td><td>${chg(e)}</td></tr>`}).join('')}</tbody></table></div>${items.length>200?`<p class="hint">Showing the 200 bought most recently of ${items.length}: search to find others.</p>`:''}`:`<p class="hint">${q?'Nothing matches.':'No prices yet.'}</p>`}`}</div>`;
+  const xj=UI.idXJob&&P.some(p=>p.id===UI.idXJob)?UI.idXJob:PID;
+  const apx=`<div class="panel"><div class="sec-head" style="margin:0"><div><h3 style="margin:0">Approved invoices</h3><p class="hint" style="margin:2px 0 0">An Excel file for a job: a summary laid out like its purchase orders (sections, POs under POs), then a tab for each PO listing every approved invoice’s number, date and amount.</p></div></div>
+    <div class="toolbar" style="margin-top:8px"><select class="f" data-idxjob="1" aria-label="Job" style="max-width:340px">${P.map(p=>`<option value="${p.id}" ${p.id===xj?'selected':''}>${esc(idJobLab(p.id))}</option>`).join('')}</select><button class="btn" data-act="idv-xlsx" data-v="${xj}">⤓ Download Excel</button></div></div>`;
+  return `<div class="stack id-tab">${H}${drop}${noj}${snt}${sup}${mat}${apx}</div>`};
+function idAct(a,v,b){
+  if(a==='idv-qclear'){IDV.q=IDV.q.filter(x=>x.st==='wait'||x.st==='busy');IDV.msg='';render();return}
+  if(a==='idv-asg'){const pid=(UI.idAsg&&UI.idAsg[v])||'';if(!pid){UI.idMsg='Choose the job first.';render();return}idAssign(v,pid);return}
+  if(a==='idv-del'){const d=IDV.docs[v];if(!d)return;if(UI.idArm!==v){UI.idArm=v;render();setTimeout(()=>{if(UI.idArm===v){UI.idArm=null;render()}},6000);return}UI.idArm=null;
+    idDel('invdist',v).catch(e=>console.error(e));if(d.file&&d.file.id&&assets&&assets.delete)Promise.resolve(assets.delete(d.file.id)).catch(()=>{});UI.idMsg=`Deleted ${d.name}.`;render();return}
+  if(a==='idv-open'){const pid=v;const go=()=>{UI.view='orders';UI.micOpen=true;try{history.replaceState(null,'','#orders')}catch(e){}render();setTimeout(()=>{const el=document.getElementById('mic_panel');if(el)el.scrollIntoView({block:'start'})},300)};
+    if(pid!==PID){switchProject(pid).then(()=>setTimeout(go,50))}else go();return}
+  if(a==='idv-supadd'){const s=idSupAdd('');render();setTimeout(()=>{const el=document.querySelector(`[data-idsup="${s.id}|name"]`);if(el)el.focus()},80);return}
+  if(a==='idv-supnew'){idSupAdd(v);UI.idMsg='';render();return}
+  if(a==='idv-supdel'){if(UI.idArm!=='s'+v){UI.idArm='s'+v;render();setTimeout(()=>{if(UI.idArm==='s'+v){UI.idArm=null;render()}},6000);return}UI.idArm=null;idDel('suppliers',v).catch(e=>console.error(e));render();return}
+  if(a==='idv-build'){idMatBuild();return}
+  if(a==='idv-xlsx'){idApprovedXlsx(v||PID);return}
+  if(a==='idv-appr'){idApprove(v);return}
+  if(a==='idv-rev'){UI.micRev=UI.micRev===v?null:v;micRefresh();return}
+  if(a==='idv-mail'){idEmail(v);return}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^="idv-"]');if(!b||!viewEl.contains(b))return;e.preventDefault();idAct(b.dataset.act,b.dataset.v||'',b)});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!viewEl.contains(t))return;
+  if(t.dataset.idpick){const fl=[...t.files];fl.forEach(f=>{if(f.webkitRelativePath)try{Object.defineProperty(f,'_from',{value:f.webkitRelativePath})}catch(_){}});t.value='';idFiles(fl);return}
+  if(t.dataset.idasg){UI.idAsg=UI.idAsg||{};UI.idAsg[t.dataset.idasg]=t.value;return}
+  if(t.dataset.idxjob){UI.idXJob=t.value;render();return}
+  if(t.dataset.idsup){const [id,k]=t.dataset.idsup.split('|');const s=IDV.sups[id];if(!s)return;idPut('suppliers',id,{...s,[k]:t.value.trim()}).catch(e=>console.error(e));return}
+  if(t.dataset.idmailto){const it=micDoc().items.find(x=>x.id===t.dataset.idmailto);if(!it)return;const em=t.value.trim();const s=idSupOf(it.sup);
+    if(s)idPut('suppliers',s.id,{...s,email:em}).catch(e=>console.error(e));else if(em)idSupAdd(it.sup||'Supplier',{email:em});return}});
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.idq)return;UI.idQ=t.value;clearTimeout(window.__idqT);window.__idqT=setTimeout(()=>{render();setTimeout(()=>{const el=document.querySelector('[data-idq]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},0)},350)});
+viewEl.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('[data-iddrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.add('mic-on');try{e.dataTransfer.dropEffect='copy'}catch(x){}},true);
+viewEl.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('[data-iddrop]');if(t&&(!e.relatedTarget||!t.contains(e.relatedTarget)))t.classList.remove('mic-on')},true);
+viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[data-iddrop]');if(!t||!ordHasFiles(e))return;e.preventDefault();e.stopPropagation();t.classList.remove('mic-on');if(roView('invdist'))return;const E=dropEntries(e.dataTransfer);idFiles([...e.dataTransfer.files],E.some(x=>x.isDirectory)?E:null)},true);
+
 /* the supplier named on an invoice: read from the top of page 1 (the business that issued it), not the "bill to" / "deliver to" */
 function invSupplier(text){const all=String(text||'');const scan=/\(scan\)/.test(all.slice(0,200));
   const p1=all.split(/\n--- page 2\b/)[0].replace(/--- page \d+[^\n]*---/g,'');
@@ -9482,7 +9788,7 @@ function micAutoPlace(it){delete it.auto;const T=micTarget(it);if(!T)return fals
   if(T.sec){UI.isecMsg=`Added ${it.name} to ${where} (not counted in material cost).`}else{UI.micMsg=`${it.name} added to ${where}.`}return true}
 function micInv(it){const x={date:it.date||todayISO(),ref:it.ref||'',amount:it.amount||''};if(it.file&&it.file.id)x.invFile={...it.file,at:Date.now()};if(it.hash)x.hash=it.hash;
   if(it.ref)x.refFromPdf=true;if(it.amount)x.amountFromPdf=true;if(it.date)x.datePdf=it.date;if(it.lines&&it.lines.length){x.lines=it.lines;x.readTried=READER_V}
-  if(it.ia&&it.ia.id)x.ia={id:String(it.ia.id),by:String(it.ia.by||''),at:String(it.ia.at||'')};return x}
+  if(it.ia&&it.ia.id)x.ia={id:String(it.ia.id),by:String(it.ia.by||''),at:String(it.ia.at||'')};if(it.ap)x.ap={by:String(it.ap.by||''),at:String(it.ap.at||'')};if(it.file0&&it.file0.id)x.invFile0={...it.file0};if(it.dist)x.dist={by:String(it.dist.by||''),how:String(it.dist.how||'')};return x}
 /* the check's target: a PO, or an invoice section (not in material cost) */
 const micTarget=it=>{const v=String(it&&it.po||'');if(v.startsWith(ISEC)){const c=isecOf(v.slice(ISEC.length));return c?{sec:c}:null}return S.orders[v]?{po:S.orders[v]}:null};
 function micToSec(it){const t=micTarget(it);if(!t||!t.sec)return false;const y=isecPut(t.sec.id,micInv(it),it.from?String(it.from).replace(/[›\/][^›\/]*$/,'').trim()||it.from:'Mass Invoice Check');
@@ -9490,7 +9796,7 @@ function micToSec(it){const t=micTarget(it);if(!t||!t.sec)return false;const y=i
 function micAdd(it){if(String(it.po||'').startsWith(ISEC))return micToSec(it);const o=S.orders[it.po];if(!o)return false;o.inv=o.inv||[];
   const x={date:it.date||todayISO(),ref:it.ref||'',amount:it.amount||''};if(it.file&&it.file.id)x.invFile={...it.file,at:Date.now()};if(it.hash)x.hash=it.hash;
   if(it.ref)x.refFromPdf=true;if(it.amount)x.amountFromPdf=true;if(it.date)x.datePdf=it.date;if(it.lines&&it.lines.length){x.lines=it.lines;x.readTried=READER_V}
-  if(it.ia&&it.ia.id)x.ia={id:String(it.ia.id),by:String(it.ia.by||''),at:String(it.ia.at||'')};
+  if(it.ia&&it.ia.id)x.ia={id:String(it.ia.id),by:String(it.ia.by||''),at:String(it.ia.at||'')};if(it.ap)x.ap={by:String(it.ap.by||''),at:String(it.ap.at||'')};if(it.file0&&it.file0.id)x.invFile0={...it.file0};if(it.dist)x.dist={by:String(it.dist.by||''),how:String(it.dist.how||'')};
   o.inv.push(x);if(it.dupOk)invDupAccept(it.po,o.inv.length-1);persist('orders/'+it.po);return true}
 async function micAct(act,btn){const D=micDoc();const it=D.items.find(x=>x.id===btn.dataset.v);
   if(act==='mic-tog'){UI.micOpen=UI.micOpen===false;micRefresh();return}
