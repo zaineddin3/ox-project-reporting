@@ -275,6 +275,12 @@ button.tgo{display:flex;flex-direction:column;gap:6px;background:none;border:1px
 .id-rev{margin-top:8px}.id-rev-t td{font-size:13px;vertical-align:top}.id-rev-t tr.id-pc-up td{background:color-mix(in srgb,#d33 7%,transparent)}.id-rev-t tr.id-pc-down td{background:color-mix(in srgb,#36c 6%,transparent)}
 .id-sup{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px}.id-sup .mic-f{min-width:240px}
 .tag.info{background:#e7f0fb;color:#1f5fbf}
+.parch{margin-top:12px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--rail-ink) 14%,transparent);display:flex;flex-direction:column;gap:2px}
+.parch-h{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;color:var(--rail-ink);font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.parch-h:hover,.parch-h:focus-visible{opacity:1;background:color-mix(in srgb,var(--rail-ink) 7%,transparent)}
+.parch-n{margin-left:auto;font-size:11px;letter-spacing:0;padding:0 7px;border-radius:9px;background:color-mix(in srgb,var(--rail-ink) 14%,transparent)}
+.parch .pgroup .proj{font-style:italic}
+.prj-t td{vertical-align:middle}.prj-t tr.prj-arch td{background:color-mix(in srgb,var(--ink,#1c2732) 3%,transparent)}
 .ts-src{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.ts-src .seg{margin-top:0}
 .ts-tbl{width:100%;border-collapse:collapse;font-size:13px}.ts-tbl th,.ts-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ts-tbl th{text-align:left;font-weight:600}
 .ts-tbl .n{text-align:center}.ts-c{text-align:center;min-width:58px}.ts-on{font-weight:600}.ts-ts{color:var(--muted);font-size:12px;border-top:1px dashed var(--line);margin-top:2px;padding-top:2px}
@@ -1043,7 +1049,7 @@ tr.sel td{background:var(--accent-soft)}
   .nav button{white-space:nowrap;padding:7px 10px}
   .nav button .n{display:none}
   .ptree{flex-direction:row;align-items:center;gap:8px}
-  .plabel,.addproj,.pgroup:not(.active),.pgroup .prow{display:none}
+  .plabel,.addproj,.parch-h,.pgroup:not(.active),.pgroup .prow{display:none}
   .pgroup.shut .nav{display:flex!important}
   .pgroup.open{background:none;padding:0}
   .pgroup .nav{padding-left:0}
@@ -8649,12 +8655,45 @@ const tabSort=L=>L.slice().sort((a,b)=>a[1].localeCompare(b[1],'en',{sensitivity
 /* tabs column: "key" = can edit, "key:v" = view only, missing = hidden, null = every tab, can edit */
 function tabMap(v){if(v==null)return null;const m={};for(const x of String(v).split(',').map(x=>x.trim()).filter(Boolean)){const [k,f]=x.split(':');m[k]=f==='v'?'v':'e'}return m}
 function myTabs(){const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null)return null;const m=tabMap(me.tabs);const s=new Set(Object.keys(m));if(s.has('claim'))s.add('pcview');if(s.has('labour')&&!('lbu' in m))s.add('lbu');if(s.has('overview')&&!('exceptions' in m))s.add('exceptions');return s}
-function roView(k){k=k||UI.view;const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null||k==='team')return false;const m=tabMap(me.tabs);if(k==='pcview'&&!(k in m))k='claim';if(k==='lbu'&&!(k in m))k='labour';if(k==='exceptions'&&!(k in m))k='overview';return m[k]==='v'}
+/* Z20: archive or remove a project. Only a company admin (or the app's creator) can, from Team & users (and the creator's Admin). An archived
+   project moves to the Archive folder at the bottom of the side menu and opens view only, for everyone, until an admin restores it. */
+function projArch(id){return !!(PROJ[id]&&PROJ[id].archived)}
+function prjAdmin(id){if(!teamOn())return true;const me=window.__me;if(!me)return false;if(isOwner()||window.__mcpMode)return true;if(me.role!=='admin')return false;
+  try{if(!orgOn())return true;const c=coOfProj(id);return !c||c===myCo()}catch(e){return false}}
+function archOpenNow(){return UI.archOpen===true||(UI.archOpen!==false&&projArch(PID))}
+function archiveProject(id,on){if(!prjAdmin(id))return;const p=PROJ[id]||{created:id==='main'?1:Date.now(),name:projName(id)};const me=siteMe();
+  PROJ[id]=on?{...p,archived:true,archivedAt:Date.now(),archivedBy:me.name||me.email||''}:{...p,archived:false,archivedAt:null,archivedBy:'',restoredAt:Date.now()};
+  persist('projects/'+id);if(on)UI.archOpen=true;UI.prjMsg=on?`${projName(id)} is archived: it’s in the Archive folder at the bottom of the side menu, view only.`:`${projName(id)} is restored to the projects list.`;renderChrome();render()}
+const ARCH_IC='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>';
+function archRail(arc,pg){if(!arc.length)return '';const open=archOpenNow();
+  return `<div class="parch"><button class="parch-h" data-act="arch-tog" aria-expanded="${open}" title="${open?'Minimise':'Show'} the archived projects">${open?'▾':'▸'} ${ARCH_IC}<span>Archive</span><span class="parch-n">${arc.length}</span></button>${open?arc.map(pg).join(''):''}</div>`}
+/* the Projects panel: Team & users (a company admin's own company) and the creator's Admin (each company) */
+function prjRows(ids,extra){const nm=id=>String(projName(id)||'Project');const L=ids.filter(id=>PROJ[id]&&!PROJ[id].removed).sort((a,b)=>projArch(a)-projArch(b)||nm(a).localeCompare(nm(b),'en-AU',{numeric:true}));
+  const left=projList().length;
+  return L.map(id=>{const P=PROJ[id]||{},a=projArch(id),arm=UI.prmArm===id,can=prjAdmin(id);
+    return `<tr class="${a?'prj-arch':''}"><td><b>${esc(nm(id))}</b>${id===PID?' <span class="tag acc">open now</span>':''}</td>
+      <td>${a?`<span class="tag">Archived</span> <span class="hint">${P.archivedAt?esc(fmtDate(idIso(P.archivedAt))):''}${P.archivedBy?' by '+esc(P.archivedBy):''}</span>`:'<span class="tag good">Active</span>'}</td>
+      ${extra?`<td style="text-align:right">${extra(id)}</td>`:''}
+      <td style="text-align:right;white-space:nowrap">${!can?'':`${a?`<button class="btn" type="button" data-act="prj-unarch" data-v="${id}">Restore</button>`:`<button class="btn" type="button" data-act="prj-arch" data-v="${id}" title="Move it to the Archive folder, view only">Archive</button>`}
+        ${left<2?'':arm?`<button class="btn danger" type="button" data-act="prj-rm" data-v="${id}">Press again to remove</button> <button class="btn ghost" type="button" data-act="prj-rmx">Cancel</button>`:`<button class="btn ghost" type="button" data-act="prj-rm" data-v="${id}" title="Take it out of everyone’s side menu">Remove</button>`}`}</td></tr>`}).join('')}
+function prjPanel(co){const ids=coProjIds(co);const L=ids.filter(id=>PROJ[id]&&!PROJ[id].removed);const nA=L.filter(projArch).length;
+  return `<div class="panel" id="prj_panel"><div class="sec-head" style="margin:0"><div><h3 style="margin:0">Projects <span class="tag">${L.length-nA} active</span>${nA?` <span class="tag">${nA} archived</span>`:''}</h3>
+    <p class="hint" style="margin:2px 0 0"><b>Archive</b> a finished project: it moves to the Archive folder at the bottom of the side menu and opens view only for everyone, until you press <b>Restore</b>. <b>Remove</b> takes it out of everyone’s side menu. Only company admins can do either.</p></div></div>
+    ${UI.prjMsg?`<p class="hint" role="status" style="margin:8px 0 0">${esc(UI.prjMsg)}</p>`:''}
+    ${L.length?`<div class="tw" style="margin-top:8px"><table class="prj-t"><thead><tr><th>Project</th><th>Status</th><th></th></tr></thead><tbody>${prjRows(ids)}</tbody></table></div>`:'<p class="hint" style="margin:8px 0 0">No projects yet.</p>'}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-act="arch-tog"],[data-act^="prj-"]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+  if(a==='arch-tog'){UI.archOpen=!archOpenNow();renderChrome();return}
+  if(a==='prj-arch'||a==='prj-unarch'){UI.prmArm=null;archiveProject(v,a==='prj-arch');return}
+  if(a==='prj-rmx'){UI.prmArm=null;render();return}
+  if(a==='prj-rm'){if(!prjAdmin(v))return;if(UI.prmArm!==v){UI.prmArm=v;render();setTimeout(()=>{if(UI.prmArm===v){UI.prmArm=null;render()}},6000);return}
+    UI.prmArm=null;const n=projName(v);await removeProject(v);UI.prjMsg=`${n} is removed from the side menu.`;render()}});
+
+function roView(k){k=k||UI.view;if(projArch(PID)&&k!=='team'&&k!=='admin'&&k!=='invdist')return true;const me=window.__me;if(!me||me.role==='admin'||window.__mcpMode||me.tabs==null||k==='team')return false;const m=tabMap(me.tabs);if(k==='pcview'&&!(k in m))k='claim';if(k==='lbu'&&!(k in m))k='labour';if(k==='exceptions'&&!(k in m))k='overview';return m[k]==='v'}
 /* view-only tabs: anything changed there is put back and not saved */
 let RO_SNAP=null,RO_REST=false,RO_ACT=0,RO_PEND=false;
 ['input','change','click','pointerdown','keydown','drop','paste'].forEach(ev=>document.addEventListener(ev,e=>{if(viewEl&&viewEl.contains(e.target))RO_ACT=Date.now()},true));
 function roGuard(p){if(RO_REST||!RO_SNAP||!roView()||Date.now()-RO_ACT>2500)return false;
-  if(!RO_PEND){RO_PEND=true;setTimeout(()=>{RO_PEND=false;RO_REST=true;try{roRestore(RO_SNAP)}finally{RO_REST=false}UI.roMsg='This tab is view only for you, so that change wasn’t saved.';render()},0)}return true}
+  if(!RO_PEND){RO_PEND=true;setTimeout(()=>{RO_PEND=false;RO_REST=true;try{roRestore(RO_SNAP)}finally{RO_REST=false}UI.roMsg=projArch(PID)?'This project is archived, so that change wasn’t saved.':'This tab is view only for you, so that change wasn’t saved.';render()},0)}return true}
 /* put back what the snapshot had, in memory only: nothing is saved and nothing is deleted on the server */
 function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',orders:'orders',procurement:'procs',msod:'msods',tasks:'tasks',apartments:'apt',drawings:'dwgs',site:'site',itpx:'itpx'};
   for(const p in snap){if(cur[p]===snap[p])continue;const [c,id]=p.split('/');const d=JSON.parse(snap[p]);
@@ -8662,7 +8701,7 @@ function roRestore(snap){const cur=undoSnap();const MAP={variations:'vars',order
     else if(c==='apartments')S.apt[id]=normTrade(id,d);else if(MAP[c])S[MAP[c]][id]=d}}
 function roDecorate(){viewEl.classList.toggle('ro-view',roView());if(!roView()){RO_SNAP=null;return}if(!RO_PEND){try{RO_SNAP=undoSnap()}catch(e){RO_SNAP=null}}
   viewEl.querySelectorAll('input[data-b],select[data-b],textarea[data-b],[contenteditable="true"]').forEach(x=>{if(x.isContentEditable)x.contentEditable='false';else x.disabled=true});
-  const b=document.createElement('div');b.className='ro-banner';b.setAttribute('role','status');b.textContent=UI.roMsg||'View only: you can look at this tab but not change it. Ask an admin if you need to edit it.';viewEl.prepend(b);UI.roMsg=''}
+  const b=document.createElement('div');b.className='ro-banner';b.setAttribute('role','status');b.textContent=UI.roMsg||(projArch(PID)?'This project is archived, so it’s view only. A company admin can restore it in Team & users.':'View only: you can look at this tab but not change it. Ask an admin if you need to edit it.');viewEl.prepend(b);UI.roMsg=''}
 const teamOn=()=>!!((HOSTED||window.__mcpMode)&&window.__me);
 /* what this person may see (their tabs in Team & users) */
 function canViewUser(k){if(k==='invdist'&&!idCan())return false;if(k==='admin')return isOwner()&&(HOSTED||!!window.__mcpMode);if(k==='history')return hstCan();if(k==='team')return teamOn()&&(!myTabs()||myTabs().has('team'));const T=myTabs();return !T||T.has(k)}
@@ -8757,26 +8796,27 @@ function projGroups(list){if(!isOwner()||!orgOn())return [{name:'',items:list}];
 function renderChrome(){
   if(bootHold()){document.getElementById('ptree').innerHTML='';document.getElementById('pname').textContent='';document.getElementById('pmeta').innerHTML='';return}
   const navFor=pid=>tabSort(teamOn()?ALL_TABS():VIEWS_LIST).filter(([k])=>canViewUser(k)&&!tabHidden(pid,k)).map(([k,l],i)=>`<button data-act="nav" data-v="${k}" data-pid="${pid}" aria-current="${!UI.ia&&pid===PID&&UI.view===k}"><span class="n">${String(i+1).padStart(2,'0')}</span>${l}${k==='exceptions'&&pid===PID?(()=>{const n=excCount();return n?`<span class="nav-badge" title="${n} open">${n}</span>`:''})():''}</button>`).join('');
-  const list=projList();
-  const one=list.length<2;
+  const all=projList(),list=all.filter(x=>!projArch(x.id)),arc=all.filter(x=>projArch(x.id));
+  const one=all.length<2;
   const headRow=x=>{const open=isOpenProj(x.id);
     if(UI.renaming===x.id)return `<div class="prow"><input class="prename" id="prename_${x.id}" data-pid="${x.id}" value="${esc(x.name)}" aria-label="Project name"><button class="pact" data-act="proj-rename-ok" data-v="${x.id}" title="Save name" aria-label="Save name">✓</button></div>`;
     if(UI.armed==='proj'+x.id)return `<div class="prow confirm"><span class="pn">Remove ${esc(x.name)}?</span><button class="pact danger" data-act="proj-remove" data-v="${x.id}">Remove</button><button class="pact" data-act="proj-cancel">Cancel</button></div>`;
-    return `<div class="prow"><button class="pcaret" data-act="ptog" data-v="${x.id}" aria-expanded="${open}" aria-label="${open?'Minimise':'Expand'} ${esc(x.name)}" title="${open?'Minimise':'Expand'}">${open?'▾':'▸'}</button><button class="proj${x.id===PID?' cur':''}" data-act="proj" data-v="${x.id}"><span class="pn">${esc(x.name)}</span></button><span class="pacts"><button class="pact" data-act="proj-rename" data-v="${x.id}" title="Rename project" aria-label="Rename ${esc(x.name)}">✎</button>${one?'':`<button class="pact" data-act="proj-remove" data-v="${x.id}" title="Remove project" aria-label="Remove ${esc(x.name)}">✕</button>`}</span></div>`};
+    return `<div class="prow"><button class="pcaret" data-act="ptog" data-v="${x.id}" aria-expanded="${open}" aria-label="${open?'Minimise':'Expand'} ${esc(x.name)}" title="${open?'Minimise':'Expand'}">${open?'▾':'▸'}</button><button class="proj${x.id===PID?' cur':''}" data-act="proj" data-v="${x.id}"><span class="pn">${esc(x.name)}</span></button><span class="pacts">${projArch(x.id)?'':`<button class="pact" data-act="proj-rename" data-v="${x.id}" title="Rename project" aria-label="Rename ${esc(x.name)}">✎</button>${one||teamOn()?'':`<button class="pact" data-act="proj-remove" data-v="${x.id}" title="Remove project" aria-label="Remove ${esc(x.name)}">✕</button>`}`}</span></div>`};
+  const pg=x=>isOpenProj(x.id)
+    ?`<div class="pgroup open${x.id===PID?' active':''}">${headRow(x)}<nav class="nav">${navFor(x.id)}</nav></div>`
+    :`<div class="pgroup${x.id===PID?' active shut':''}">${headRow(x)}${x.id===PID?`<nav class="nav">${navFor(x.id)}</nav>`:''}</div>`;
   const tree=document.getElementById('ptree');const keepRename=UI.renaming&&tree.querySelector('.prename');
   if(keepRename)return renderHeader();
-  tree.innerHTML=admLink()+iaLink()+`<div class="plabel">Projects</div>`+projGroups(list).map(g=>(g.name?`<div class="plabel pco">${esc(g.name)}</div>`:'')+g.items.map(x=>isOpenProj(x.id)
-    ?`<div class="pgroup open${x.id===PID?' active':''}">${headRow(x)}<nav class="nav">${navFor(x.id)}</nav></div>`
-    :`<div class="pgroup${x.id===PID?' active shut':''}">${headRow(x)}${x.id===PID?`<nav class="nav">${navFor(x.id)}</nav>`:''}</div>`).join('')).join('')+
+  tree.innerHTML=admLink()+iaLink()+`<div class="plabel">Projects</div>`+projGroups(list).map(g=>(g.name?`<div class="plabel pco">${esc(g.name)}</div>`:'')+g.items.map(pg).join('')).join('')+archRail(arc,pg)+
     (canAddProject()?`<button class="addproj" data-act="add-proj">+ Add project</button>`:'')+
-    `<select class="projsel" id="projsel" aria-label="Project">${list.map(x=>`<option value="${x.id}"${x.id===PID?' selected':''}>${esc(x.name)}</option>`).join('')}${canAddProject()?'<option value="__new">+ Add project</option>':''}</select>`;
+    `<select class="projsel" id="projsel" aria-label="Project">${list.map(x=>`<option value="${x.id}"${x.id===PID?' selected':''}>${esc(x.name)}</option>`).join('')}${arc.length?`<optgroup label="Archive">${arc.map(x=>`<option value="${x.id}"${x.id===PID?' selected':''}>${esc(x.name)} (archived)</option>`).join('')}</optgroup>`:''}${canAddProject()?'<option value="__new">+ Add project</option>':''}</select>`;
   renderHeader();
 }
 function renderHeader(){
   if(UI.view==='admin'&&!UI.ia){document.getElementById('pname').textContent='Admin';document.getElementById('pmeta').innerHTML='<span>Only you can see this.</span>';return}
   const i=S.info;document.getElementById('pname').textContent=PROJ[PID]?.name||i.name||'Project report';
   const m=[['Job',i.job?(i.job):''],['Period ending',fmtDate(i.period)],['PM',i.pm]].filter(x=>x[1]);
-  document.getElementById('pmeta').innerHTML=m.length?m.map(([l,v])=>`<span>${l} <b>${esc(v)}</b></span>`).join(''):'<span>Add the project name, job number and period in Project detail and set up.</span>';
+  document.getElementById('pmeta').innerHTML=(m.length?m.map(([l,v])=>`<span>${l} <b>${esc(v)}</b></span>`).join(''):'<span>Add the project name, job number and period in Project detail and set up.</span>')+(projArch(PID)?'<span class="tag">Archived · view only</span>':'');
 }
 let RSZ={};try{RSZ=JSON.parse(localStorage.getItem('ox_rsz')||'{}')||{}}catch(e){RSZ={}}
 const RSZ_OBS=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{let ch=false;for(const en of es){const el=en.target;if(!el.dataset.rszOn||!el.isConnected||el.closest('.tsz-full')){if(!el.isConnected&&RSZ_OBS)RSZ_OBS.unobserve(el);continue}const h=Math.round(el.getBoundingClientRect().height/(parseFloat(el.style.zoom)||1));if(el.style.height&&h>=40&&RSZ[el.dataset.rsz]!==h){RSZ[el.dataset.rsz]=h;ch=true}}if(ch)try{localStorage.setItem('ox_rsz',JSON.stringify(RSZ))}catch(e){}}):null;
@@ -9349,7 +9389,7 @@ function idApprover(){if(!HOSTED||window.__mcpMode)return true;const me=window._
 /* Oxford's staff (the records are kept with Oxford's) */
 function idCan(){try{if(!orgOn()||!(HOSTED||window.__mcpMode)||isOwner())return true;return coProjIds(myCo()).includes('main')}catch(e){return true}}
 /* the jobs invoices go to: the open job's company's projects */
-function idProjects(){const L=projList();try{if(!orgOn()||!(HOSTED||window.__mcpMode))return L;const co=coOfProj(PID)||myCo();if(!co)return L;const ids=new Set(coProjIds(co));const f=L.filter(p=>ids.has(p.id));return f.length?f:L}catch(e){return L}}
+function idProjects(){const L=projList().filter(p=>!projArch(p.id));try{if(!orgOn()||!(HOSTED||window.__mcpMode))return L;const co=coOfProj(PID)||myCo();if(!co)return L;const ids=new Set(coProjIds(co));const f=L.filter(p=>ids.has(p.id));return f.length?f:L}catch(e){return L}}
 const idKey=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/\b(pty|ltd|limited|p\/l|aust(ralia)?|the|inc|co)\b/g,' ').replace(/[^a-z0-9]+/g,'').slice(0,60);
 const idLineKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9.\/]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90);
 function idSub(){if(IDV.sub||!db)return;IDV.sub=true;
@@ -9501,6 +9541,8 @@ async function idEmail(id){const it=micDoc().items.find(x=>x.id===id);if(!it)ret
     const fname=(String(f.name||'invoice').replace(/[^\w .()-]+/g,'_').replace(/ approved(\.pdf)?$/i,'$1')||'invoice')+(/\.[a-z0-9]{2,5}$/i.test(f.name||'')?'':'.pdf');
     const file=new File([bl],fname,{type:bl.type||f.type||'application/pdf'});
     if(TOUCH()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.clipboard.writeText(to)}catch(e){}await navigator.share({files:[file],title:subject,text:`To: ${to}\n\n${body}`});UI.micMsg=`Choose your Mail app: the invoice is attached. ${to} is copied, ready to paste as the address.`}
+    else if(window.__mcpMode){if(!downloads)throw new Error('downloads aren’t available here');await downloads.save({filename:fname,data:file});let cp=false;try{await navigator.clipboard.writeText(`To: ${to}\nSubject: ${subject}\n\n${body}`);cp=true}catch(e){}
+      UI.micMsg=`Downloaded the invoice${cp?' and copied the email (address, subject and text)':''}. Start a new email to ${to}${cp?', paste it in':''} and attach the invoice. The website and desktop app make the whole email for you.`}
     else{if(!downloads)throw new Error('downloads aren’t available here');const eml=await idEml({to,subject,body,file,fname});await downloads.save({filename:`Email to ${String(sup.name||it.sup||'supplier').replace(/[^\w .()-]+/g,'_')} - invoice ${String(it.ref||'').replace(/[^\w.-]+/g,'_')}.eml`,data:new Blob([eml],{type:'message/rfc822'})});
       UI.micMsg='Downloaded a ready-to-send email: open it and it opens in Outlook as a draft, with the invoice attached. Check it, then press Send.'}
     it.mailed=[...(it.mailed||[]),{to,at:Date.now(),by:idMe()}];persist('project/invcheck')}
@@ -12550,7 +12592,7 @@ function doUndo(){const e=UNDO.stack.pop();if(!e)return;UI.tkMsg='';const now=un
 function doRedo(){const e=UNDO.redo.pop();if(!e)return;const now=undoSnap();UNDO.stack.push({snap:now,key:snapKey(now)});undoRestore(e.snap);UNDO.burstKey=null;UI.armed=null;undoButtons();render()}
 function undoButtons(){const u=document.getElementById('undoBtn'),r=document.getElementById('redoBtn');if(u){u.disabled=!UNDO.stack.length;u.title=UNDO.stack.length?'Undo your last change (Ctrl+Z)':'Nothing to undo'}if(r){r.disabled=!UNDO.redo.length;r.title=UNDO.redo.length?'Redo (Ctrl+Y)':'Nothing to redo'}}
 function undoClear(){UNDO.stack=[];UNDO.redo=[];UNDO.burstKey=null;undoButtons()}
-const UNDO_SKIP=new Set(['pg-tick-shown','pg-tick-clear','isec-sort','isec-see','inv-reread','inv-reread-stop','inv-reread-x','aptimp-x','ov-pdf','ov-go','inv-q-clear','inv-q-go','task-rename-reset','cpto-sec','cpto','cpto-close','cpto-none','cpto-allsec','site-tab','site-go','site-ph','tmv','tmv-close','mvto','mvto-close','vpdf','vpdf-scope','pgsel','pgmode','vparts','vcalc','vpick-close','undo','redo','nav','proj','ptog','proj-rename','proj-cancel','tog-sub','ms-tab','ms-pick','ms-newpick','ms-dk','ms-paste','bld','setup','task','pg-all','sec-all','coll-all','bqg','add-proj']);
+const UNDO_SKIP=new Set(['arch-tog','prj-arch','prj-unarch','prj-rm','prj-rmx','pg-tick-shown','pg-tick-clear','isec-sort','isec-see','inv-reread','inv-reread-stop','inv-reread-x','aptimp-x','ov-pdf','ov-go','inv-q-clear','inv-q-go','task-rename-reset','cpto-sec','cpto','cpto-close','cpto-none','cpto-allsec','site-tab','site-go','site-ph','tmv','tmv-close','mvto','mvto-close','vpdf','vpdf-scope','pgsel','pgmode','vparts','vcalc','vpick-close','undo','redo','nav','proj','ptog','proj-rename','proj-cancel','tog-sub','ms-tab','ms-pick','ms-newpick','ms-dk','ms-paste','bld','setup','task','pg-all','sec-all','coll-all','bqg','add-proj']);
 document.addEventListener('keydown',e=>{const el=e.target;if(e.key==='Enter'&&el&&el.dataset&&el.dataset.enter){const b=document.querySelector('[data-act="'+el.dataset.enter+'"]');if(b){e.preventDefault();b.click()}}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.vpick){UI.vpick=null;render();return}if(e.key==='Escape'&&UI.mvto){UI.mvto=null;render();return}if(e.key==='Escape'&&UI.tmv){UI.tmv=null;render();return}});
 /* Ctrl+Z undoes your last change and Ctrl+Y (or Ctrl+Shift+Z) redoes it, the same as the Undo and Redo buttons (⌘ on a Mac).
@@ -13906,7 +13948,7 @@ function commitRename(id){
   if(v){PROJ[id]={...(PROJ[id]||{created:id==='main'?1:Date.now()}),name:v};persist('projects/'+id);if(id===PID){S.info.name=v;persist('project/info')}}
   render();
 }
-async function removeProject(id){
+async function removeProject(id){if(!prjAdmin(id))return;
   const others=projList().filter(x=>x.id!==id);if(!others.length)return;
   PROJ[id]={...(PROJ[id]||{created:id==='main'?1:Date.now(),name:projName(id)}),removed:true,removedAt:Date.now()};persist('projects/'+id);
   if(id===PID)await switchProject(others[0].id);else render();
@@ -14317,7 +14359,7 @@ function coDetail(c){const pp=coPeople(c.id).sort((a,b)=>(b.role==='admin')-(a.r
   <div><h4>People (${pp.length})</h4>${pp.length?`<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Projects they can open</th><th>Added</th></tr></thead><tbody>${pp.map(u=>`<tr><td>${esc(u.name||'—')}${u.owner?' <span class="tag acc">you, app creator</span>':''}</td><td class="mono">${esc(u.email)}</td>
     <td>${u.owner?'<span class="tag good">Company admin</span>':`<select class="f" data-teamrole="${esc(u.email)}" style="min-width:150px" aria-label="Role for ${esc(u.email)}"><option value="member"${u.role!=='admin'?' selected':''}>Member</option><option value="admin"${u.role==='admin'?' selected':''}>Company admin</option></select>`}</td><td class="hint">${esc(projLabel(u))}</td><td class="hint">${dShort(u.added_at)}</td></tr>`).join('')}</tbody></table>`:'<p class="hint" style="margin:0">No people yet.</p>'}
     <form class="to-row" data-adm-addadmin="${c.id}" style="gap:8px;flex-wrap:wrap;margin-top:10px"><span class="hint">Add a company admin</span><input class="f" type="email" id="ada_email_${c.id}" placeholder="name@company.com" required style="width:240px"><input class="f" id="ada_who_${c.id}" placeholder="Full name" style="width:200px"><button class="btn" type="submit">Add admin</button></form></div>
-  <div><h4>Projects (${js.length})</h4>${js.length?`<table><tbody>${js.map(id=>`<tr><td>${esc(projName(id)||'Project')}</td><td style="text-align:right">${others.length?`<select class="f" data-admmove="${id}" aria-label="Move ${esc(projName(id))} to another company" style="width:auto"><option value="">Move to another company…</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="hint" style="margin:0">No projects yet. The company admin creates them with “+ Add project”.</p>'}</div>
+  <div><h4>Projects (${js.length}${js.filter(projArch).length?`, ${js.filter(projArch).length} archived`:''})</h4>${UI.prjMsg&&ADM.co===c.id?`<p class="hint" role="status" style="margin:0 0 6px">${esc(UI.prjMsg)}</p>`:''}${js.length?`<table class="prj-t"><tbody>${prjRows(js,id=>others.length?`<select class="f" data-admmove="${id}" aria-label="Move ${esc(projName(id))} to another company" style="width:auto"><option value="">Move to another company…</option>${others.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select>`:'')}</tbody></table>`:'<p class="hint" style="margin:0">No projects yet. The company admin creates them with “+ Add project”.</p>'}</div>
   ${c.id!==myCo()?`<div>${!pp.length&&!js.length?(del?`<span class="hint">Delete ${esc(c.name)}?</span> <button class="btn armed" type="button" data-adm="del" data-v="${c.id}">Delete company</button> <button class="btn ghost" type="button" data-adm="nodel">Cancel</button>`:`<button class="btn ghost" type="button" data-adm="askdel" data-v="${c.id}">Delete company</button>`):'<span class="hint">A company can be deleted once it has no people and no projects.</span>'}</div>`:''}
   </div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-adm]');if(!b||b.dataset.adm==='go')return;const a=b.dataset.adm,v=b.dataset.v,sb=window.__sb;ADM.at=Date.now();
@@ -14393,6 +14435,7 @@ function teamCoView(){const me=window.__me.email,admin=window.__me.role==='admin
     ${admin&&u.role!=='admin'&&UI.tabsFor===u.email?tabsPicker(u):''}
     ${can&&UI.tmpPw===u.email?`<tr><td colspan="9"><form class="to-row" data-tmpform="${esc(u.email)}" style="gap:8px;flex-wrap:wrap"><span class="hint">Temporary password for <b>${esc(u.email)}</b></span><input class="f" type="text" id="tmp_pw" autocomplete="off" placeholder="At least 8 characters" style="width:220px"><button class="btn ghost" type="button" data-genpw="1">Generate</button><button class="btn primary" type="submit">Set password</button><button class="btn ghost" type="button" data-tmppw="">Cancel</button></form></td></tr>`:''}`}).join('')}
   </tbody></table></div>
+  ${admin||isOwner()?prjPanel(co):''}
   ${brandPanel()}
   ${isOwner()?`<div class="panel"><h3>Import projects</h3><p class="hint" style="margin:4px 0 10px">Load an export file (.json) of projects, for example from another copy of this app. Records with the same name are replaced.</p>
     <label class="btn" style="display:inline-flex;cursor:pointer">Choose export file<input type="file" id="imp_file" accept=".json,application/json" hidden></label> <span class="hint" id="imp_msg">${esc(IMPMSG)}</span></div>`:''}</div>`}
