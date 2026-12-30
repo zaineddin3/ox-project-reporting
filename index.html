@@ -9662,8 +9662,8 @@ V.invdist=()=>{idSub();idJobsSoon();setTimeout(()=>iaAuto(),1500);setTimeout(()=
     <div class="mini${nj.length?' id-tile-warn':''}"><span class="l">No Job Allocated</span><span class="v">${nj.length}</span><span class="d hint">${nj.length?'Assign them to a job below':'Every invoice found its job'}</span></div>
     <div class="mini"><span class="l">Approved · 60 days</span><span class="v">${money2(sum(apd))}</span><span class="d hint">${apd.length} invoice${apd.length===1?'':'s'} ex GST</span></div>
     <div class="mini"><span class="l">Sent to jobs · 60 days</span><span class="v">${sent.length}</span><span class="d hint">to ${nJobs} job${nJobs===1?'':'s'}</span></div></div>`;
-  const drop=`<div class="panel scan-drop id-drop" data-iddrop="1"><div class="sec-head" style="margin:0"><div><b>Drop invoices here</b><p class="hint" style="margin:2px 0 0">Drop PDFs, Word or Excel files, photos and screenshots, whole folders or zip files anywhere on this panel. Each one is read and sent to its job: ${P.length} job${P.length===1?'':'s'} to send to${IDV.jobs?'':' (reading their job numbers and addresses…)'}.</p></div>
-      ${ro?'':`<span class="mic-pick"><label class="btn" style="cursor:pointer">Choose invoices<input type="file" data-idpick="1" accept="application/pdf,.pdf,image/*,.jpg,.jpeg,.png,.webp,.heic,.zip,application/zip,.docx,.xlsx,.xlsm,.xls,.csv" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-idpick="1" webkitdirectory directory multiple hidden></label></span>`}</div>
+  const drop=`<div class="panel scan-drop id-drop" data-iddrop="1"><div class="sec-head" style="margin:0"><div><b>Drop invoices here</b><p class="hint" style="margin:2px 0 0">Drop PDFs, Word or Excel files, photos and screenshots anywhere on this panel, or whole folders and zip files: every invoice inside them (and in folders within them) is read and sent to its job: ${P.length} job${P.length===1?'':'s'} to send to${IDV.jobs?'':' (reading their job numbers and addresses…)'}.</p></div>
+      ${ro?'':`<span class="mic-pick"><label class="btn" style="cursor:pointer" title="PDFs, Word or Excel files, photos, screenshots, or zip files (every invoice inside is read)">Choose files or zips<input type="file" data-idpick="1" accept="application/pdf,.pdf,image/*,.jpg,.jpeg,.png,.webp,.heic,.zip,application/zip,.docx,.xlsx,.xlsm,.xls,.csv" multiple hidden></label><label class="btn" style="cursor:pointer" title="Every invoice in the folder and the folders inside it is read">Choose a folder<input type="file" data-idpick="1" webkitdirectory directory multiple hidden></label></span>`}</div>
     ${Q.length?`${busy?`<p class="hint" role="status" style="margin:8px 0 0">Reading… ${busy} of ${Q.length} still to go</p>`:''}<div class="tw" style="margin-top:8px"><table class="id-q-t"><thead><tr><th>File</th><th>Result</th><th>Details</th></tr></thead><tbody>${Q.slice(0,60).map(it=>`<tr><td class="mono">${esc(it.name)}</td><td>${qst(it)}</td><td class="hint">${it.st==='sent'&&it.how?'Matched by '+esc(it.how):esc(it.msg||'')}${it.st==='gone'&&it.again&&it._f&&!ro?` <button class="btn ghost mic-mini" data-act="idv-force" data-v="${it.id}" title="It isn’t the same invoice: read it and send it to its job">Not a repeat? Send it anyway</button>`:''}</td></tr>`).join('')}</tbody></table></div>${Q.length>60?`<p class="hint">and ${Q.length-60} more</p>`:''}${busy?'':'<button class="btn ghost" data-act="idv-qclear" style="margin-top:6px">Clear this list</button>'}`:''}
     ${IDV.msg?`<p class="hint" role="status" style="margin:6px 0 0">${esc(IDV.msg)}</p>`:''}</div>`;
   const opts=d=>`<option value="">Assign to job…</option>${P.map(p=>`<option value="${p.id}" ${(UI.idAsg&&UI.idAsg[d.id])===p.id?'selected':''}>${esc(idJobLab(p.id))}${(d.maybe||[]).includes(p.id)?' (could be)':''}</option>`).join('')}`;
@@ -9721,9 +9721,9 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
    or desktop app, Invoice Approvals is opened out of sight and read (it signs in with this login). Only if it needs its own sign-in is there
    anything to press. ---- */
 const IAI={st:'',msg:'',need:false,tried:false};
-function iaImpDone(){const d=IDV.mat&&IDV.mat._ia;return d&&d.iaImport||null}
+function iaImpDone(){const d=IDV.mat&&IDV.mat._ia;const r=d&&d.iaImport;return r&&(r.sups||r.inv||r.prices)?r:null}/* a run that found nothing doesn't count */
 function iaImpClose(){const o=document.getElementById('iaImpBox');if(o)o.remove()}
-const IA_READ=`(function(){try{var lg=document.getElementById('login');return {go:typeof started!=='undefined'?!!started:true,login:!!lg,
+const IA_READ=`(function(){try{var lg=document.getElementById('login');return {me:typeof ME!=='undefined'?String(ME||''):'',sso:!!window.__oxSso,go:typeof started!=='undefined'?!!started:true,login:!!lg,
   n:(typeof HIST!=='undefined'?HIST.length:0)+(typeof BUILTIN!=='undefined'?BUILTIN.length:0)+(typeof INV!=='undefined'?INV.length:0),s:typeof SUP!=='undefined'?SUP.length:0}}catch(e){return null}})()`;
 const IA_DUMP=`JSON.stringify((function(){var seen={},all=[],src=[].concat(typeof HIST!=='undefined'?HIST:[],typeof BUILTIN!=='undefined'?BUILTIN:[],typeof INV!=='undefined'?INV:[]);
   src.forEach(function(i){if(!i)return;var k=(i.s||'')+'|'+(i.n||'')+'|'+(i.d||'');if(seen[k])return;seen[k]=1;all.push(i)});var last={};all.forEach(function(i){if(i.s&&i.d&&(!last[i.s]||i.d>last[i.s]))last[i.s]=i.d});
@@ -9739,18 +9739,20 @@ async function iaImport(o){o=o||{};if(IAI.st==='busy')return;if(!iaFrameOk()){UI
   document.body.appendChild(box);const f=box.querySelector('iframe');
   const say=t=>{if(IAI.msg===t)return;IAI.msg=t;const e=document.getElementById('iaImpMsg');if(e)e.textContent=t;idRedraw()};IAI.err='';
   const t0=Date.now();let last=-1,same=0,got=null;
-  const lim=window.__iaLimitMs||10*60e3;let nulls=0;
+  const lim=window.__iaLimitMs||10*60e3;let nulls=0;IAI.empty=0;IAI.me='';
   try{for(;;){await new Promise(r=>setTimeout(r,1500));if(!document.getElementById('iaImpFrame'))throw new Error('stopped');if(Date.now()-t0>lim)throw new Error(last>0?'Invoice Approvals was still loading its invoices after '+Math.round(lim/60e3)+' minutes':'Invoice Approvals didn’t finish opening');
       let w=null;try{w=f.contentWindow;if(!w||typeof w.eval!=='function')continue;void w.document}catch(e){throw new Error('Invoice Approvals can’t be read from this page')}
       let s=null;try{s=w.eval(IA_READ)}catch(e){s=null}if(!s){if(++nulls%10===0)say('Opening Invoice Approvals… (still starting)');continue}
       if(s.login){if(o.hidden)throw new Error('signin');say('Sign in to Invoice Approvals below, and it carries on by itself.');last=-1;same=0;continue}
       if(!s.go){say(s.n?`Reading Invoice Approvals… ${s.n.toLocaleString('en-AU')} invoices so far`:'Reading Invoice Approvals…');continue}
-      if(s.n===last){if(++same>=3){got=w;break}}else{same=0;last=s.n;say(`Reading Invoice Approvals… ${s.n.toLocaleString('en-AU')} invoices so far`)}}
+      IAI.me=s.me||IAI.me||'';
+      if(s.n===last){if(++same>=3){if(!s.n&&!s.s){if(++IAI.empty<20)continue;throw new Error('empty')}got=w;break}}else{same=0;last=s.n;say(`Reading Invoice Approvals… ${s.n.toLocaleString('en-AU')} invoices so far`)}}
     const raw=JSON.parse(got.eval(IA_DUMP));say(`Adding ${raw.sup.length} suppliers and the prices on ${raw.inv.length.toLocaleString('en-AU')} invoices…`);
     const r=await iaImpApply(raw);IAI.st='';IAI.msg='';UI.idSpMsg=`From Invoice Approvals: ${r.sNew} supplier${r.sNew===1?'':'s'} added, ${r.sUpd} updated, and ${r.prices.toLocaleString('en-AU')} prices for ${r.items.toLocaleString('en-AU')} items.`;iaImpClose();render()}
   catch(e){iaImpClose();IAI.st='';IAI.msg='';
     if(e&&e.message==='signin'){IAI.need=true;render();if(!IAI.autoOpened){IAI.autoOpened=true;setTimeout(()=>iaImport({}),300)}return}
     if(e&&e.message==='stopped'){IAI.err='';IAI.need=!iaImpDone();UI.idSpMsg='Stopped: nothing more came across from Invoice Approvals.'}
+    else if(e&&e.message==='empty'){IAI.err=`Invoice Approvals opened${IAI.me?' signed in as '+IAI.me:''} but showed no suppliers or invoices. It needs to be signed in with an @oxfordgroup.com.au account that can see them`}
     else{console.error('Invoice Approvals bring-in:',e);IAI.err=String(e&&e.message||e)}render()}}
 async function iaImpApply(raw){const r4=v=>Math.round(num(v)*10000)/10000;const iso=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''};
   let sNew=0,sUpd=0;const cur=Object.values(IDV.sups).filter(Boolean);
