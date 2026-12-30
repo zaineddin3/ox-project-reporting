@@ -9677,7 +9677,7 @@ V.invdist=()=>{idSub();idJobsSoon();setTimeout(()=>iaAuto(),1500);setTimeout(()=
   const xj=UI.idXJob&&P.some(p=>p.id===UI.idXJob)?UI.idXJob:PID;
   const apx=`<div class="panel"><div class="sec-head" style="margin:0"><div><h3 style="margin:0">Approved invoices</h3><p class="hint" style="margin:2px 0 0">An Excel file for a job: a summary laid out like its purchase orders (sections, POs under POs), then a tab for each PO listing every approved invoice’s number, date and amount.</p></div></div>
     <div class="toolbar" style="margin-top:8px"><select class="f" data-idxjob="1" aria-label="Job" style="max-width:340px">${P.map(p=>`<option value="${p.id}" ${p.id===xj?'selected':''}>${esc(idJobLab(p.id))}</option>`).join('')}</select><button class="btn" data-act="idv-xlsx" data-v="${xj}">⤓ Download Excel</button></div></div>`;
-  return `<div class="stack id-tab">${H}${tiles}${drop}${noj}${snt}${idSupPanel(ro)}${idPricePanel(ro)}${apx}</div>`};
+  return `<div class="stack id-tab">${H}${tiles}${iaBanner(ro)}${drop}${noj}${snt}${idSupPanel(ro)}${idPricePanel(ro)}${apx}</div>`};
 function idAct(a,v,b){
   if(a==='idv-qclear'){IDV.q=IDV.q.filter(x=>x.st==='wait'||x.st==='busy');IDV.msg='';render();return}
   if(a==='idv-asg'){const pid=(UI.idAsg&&UI.idAsg[v])||'';if(!pid){UI.idMsg='Choose the job first.';render();return}idAssign(v,pid);return}
@@ -9736,17 +9736,21 @@ async function iaImport(o){o=o||{};if(IAI.st==='busy')return;if(!iaFrameOk()){UI
   const box=document.createElement('div');box.id='iaImpBox';box.className=o.hidden?'ia-imp-off':'ia-imp';
   box.innerHTML=`<div class="ia-imp-card panel" role="dialog" aria-label="Bringing in from Invoice Approvals"><div class="sec-head" style="margin:0 0 8px"><div><b>Bringing in suppliers and prices from Invoice Approvals</b><p class="hint" id="iaImpMsg" style="margin:2px 0 0">Opening it… Sign in below and it carries on by itself.</p></div><button class="btn ghost" type="button" data-iaimp="x">Stop</button></div><iframe id="iaImpFrame" title="Invoice approvals" ${o.hidden?'aria-hidden="true" tabindex="-1"':''} src="${esc(IA_URL)}?v=imp${Date.now().toString(36)}"></iframe></div>`;
   document.body.appendChild(box);const f=box.querySelector('iframe');
-  const say=t=>{IAI.msg=t;const e=document.getElementById('iaImpMsg');if(e)e.textContent=t};
+  const say=t=>{if(IAI.msg===t)return;IAI.msg=t;const e=document.getElementById('iaImpMsg');if(e)e.textContent=t;idRedraw()};IAI.err='';
   const t0=Date.now();let last=-1,same=0,got=null;
-  try{for(;;){await new Promise(r=>setTimeout(r,1500));if(!document.getElementById('iaImpFrame'))throw new Error('stopped');if(Date.now()-t0>(o.hidden?4:8)*60e3)throw new Error('Invoice Approvals didn’t finish opening');
+  const lim=window.__iaLimitMs||10*60e3;let nulls=0;
+  try{for(;;){await new Promise(r=>setTimeout(r,1500));if(!document.getElementById('iaImpFrame'))throw new Error('stopped');if(Date.now()-t0>lim)throw new Error(last>0?'Invoice Approvals was still loading its invoices after '+Math.round(lim/60e3)+' minutes':'Invoice Approvals didn’t finish opening');
       let w=null;try{w=f.contentWindow;if(!w||typeof w.eval!=='function')continue;void w.document}catch(e){throw new Error('Invoice Approvals can’t be read from this page')}
-      let s=null;try{s=w.eval(IA_READ)}catch(e){s=null}if(!s)continue;
+      let s=null;try{s=w.eval(IA_READ)}catch(e){s=null}if(!s){if(++nulls%10===0)say('Opening Invoice Approvals… (still starting)');continue}
       if(s.login){if(o.hidden)throw new Error('signin');say('Sign in to Invoice Approvals below, and it carries on by itself.');last=-1;same=0;continue}
-      if(!s.go||!s.s){say('Reading Invoice Approvals…');continue}
+      if(!s.go){say(s.n?`Reading Invoice Approvals… ${s.n.toLocaleString('en-AU')} invoices so far`:'Reading Invoice Approvals…');continue}
       if(s.n===last){if(++same>=3){got=w;break}}else{same=0;last=s.n;say(`Reading Invoice Approvals… ${s.n.toLocaleString('en-AU')} invoices so far`)}}
     const raw=JSON.parse(got.eval(IA_DUMP));say(`Adding ${raw.sup.length} suppliers and the prices on ${raw.inv.length.toLocaleString('en-AU')} invoices…`);
     const r=await iaImpApply(raw);IAI.st='';IAI.msg='';UI.idSpMsg=`From Invoice Approvals: ${r.sNew} supplier${r.sNew===1?'':'s'} added, ${r.sUpd} updated, and ${r.prices.toLocaleString('en-AU')} prices for ${r.items.toLocaleString('en-AU')} items.`;iaImpClose();render()}
-  catch(e){iaImpClose();IAI.st='';IAI.msg='';if(e&&e.message==='signin'){IAI.need=true}else if(e&&e.message==='stopped'){UI.idSpMsg='Stopped: nothing more came across from Invoice Approvals.'}else{console.error(e);if(!o.hidden)UI.idSpMsg='Couldn’t bring in Invoice Approvals’ suppliers and prices: '+(e&&e.message||e)}render()}}
+  catch(e){iaImpClose();IAI.st='';IAI.msg='';
+    if(e&&e.message==='signin'){IAI.need=true;render();if(!IAI.autoOpened){IAI.autoOpened=true;setTimeout(()=>iaImport({}),300)}return}
+    if(e&&e.message==='stopped'){IAI.err='';IAI.need=!iaImpDone();UI.idSpMsg='Stopped: nothing more came across from Invoice Approvals.'}
+    else{console.error('Invoice Approvals bring-in:',e);IAI.err=String(e&&e.message||e)}render()}}
 async function iaImpApply(raw){const r4=v=>Math.round(num(v)*10000)/10000;const iso=d=>{d=String(d||'');let m=d.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''};
   let sNew=0,sUpd=0;const cur=Object.values(IDV.sups).filter(Boolean);
   for(const x of raw.sup||[]){const nm=String(x.name||'').trim();if(!nm)continue;const k=idKey(nm);if(!k)continue;const have=cur.find(s=>idKey(s.name)===k||(Array.isArray(s.aka)&&s.aka.some(a=>idKey(a)===k)));
@@ -9770,9 +9774,14 @@ async function iaImpApply(raw){const r4=v=>Math.round(num(v)*10000)/10000;const 
     nI+=Object.keys(doc.items||{}).length;doc.at=Date.now();await idPut('matdb',sk,doc);const m=document.getElementById('iaImpMsg');if(m)m.textContent=`Saving the prices… ${i+1} of ${docs.length} suppliers`}
   const me=siteMe(),prev=iaImpDone()||{};const rec={at:Date.now(),by:me.name||me.email||'',sups:(raw.sup||[]).filter(x=>String(x.name||'').trim()).length,sNew:(prev.sNew||0)+sNew,sUpd:(prev.sUpd||0)+sUpd,inv:Math.max(prev.inv||0,(raw.inv||[]).length),prices:(prev.prices||0)+nP,items:nI,supDocs:docs.length,runs:(prev.runs||0)+1};
   await idPut('matdb','_ia',{iaImport:rec});return {sNew,sUpd,prices:nP,items:nI}}
-/* shown in Suppliers & prices: while it runs, or if Invoice Approvals needs its own sign-in */
-function iaNote(ro){if(ro||iaImpDone())return '';if(IAI.st==='busy'&&IAI.hidden)return `<p class="hint" role="status" style="margin:8px 0 0">Bringing in Invoice Approvals’ suppliers and prices…</p>`;
-  if(IAI.need)return `<div class="mic-note id-ianote"><span>Invoice Approvals’ suppliers and prices haven’t come across yet: it needs you to sign in to it once.</span> <button class="btn primary mic-mini" type="button" data-iaimp="go">Sign in to Invoice Approvals</button></div>`;return ''}
+/* a banner at the top of Invoice distribution: while it runs, if Invoice Approvals needs its own sign-in, or why it didn't work */
+function iaNote(){return ''}
+function iaBanner(ro){if(ro||window.__mcpMode)return '';const d=iaImpDone();
+  if(IAI.st==='busy')return `<div class="banner id-iab" role="status"><b>Bringing in Invoice Approvals’ suppliers and prices…</b> <span class="hint">${esc(IAI.msg||'')}</span>${IAI.hidden?'':' <span class="hint">(in the window that opened)</span>'}</div>`;
+  if(d)return '';
+  if(IAI.err)return `<div class="banner warn id-iab" role="alert"><span><b>Invoice Approvals’ suppliers and prices didn’t come across:</b> ${esc(IAI.err)}.</span> <button class="btn primary mic-mini" type="button" data-iaimp="go">Try again</button></div>`;
+  if(IAI.need)return `<div class="banner warn id-iab"><span><b>Sign in to Invoice Approvals once</b> so its suppliers and prices can come across (with your Invoice Approvals email and password).</span> <button class="btn primary mic-mini" type="button" data-iaimp="go">Sign in to Invoice Approvals</button></div>`;
+  return ''}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-iaimp]');if(!b)return;e.preventDefault();if(b.dataset.iaimp==='go')iaImport({});else if(b.dataset.iaimp==='x')iaImpClose()});
 /* a line whose description differs but names an item code bought before (Invoice Approvals keeps codes) */
 const ID_CODES=new WeakMap();
