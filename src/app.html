@@ -3919,6 +3919,7 @@ function invSearchHtml(){
 }
 V.orders=()=>{
   try{procSync()}catch(e){}
+  try{if(!STP.run&&!STP.paused)setTimeout(()=>stpSweep(),2500)}catch(e){}
   try{if(assets)setTimeout(poMergeCheck,600)}catch(e){}
   const c=calc();const PX=priceIndex();
   const rows=ordRows();const TOP=rows.filter(r=>!ordIsKid(r[1]));const DUP=invDupMap();const dupOf=oid=>(S.orders[oid].inv||[]).filter((x,j)=>DUP[oid+'|'+j]).length;const nDup=Object.keys(S.orders).reduce((a,oid)=>a+dupOf(oid),0);const OG=ordGroups(TOP);const SECS=ordSecs();
@@ -9938,6 +9939,33 @@ function idPqBox(it){if(!it.pq||!it.ap||roView('orders'))return '';const L=(it.l
   return `<div class="mic-note id-pq" role="group" aria-label="Update the material prices"><div><b>Update the material prices from this invoice?</b><ul>${C.slice(0,8).map(one).join('')}${C.length>8?`<li class="hint">and ${C.length-8} more</li>`:''}</ul></div>
     ${idApprover()?`<span class="id-act"><button class="btn primary mic-mini" data-act="idv-pqyes" data-v="${it.id}">Update prices</button><button class="btn ghost mic-mini" data-act="idv-pqno" data-v="${it.id}">Don’t update</button></span>`:'<span class="hint">Waiting for an admin or a controller to confirm.</span>'}</div>`}
 
+/* Z29: every invoice filed on a PO carries the APPROVED stamp (the same green stamp as Approve). When an admin or a controller has a job's
+   Orders & invoices open on the website or desktop app, any filed invoice not stamped yet is stamped in the background: the original is
+   kept (invFile0), the stamped copy becomes the invoice's file, and it's marked approved. Invoices approved in Invoice Approvals keep that
+   approver and date; the rest say who stamped them and when. New ones filed from now on are stamped the same way. */
+const STP={run:false,pid:'',done:0,of:0,bad:0,paused:false};
+const stpOk=f=>!!(f&&f.id)&&(/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')||/^image\/(png|jpe?g|webp|gif|heic)/i.test(f.type||'')||/\.(png|jpe?g|webp|gif|heic)$/i.test(f.name||''));
+function stpList(){const L=[];for(const [oid,o] of Object.entries(S.orders||{})){if(!o||o.removed)continue;(o.inv||[]).forEach(x=>{if(x&&!x.ap&&stpOk(x.invFile)&&!((x.stampTried||0)>=2))L.push([oid,x.invFile.id])})}return L}
+function stpCan(){return HOSTED&&!window.__mcpMode&&!!assets&&idApprover()&&!roView('orders')}
+async function stpSweep(){if(STP.run||STP.paused||!stpCan())return;const L=stpList();if(!L.length)return;const pid=PID;STP.run=true;STP.pid=pid;STP.of=L.length;STP.done=0;STP.bad=0;bgRender();
+  const one=async([oid,fid])=>{if(STP.paused||PID!==pid)return;const o=S.orders[oid];const x=o&&(o.inv||[]).find(y=>y&&y.invFile&&y.invFile.id===fid);if(!x||x.ap){STP.done++;return}
+    try{const f=x.invFile;const bl=await micLimit(fileBlob(f),MIC_T.read,'Opening');if(!bl)throw new Error('the file couldn’t be opened');
+      const by=(x.ia&&x.ia.by)||idMe(),at=/^\d{4}-\d{2}-\d{2}/.test((x.ia&&x.ia.at)||'')?String(x.ia.at).slice(0,10):todayISO();
+      const out=await idStamp(bl,f.type||bl.type,`by ${by} on ${fmtDate(at)}`);
+      const base=String(f.name||('Invoice '+(x.ref||''))).replace(/\.[a-z0-9]{2,5}$/i,'').replace(/ approved$/i,'');const name=base+' approved.pdf';
+      const up=await micLimit(assets.upload(out,{type:'application/pdf',pid}),MIC_T.upload,'Uploading');
+      if(PID!==pid)return;const o2=S.orders[oid];const y=o2&&(o2.inv||[]).find(z=>z&&z.invFile&&z.invFile.id===fid);if(!y||y.ap)return;
+      y.invFile0={...f};y.invFile={id:up.id,name,type:'application/pdf',size:out.size};y.ap={by,at,t:Date.now(),...(x.ia?{}:{filed:1})};delete y.stampTried;persist('orders/'+oid)}
+    catch(e){console.error('stamp',e);STP.bad++;if(PID===pid){const o2=S.orders[oid];const y=o2&&(o2.inv||[]).find(z=>z&&z.invFile&&z.invFile.id===fid);if(y){y.stampTried=(y.stampTried||0)+1;persist('orders/'+oid)}}}
+    finally{STP.done++;if(UI.view==='orders')bgRender()}};
+  const Q=[...L];const lane=async()=>{while(Q.length&&!STP.paused&&PID===pid)await one(Q.shift())};
+  try{await Promise.all([lane(),lane()])}finally{STP.run=false;if(UI.view==='orders')bgRender();if(!STP.paused&&PID===pid&&stpList().length)setTimeout(()=>{if(UI.view==='orders')stpSweep()},4000)}}
+function stpBanner(){if(!stpCan())return '';const left=stpList().length;
+  if(STP.run&&STP.pid===PID)return `<div class="banner id-iab" role="status"><span><b>Stamping filed invoices APPROVED…</b> ${STP.done.toLocaleString('en-AU')} of ${STP.of.toLocaleString('en-AU')}${STP.bad?` · ${STP.bad} couldn’t be stamped`:''}. <span class="hint">Keep this page open; the originals are kept.</span></span> <button class="btn ghost mic-mini" type="button" data-stp="pause">Pause</button></div>`;
+  if(STP.paused&&left)return `<div class="banner id-iab"><span><b>${left.toLocaleString('en-AU')} filed invoice${left===1?'':'s'} still to stamp APPROVED.</b></span> <button class="btn primary mic-mini" type="button" data-stp="go">Carry on</button></div>`;
+  return ''}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stp]');if(!b)return;e.preventDefault();if(b.dataset.stp==='pause'){STP.paused=true}else{STP.paused=false;stpSweep()}render()});
+
 /* the supplier named on an invoice: read from the top of page 1 (the business that issued it), not the "bill to" / "deliver to" */
 function invSupplier(text){const all=String(text||'');const scan=/\(scan\)/.test(all.slice(0,200));
   const p1=all.split(/\n--- page 2\b/)[0].replace(/--- page \d+[^\n]*---/g,'');
@@ -10167,7 +10195,7 @@ viewEl.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('[
 /* a job number written any of the usual ways (OX63, OX-63, OX 63, OX063) → OX63 */
 const isCode=s=>{const m=String(s||'').match(/(?:^|[^A-Za-z0-9])OX[\s\-_]*0*(\d{1,4})(?![0-9])/i);return m?'OX'+(+m[1]):''};
 
-function scanDropPanel(){return `<div class="panel scan-drop" data-scandrop="1"><div class="sec-head" style="margin:0"><div><b>Drop scanned invoices here</b><p class="hint" style="margin:2px 0 0">Drop scans, PDFs, Word or Excel invoices or photos anywhere on this tab (not on an order) and they’re read automatically: the PO number or supplier on the document picks the order, then its lines, total, invoice number and date are filled in.</p></div>
+function scanDropPanel(){return stpBanner()+`<div class="panel scan-drop" data-scandrop="1"><div class="sec-head" style="margin:0"><div><b>Drop scanned invoices here</b><p class="hint" style="margin:2px 0 0">Drop scans, PDFs, Word or Excel invoices or photos anywhere on this tab (not on an order) and they’re read automatically: the PO number or supplier on the document picks the order, then its lines, total, invoice number and date are filled in.</p></div>
   <label class="btn" style="cursor:pointer">Choose scans<input type="file" data-scanpick="1" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,.zip,application/zip,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel,.csv,text/csv" multiple hidden></label><label class="btn" style="cursor:pointer">Choose folder<input type="file" data-scanpick="1" webkitdirectory directory multiple hidden></label></div>
   ${SCANQ.length?`<div class="scan-q">${SCANQ.map((q,i)=>`<div class="scan-qi ${q.st}"><span class="mono">${esc(q.name)}</span> <span class="hint">${esc(q.msg)}</span>${q.st==='ask'?` <select class="f" data-scanord="${i}" style="width:auto;display:inline-block" aria-label="Which order is ${esc(q.name)} for?"><option value="">Choose the order…</option>${ordTreeRows().map(([id,o])=>`<option value="${id}">${esc(ordOptLab(o))}</option>`).join('')}</select>`:''}${q.st!=='busy'?` <button class="btn ghost" data-scanx="${i}" style="padding:1px 6px;font-size:12px" aria-label="Clear">✕</button>`:''}</div>`).join('')}</div>`:''}</div>`}
 const scanNorm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
