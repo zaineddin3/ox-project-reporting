@@ -6347,8 +6347,10 @@ function msHdrSplit(id,m){const SU=msSplitSups(m);const L=SU.length?SU:m.supplie
 const msGrpF=m=>m.type==='submain'?'size':'type';/* the column lines are grouped by for rates: Type (cable size for submains) */
 function msFlt(id){UI.msFlt=UI.msFlt||{};return UI.msFlt[id]=UI.msFlt[id]||{}}
 function msFltOn(id){return Object.values(msFlt(id)).some(v=>String(v||'').trim())}
-function msVisible(id,m){const F=msFlt(id);const cols=MS_COLS[m.type]||MS_COLS.general;const on=msFltOn(id);
-  const ok=it=>{if(it.head)return false;for(const [f,v] of Object.entries(F)){const q=String(v||'').trim().toLowerCase();if(!q)continue;
+/* the columns filtered with a list (pick a value) rather than typed: for submains config, cable size and conductor type, together */
+const msDD=m=>m.type==='submain'?['config','size','cond']:[msGrpF(m)];
+function msVisible(id,m,skip){const F=msFlt(id);const cols=MS_COLS[m.type]||MS_COLS.general;const on=msFltOn(id);
+  const ok=it=>{if(it.head)return false;for(const [f,v] of Object.entries(F)){if(f===skip)continue;const q=String(v||'').trim().toLowerCase();if(!q)continue;
       if(f.startsWith('r')){const si=+f.slice(1);const r=String((it.r||[])[si]??'').trim();if(q==='empty'&&r!=='')return false;if(q==='filled'&&!(num(r)>0))return false;continue}
       const t=String(it[f]??'').toLowerCase();if(q.startsWith('=')?t!==q.slice(1).trim():!t.includes(q))return false}return true};
   const vis=m.items.map(it=>on?ok(it):true);
@@ -6449,12 +6451,17 @@ function msGroupSet(id,k,f,v){const m=S.msods[id];if(!m)return;v=String(v??'').t
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.msgx===undefined||!UI.ms||UI.view!=='msod')return;msGroupSet(UI.ms,t.dataset.msgk,t.dataset.msgx,t.value)});
 /* leaving a raised PO's notes box puts the notes on its PDF straight away */
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.id&&t.id.startsWith('opo_notes_')){const id=t.id.slice(10);const s=OPO_NT[id];if(s&&s.st==='wait')opoNotesSoon(id,0)}});
+function msDDopts(id,m,f){const V=msVisible(id,m,f);const C=new Map();m.items.forEach((x,i)=>{if(x.head||!V[i])return;const v=String(x[f]??'').trim();C.set(v,(C.get(v)||0)+1)});
+  const cur=String(msFlt(id)[f]||'');if(cur.startsWith('=')){const cv=cur.slice(1);if(![...C.keys()].some(k=>k.toLowerCase()===cv.toLowerCase()))C.set(cv,0)}
+  return [...C.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))}
+function msDDsel(id,m,f,all,idp,aria){const FL=msFlt(id);const cur=String(FL[f]||'').toLowerCase();
+  return `<select class="f" id="${idp}${id}_${f}" data-msflt="${f}" aria-label="${esc(aria)}"><option value="">${esc(all)}</option>${msDDopts(id,m,f).map(([v,n])=>`<option value="=${esc(v)}" ${cur==='='+v.toLowerCase()?'selected':''}>${v?esc(v):'(blank)'} (${n})</option>`).join('')}</select>`}
 function msFltBar(id,m){const GF=msGrpF(m),TF=msTxtF(m);const cols=MS_COLS[m.type]||MS_COLS.general;const FL=msFlt(id);const lab=f=>(cols.find(c=>c[0]===f)||[0,f])[1];
   const gVals=[...new Set(m.items.filter(x=>!x.head).map(x=>String(x[GF]??'').trim()))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const VIS=msVisible(id,m);const nL=m.items.filter(x=>!x.head).length,nS=m.items.filter((x,i)=>!x.head&&VIS[i]).length;const on=msFltOn(id);
   return `<div class="panel ms-fltbar"><div class="toolbar"><b>Filter</b>
-    <label class="hint">${esc(lab(GF))} <select class="f" id="msfb_${id}_${GF}" data-msflt="${GF}" aria-label="Filter by ${esc(lab(GF).toLowerCase())}"><option value="">All</option>${gVals.map(v=>`<option value="=${esc(v)}" ${String(FL[GF]||'').toLowerCase()==='='+v.toLowerCase()?'selected':''}>${v?esc(v):'(blank)'}</option>`).join('')}</select></label>
-    <label class="hint">${esc(lab(TF))} <input class="f" id="msfb_${id}_${TF}" data-msflt="${TF}" list="msfbl_${id}" value="${esc(FL[TF]||'')}" placeholder="Type to search, e.g. GPO" aria-label="Filter by ${esc(lab(TF).toLowerCase())}" style="min-width:240px"><datalist id="msfbl_${id}">${[...new Set(m.items.filter(x=>!x.head).map(x=>String(x[TF]??'').trim()).filter(Boolean))].sort().slice(0,300).map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
+    ${msDD(m).map(f=>`<label class="hint">${esc(lab(f))} ${msDDsel(id,m,f,'All','msfb_','Filter by '+lab(f).toLowerCase())}</label>`).join('')}
+    <label class="hint">${esc(lab(TF))} <input class="f" id="msfb_${id}_${TF}" data-msflt="${TF}" list="msfbl_${id}" value="${esc(FL[TF]||'')}" placeholder="Type to search, e.g. ${m.type==='submain'?'SM1':'GPO'}" aria-label="Filter by ${esc(lab(TF).toLowerCase())}" style="min-width:240px"><datalist id="msfbl_${id}">${[...new Set(m.items.filter(x=>!x.head).map(x=>String(x[TF]??'').trim()).filter(Boolean))].sort().slice(0,300).map(v=>`<option value="${esc(v)}">`).join('')}</datalist></label>
     <span style="flex:1"></span>${on?`<span class="hint">Showing <b>${nS}</b> of ${nL} lines</span><button class="btn ghost" data-act="ms-flt-clr">Clear filters</button>`:`<span class="hint">${nL} lines</span>`}</div>${on?msTFillRow(id,m,nS):''}</div>`}
 /* while filtering: type what the lines shown should say (type, description, details, cat number) and fill every one of them */
 function msTFillRow(id,m,nS){const cols=MS_COLS[m.type]||MS_COLS.general;const T=UI.msTF||{};const any=cols.some(c=>String(T[c[0]]??'').trim()!=='');
@@ -6501,8 +6508,8 @@ function msItems(id,m,C){
     ${fOn?`<span class="hint">Showing <b>${nShown}</b> of ${nLines} lines</span><button class="btn ghost" data-act="ms-flt-clr">Clear filters</button>`:'<span class="hint">Filter with the boxes under the column headings</span>'}</div>${byType}`;
   const dl=f=>{const vals=[...new Set(m.items.filter(x=>!x.head).map(x=>String(x[f]??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,300);return `<datalist id="msfl_${id}_${f}">${vals.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`};
   const GF=msGrpF(m);const gVals=[...new Set(m.items.filter(x=>!x.head).map(x=>String(x[GF]??'').trim()))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-  const gSel=l=>`<th><select class="f" id="msf_${id}_${GF}" data-msflt="${GF}" aria-label="Filter ${esc(l)}"><option value="">All ${esc(l.toLowerCase())}s</option>${gVals.map(v=>`<option value="=${esc(v)}" ${String(FL[GF]||'').toLowerCase()==='='+v.toLowerCase()?'selected':''}>${v?esc(v):'(blank)'}</option>`).join('')}</select></th>`;
-  const fltRow=`<tr class="ms-fltrow"><th><span class="hint" title="Filter">⏷</span></th>${cols.map(([f,l])=>f===GF?gSel(l):`<th><input class="f" id="msf_${id}_${f}" data-msflt="${f}" list="msfl_${id}_${f}" value="${esc(FL[f]||'')}" placeholder="Filter" aria-label="Filter ${esc(l)}">${dl(f)}</th>`).join('')}<th></th>${m.suppliers.map((_,si)=>`<th colspan="2"><select class="f" id="msf_${id}_r${si}" data-msflt="r${si}" aria-label="Filter ${esc(msSupName(m,si))} rate"><option value="">All rates</option><option value="empty" ${FL['r'+si]==='empty'?'selected':''}>No rate</option><option value="filled" ${FL['r'+si]==='filled'?'selected':''}>Has rate</option></select></th>`).join('')}<th></th>${C.split?'<th></th>':''}<th></th></tr>`;
+  const DDF=msDD(m);const gSel=(f,l)=>`<th>${msDDsel(id,m,f,'All '+l.toLowerCase()+'s','msf_','Filter '+l)}</th>`;
+  const fltRow=`<tr class="ms-fltrow"><th><span class="hint" title="Filter">⏷</span></th>${cols.map(([f,l])=>DDF.includes(f)?gSel(f,l):`<th><input class="f" id="msf_${id}_${f}" data-msflt="${f}" list="msfl_${id}_${f}" value="${esc(FL[f]||'')}" placeholder="Filter" aria-label="Filter ${esc(l)}">${dl(f)}</th>`).join('')}<th></th>${m.suppliers.map((_,si)=>`<th colspan="2"><select class="f" id="msf_${id}_r${si}" data-msflt="r${si}" aria-label="Filter ${esc(msSupName(m,si))} rate"><option value="">All rates</option><option value="empty" ${FL['r'+si]==='empty'?'selected':''}>No rate</option><option value="filled" ${FL['r'+si]==='filled'?'selected':''}>Has rate</option></select></th>`).join('')}<th></th>${C.split?'<th></th>':''}<th></th></tr>`;
   let lineNo=0;const CH=msCollHide(id,m);const rows=C.rows.map((x,i)=>{const it=x.it;const k='msi|'+id+'|'+i+'|';
     if(!VIS[i]||CH[i]){if(!it.head)lineNo++;return ''}
     const ck=`<input type="checkbox" class="ms-ck" data-mssel="${it.id}" ${SEL.has(it.id)?'checked':''} aria-label="Select row">`;
