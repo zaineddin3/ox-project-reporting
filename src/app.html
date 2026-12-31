@@ -489,6 +489,7 @@ textarea.f{resize:vertical;min-height:84px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .toolbar label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
 .toolbar select,.toolbar input{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)}
+.ms-meas-t td,.ms-meas-t th{font-size:13px;vertical-align:middle;padding:6px 8px}.ms-meas-t td{white-space:nowrap}.ms-meas-t th{white-space:normal;line-height:1.25}.ms-meas-t .ms-var{font-weight:600}.ms-meas-t td.ms-meas{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .cur{position:relative}
 .cur::before{content:"$";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--f-mono);font-size:12.5px;pointer-events:none}
 .proj.cur::before{content:none}
@@ -2580,7 +2581,7 @@ async function sharedReachable(){const to=ms=>new Promise((_,rej)=>setTimeout(()
 let assets=null;const UP={};
 /* every drop-down section starts minimised: OPENED holds what you've opened (per device). Keys starting "todsopen:" already mean "open". */
 let OPENED=new Set();try{OPENED=new Set(JSON.parse(localStorage.getItem('ox_open')||'[]'))}catch(e){}
-const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('idv:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='ctccc'||k==='ctcwip'||k==='evpanel'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
+const collPlain=k=>String(k).startsWith('todsopen:')||String(k).startsWith('msmeas:')||String(k).startsWith('idv:')||String(k).startsWith('isec:')||String(k).startsWith('vsub:')||String(k).startsWith('vbh:')||k==='tolyr'||k==='ctcmat'||k==='ctccc'||k==='ctcwip'||k==='evpanel'||k==='tochk'||k==='tonote';/* vsub: sub-variations show until minimised */
 const COLL={has:k=>collPlain(k)?OPENED.has(k):!OPENED.has(k),add:k=>{collPlain(k)?OPENED.add(k):OPENED.delete(k);nodeCollNote(k)},delete:k=>{collPlain(k)?OPENED.delete(k):OPENED.add(k);nodeCollNote(k)}};
 /* Labour & tasks lines remember open / minimised by the line itself, not its position: adding, pasting, moving or deleting lines
    no longer shifts what is open, and new lines show open. Everything is minimised again only when you come back to the tab. */
@@ -6299,6 +6300,31 @@ async function msRfqPdf(id){const m=S.msods[id];if(!m)return;
   if(ATT.length){try{const r2=await pdfAppend(blob,ATT);blob=r2.blob;if(r2.skipped.length)setSave('error','Couldn’t add '+r2.skipped.join(', ')+' to the PDF')}catch(e){console.error(e);setSave('error','Couldn’t add the attachments to the PDF')}}
   try{await downloads.save({filename:name,data:blob})}catch(e){if(e&&e.code!=='declined')setSave('error','Could not save the PDF')}
 }
+/* Site Measurements (submains): each run measured on site against the schedule's run length */
+const msFq=v=>Number(v||0).toLocaleString('en-AU',{maximumFractionDigits:2});
+function msMeasVar(it){const t=String(it.meas??'').trim();if(t===''||isNaN(num(t)))return null;return Math.round((num(t)-num(it.run))*100)/100}
+function msMeasCell(v){if(v==null)return '<span class="hint">—</span>';if(Math.abs(v)<0.005)return '<span class="ms-var">0</span>';
+  return v>0?`<span class="ms-var neg" title="Measured longer than the run length">+${msFq(v)}</span>`:`<span class="ms-var pos" title="Measured shorter than the run length">−${msFq(-v)}</span>`}
+function msMeasFoot(m,cols){const L=m.items.filter(x=>!x.head);const done=L.filter(x=>msMeasVar(x)!=null);const tRun=L.reduce((a,x)=>a+num(x.run),0),tRunM=done.reduce((a,x)=>a+num(x.run),0),tMeas=done.reduce((a,x)=>a+num(x.meas),0),tVar=Math.round((tMeas-tRunM)*100)/100;
+  return `<tr><td></td><td colspan="${cols.length}"><b>Total</b>${done.length&&done.length<L.length?` <span class="hint">· variance over the ${done.length} measured run${done.length===1?'':'s'}</span>`:''}</td><td class="n"><b>${msFq(tRun)}</b></td><td class="n"><b>${done.length?msFq(tMeas):'—'}</b></td><td class="n"><b>${done.length?msMeasCell(tVar):'—'}</b></td></tr>`}
+/* as a measurement is typed, its variance and the totals change straight away (the box you're typing in stays as it is) */
+function msMeasLive(id){const m=S.msods[id];const P=document.querySelector(`.ms-measp[data-msmeas="${CSS.escape(id)}"]`);if(!m||!P)return;
+  P.querySelectorAll('tr[data-msmi]').forEach(tr=>{const it=m.items[+tr.dataset.msmi];const c=tr.querySelector('.ms-varc');if(it&&c)c.innerHTML=msMeasCell(msMeasVar(it))});
+  const cols=(MS_COLS.submain||[]).filter(c=>c[0]!=='run');const tf=P.querySelector('.ms-meas-t tfoot');if(tf)tf.innerHTML=msMeasFoot(m,cols);
+  const L=m.items.filter(x=>!x.head),n=L.filter(x=>msMeasVar(x)!=null).length;const h=P.querySelector('.ms-meas-n');if(h)h.textContent=`${n} of ${L.length} run${L.length===1?'':'s'} measured`}
+document.addEventListener('input',e=>{const t=e.target;const b=t&&t.dataset&&t.dataset.b;if(!b||!/^msi\|.+\|\d+\|meas$/.test(b))return;const id=b.split('|')[1];setTimeout(()=>msMeasLive(id),0)});
+function msMeasPanel(id,m){if(m.type!=='submain')return '';const ro=roView('msod');const shut=COLL.has('msmeas:'+id);
+  const cols=(MS_COLS.submain||[]).filter(c=>c[0]!=='run');const L=m.items.filter(x=>!x.head);
+  const done=L.filter(x=>msMeasVar(x)!=null);
+  let ln=0;const rows=m.items.map((it,i)=>{if(it.head)return `<tr class="ms-hrow${it.sub?' ms-subrow':''}"><td colspan="${cols.length+4}"><b>${esc(it.desc||(it.sub?'Sub-heading':'Heading'))}</b></td></tr>`;
+    ln++;const v=msMeasVar(it);
+    return `<tr data-msmi="${i}"><td class="hint">${ln}</td>${cols.map(([f,l,w,n])=>`<td class="${n?'n':''}">${String(it[f]??'').trim()?esc(it[f]):'<span class="hint">—</span>'}</td>`).join('')}<td class="n">${String(it.run??'').trim()?esc(msFq(num(it.run))):'<span class="hint">—</span>'}</td>
+      <td class="n ms-meas">${ro?(String(it.meas??'').trim()?esc(msFq(num(it.meas))):'<span class="hint">—</span>'):inp('msi|'+id+'|'+i+'|meas',it.meas??'',{num:1,label:'Site measurement (m) line '+ln+(it.cable?' '+it.cable:''),ph:'m',style:'width:84px;text-align:right'})}</td><td class="n ms-varc">${msMeasCell(v)}</td></tr>`}).join('');
+  return `<div class="panel ms-measp" data-msmeas="${id}"><div class="sec-head" style="margin-bottom:8px"><div><h3 style="display:flex;gap:8px;align-items:center"><button class="tog" data-act="tog-sub" data-v="msmeas:${id}" aria-expanded="${!shut}" aria-label="${shut?'Show':'Minimise'} Site Measurements">${shut?'▸':'▾'}</button>Site Measurements</h3>
+      <p class="hint">Measure each run on site and type it in. Variance is the site measurement less the run length: <span class="neg">red</span> when it measures longer than the schedule, <span class="pos">green</span> when shorter.</p></div>
+      <span class="hint ms-meas-n">${done.length} of ${L.length} run${L.length===1?'':'s'} measured</span></div>
+    ${shut?'':L.length?`<div class="tw"><table class="ms-meas-t"><thead><tr><th>#</th>${cols.map(([f,l,w,n])=>`<th class="${n?'n':''}">${esc(l)}</th>`).join('')}<th class="n">Run length (m)</th><th class="n">Site measurement (m)</th><th class="n">Variance +/-</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot>${msMeasFoot(m,cols)}</tfoot></table></div>`:'<p class="hint" style="margin:0">Add the submain runs in the Item schedule first.</p>'}</div>`}
 function msDetails(id,m){
   const h=m.hdr||{};const k='msh|'+id+'|';
   const F=(f,l,o={})=>`<label${o.wide?' class="wide"':''}>${l}${inp(k+f,h[f]||'',{label:l,type:o.type})}</label>`;
@@ -6308,6 +6334,7 @@ function msDetails(id,m){
   ${msInNotes(id,m)}
   ${msAttPanel(id,m)}
   ${msRfqPanel(id,m)}
+  ${msMeasPanel(id,m)}
   ${ccCodes().length?`<div class="panel"><div class="form"><label>Cost code${ccPick('mscc|'+id,m.cc&&ccById(m.cc)?m.cc:'',(()=>{const L=ccMsOrders(id);return L.length?ccOfOrder(L[0][1]):''})(),'Cost code for this MOSD')}<span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">${ccMsOrders(id).length?'Its PO’s cost code unless you choose one here.':'No PO yet: its total counts as the allowance for this cost code.'}</span></label></div></div>`:''}
   ${msSplit(m)?msHdrSplit(id,m):`<div class="panel"><h3>Delivery request header</h3><p class="hint" style="margin:-6px 0 12px">Printed at the top of every delivery request for this MOSD.</p><div class="form">
     ${F('supplier','Supplier')}${F('attention','Attention')}${F('phone','Phone no.')}${F('supplierRef','Supplier ref')}${F('orderNo','Order no.')}
