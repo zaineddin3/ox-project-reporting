@@ -9029,6 +9029,7 @@ function render(bgTok){
   const tws=[...viewEl.querySelectorAll('.tw')].map(t=>[t.scrollLeft,t.scrollTop]);
   renderChrome();
   const keepSc={};viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{keepSc[el.id||('vp'+i)]=el.scrollTop});
+  const ANC=MORPH_VIEW===UI.view&&viewEl.firstChild?ancSave():null;
   const html=(V[UI.view]||V.overview)()+vpickHtml()+mvtoHtml()+cptoHtml()+tmvHtml();
   /* the progress claim can run to thousands of boxes: it's updated in place rather than rebuilt */
   /* on a phone or tablet the box being typed in is never swapped for a new one (an iPhone keyboard jumps back to letters when it is):
@@ -9038,7 +9039,7 @@ function render(bgTok){
   if(!keepBox&&!same)focusHold(FS);
   const sameTab=MORPH_VIEW===UI.view&&!!viewEl.firstChild,sy=window.scrollY||0;
   if(same){}else if((UI.view==='claim'&&MORPH_VIEW==='claim'||keepBox)&&viewEl.firstChild){if(keepBox||html!==MORPH_HTML)morphInto(viewEl,html)}else viewEl.innerHTML=html;MORPH_VIEW=UI.view;LAST_HTML=html;
-  if(sameTab&&sy>0){RENDER_SY=sy;RENDER_T0=performance.now()}MORPH_HTML=UI.view==='claim'?html:'';
+  if(sameTab){if(sy>0)RENDER_SY=sy;RENDER_ANC=ANC;RENDER_T0=performance.now()}MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{defHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
   [...viewEl.querySelectorAll('.tw')].forEach((t,i)=>{const w=tws[i];if(w&&(w[0]||w[1])){t.scrollLeft=w[0];t.scrollTop=w[1]}});
@@ -9057,12 +9058,36 @@ function render(bgTok){
 }
 /* the redraw keeps the page where you'd scrolled it: put back straight away, and again once its tables have settled (unless you've
    scrolled since) */
-let RENDER_SY=null,RENDER_T0=0,SCROLL_DELIB=0,LAST_HTML='';
+let RENDER_SY=null,RENDER_T0=0,SCROLL_DELIB=0,LAST_HTML='',RENDER_ANC=null;
+/* what the redraw keeps still on the screen: the box you're typing in, or what you last pressed (if it's still on screen), or else
+   whatever is a third of the way down the screen. It's found again after the redraw by what it is (its id or data), never by its
+   position among the things around it, which a new banner above would change */
+let ANC_PTR=null,ANC_PT=0;
+document.addEventListener('pointerdown',e=>{try{if(viewEl&&e.target&&viewEl.contains(e.target)){ANC_PTR=e.target;ANC_PT=performance.now()}}catch(_){}},true);
+function ancOn(el){if(!el||!el.isConnected||!viewEl.contains(el))return false;const r=el.getBoundingClientRect();return r.height>0&&r.bottom>0&&r.top<innerHeight}
+function ancKeyed(el,outer){/* the element, or the nearest one round it, that can be found again after a redraw; for the middle of the
+   screen, the biggest such block that starts on screen (a whole invoice, rather than a button in it) */
+  let got=null;for(let x=el,i=0;x&&x!==viewEl&&i<10;x=x.parentElement,i++){const k=focusKey(x,viewEl);if(k&&(k.id||k.sel)&&ancOn(x)){if(!outer)return [x,k];if(!got||x.getBoundingClientRect().top>=0)got=[x,k];else break}}return got}
+function ancSave(){try{const a=document.activeElement;let c=null;
+    if(a&&a!==document.body&&ancOn(a))c=ancKeyed(a);
+    if(!c&&ANC_PTR&&performance.now()-ANC_PT<30000&&ancOn(ANC_PTR))c=ancKeyed(ANC_PTR);
+    if(!c){const vr=viewEl.getBoundingClientRect();const y=Math.max(vr.top+4,Math.min(innerHeight*0.33,vr.bottom-4));
+      for(const fx of [0.5,0.25,0.75]){const p=document.elementFromPoint(vr.left+vr.width*fx,y);if(p&&viewEl.contains(p)){c=ancKeyed(p,true);if(c)break}}}
+    if(!c)return null;const [el,k]=c;const sc=ancScroller(el);
+    return {k,top:el.getBoundingClientRect().top,sc:sc?focusKey(sc,viewEl):null,scTop:sc?sc.getBoundingClientRect().top:0}}catch(e){return null}}
+function ancScroller(el){for(let x=el.parentElement;x&&x!==viewEl;x=x.parentElement){if(x.scrollHeight>x.clientHeight+1){const o=getComputedStyle(x).overflowY;if(o==='auto'||o==='scroll')return x}}return null}
+function ancPut(A){const el=focusFind(A.k,viewEl);if(!el||!el.isConnected)return false;let d=el.getBoundingClientRect().top-A.top;if(Math.abs(d)<1)return true;
+  const sc=ancScroller(el);let dc=d;
+  /* the box it scrolls in moved with the page (something above the box changed): move the page; what's left changed inside the box */
+  if(sc&&A.sc){dc=sc.getBoundingClientRect().top-A.scTop}
+  if(Math.abs(dc)>=1){const y0=window.scrollY||0;SCROLL_TO0(0,y0+dc);d-=((window.scrollY||0)-y0)}
+  if(sc&&Math.abs(d)>=1){const t0=sc.scrollTop;sc.scrollTop=t0+d}
+  return true}
 /* the app moving the page on purpose (to show a row, a menu, the top of a new tab) wins too */
 const SCROLL_TO0=window.scrollTo.bind(window);
 (()=>{const w=(o,k)=>{const f=o&&o[k];if(typeof f!=='function')return;o[k]=function(){SCROLL_DELIB=performance.now();return f.apply(this,arguments)}};w(window,'scrollTo');w(window,'scrollBy');w(Element.prototype,'scrollIntoView');w(Element.prototype,'scrollIntoViewIfNeeded')})();
-function keepScroll(){const sy=RENDER_SY,t0=RENDER_T0;RENDER_SY=null;if(sy==null)return;const ok=()=>SCROLL_DELIB<t0&&!SCROLL_USER;
-  const put=()=>{if(ok()&&Math.abs((window.scrollY||0)-sy)>1)try{SCROLL_TO0(0,sy)}catch(e){}};put();
+function keepScroll(){const sy=RENDER_SY,t0=RENDER_T0,A=RENDER_ANC;RENDER_SY=null;RENDER_ANC=null;if(sy==null&&!A)return;const ok=()=>SCROLL_DELIB<t0&&!SCROLL_USER;
+  const put=()=>{if(!ok())return;try{if(A&&ancPut(A))return}catch(e){}if(sy!=null&&Math.abs((window.scrollY||0)-sy)>1)try{SCROLL_TO0(0,sy)}catch(e){}};put();
   requestAnimationFrame(()=>{put();requestAnimationFrame(put)})}
 /* the person scrolling (a finger or the wheel) wins over keeping the place */
 let SCROLL_USER=false,SCROLL_UT=0;['wheel','touchmove','keydown'].forEach(ev=>addEventListener(ev,()=>{SCROLL_USER=true;clearTimeout(SCROLL_UT);SCROLL_UT=setTimeout(()=>{SCROLL_USER=false},400)},{passive:true}));
@@ -9640,7 +9665,7 @@ async function idApprovedXlsx(pid){pid=pid||PID;try{let orders,info;if(pid===PID
   await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});return {tabs:tabs.length,n:G.n}}
   catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
 /* ---- the tab ---- */
-V.invdist=()=>{idSub();idJobsSoon();setTimeout(()=>iaAuto(),1500);setTimeout(()=>idSweep(),400);const H=head('Invoice distribution','Drop all the company’s invoices here. Each one is read and sent to its job’s Mass Invoice Check (Orders &amp; invoices) by the job number, site address or job name on it, ready to review and approve there. Ones with no job on them wait below in No Job Allocated; ones already in their job are removed.');
+V.invdist=()=>{idSub();idJobsSoon();setTimeout(()=>idSweep(),400);const H=head('Invoice distribution','Drop all the company’s invoices here. Each one is read and sent to its job’s Mass Invoice Check (Orders &amp; invoices) by the job number, site address or job name on it, ready to review and approve there. Ones with no job on them wait below in No Job Allocated; ones already in their job are removed.');
   if(!idCan())return `<div class="stack">${H}<div class="panel"><p class="hint" style="margin:0">Invoice distribution is for Oxford’s staff.</p></div></div>`;
   const ro=roView('invdist');const D=Object.values(IDV.docs).filter(Boolean);const nj=D.filter(d=>d.st==='nojob').sort((a,b)=>(b.at||0)-(a.at||0));
   const since=Date.now()-60*864e5;const sent=D.filter(d=>d.st==='sent'&&(d.sentAt||0)>=since).sort((a,b)=>(b.sentAt||0)-(a.sentAt||0));const P=idProjects();
@@ -9671,7 +9696,7 @@ V.invdist=()=>{idSub();idJobsSoon();setTimeout(()=>iaAuto(),1500);setTimeout(()=
   const xj=UI.idXJob&&P.some(p=>p.id===UI.idXJob)?UI.idXJob:PID;
   const apx=`<div class="panel"><div class="sec-head" style="margin:0"><div><h3 style="margin:0">Approved invoices</h3><p class="hint" style="margin:2px 0 0">An Excel file for a job: a summary laid out like its purchase orders (sections, POs under POs), then a tab for each PO listing every approved invoice’s number, date and amount.</p></div></div>
     <div class="toolbar" style="margin-top:8px"><select class="f" data-idxjob="1" aria-label="Job" style="max-width:340px">${P.map(p=>`<option value="${p.id}" ${p.id===xj?'selected':''}>${esc(idJobLab(p.id))}</option>`).join('')}</select><button class="btn" data-act="idv-xlsx" data-v="${xj}">⤓ Download Excel</button></div></div>`;
-  return `<div class="stack id-tab">${H}${tiles}${iaBanner(ro)}${drop}${noj}${snt}${idSupPanel(ro)}${idPricePanel(ro)}${apx}</div>`};
+  return `<div class="stack id-tab">${H}${tiles}${drop}${noj}${snt}${idSupPanel(ro)}${idPricePanel(ro)}${apx}</div>`};
 function idAct(a,v,b){
   if(a==='idv-qclear'){IDV.q=IDV.q.filter(x=>x.st==='wait'||x.st==='busy');IDV.msg='';render();return}
   if(a==='idv-asg'){const pid=(UI.idAsg&&UI.idAsg[v])||'';if(!pid){UI.idMsg='Choose the job first.';render();return}idAssign(v,pid);return}
@@ -9724,8 +9749,9 @@ const IA_DUMP=`JSON.stringify((function(){var seen={},all=[],src=[].concat(typeo
     inv:all.filter(function(i){return !i.cr&&(i.L0||i.L||[]).length}).map(function(i){return {s:i.s||'',n:String(i.n||''),d:String(i.d||''),j:String((typeof job==='function'?job(i):i.j)||''),
       L:(i.L0||i.L).map(function(l){return [String(l[0]||''),String(l[1]||''),+l[2]||0,+l[3]||0]})}}),spi:typeof SPI!=='undefined'?SPI:{},
     pl:(typeof PL!=='undefined'&&PL&&Array.isArray(PL.rows)&&PL.c)?{name:String(PL.name||''),loaded:String(PL.loaded||''),rows:PL.rows.map(function(r,ri){var c=PL.c;return [c.sup>=0?String(r[c.sup]==null?'':r[c.sup]):'',String(r[c.code]==null?'':r[c.code]),c.desc>=0?String(r[c.desc]==null?'':r[c.desc]):'',String(r[c.price]==null?'':r[c.price]),String((PL.upd&&PL.upd[ri])||'')]})}:null}})())`;
-function iaAuto(){if(IAI.tried||IAI.st==='busy'||window.__mcpMode||!iaFrameOk()||!IDV.ok.mat||!IDV.ok.sups||iaImpDone())return;try{if(new URL(IA_URL).origin!==location.origin)return}catch(e){return}let ok=false;try{ok=idCan()&&!roView('invdist')}catch(e){}if(!ok)return;IAI.tried=true;iaImport({hidden:true})}
-async function iaImport(o){o=o||{};if(IAI.st==='busy')return;if(!iaFrameOk()){UI.idSpMsg='Open the website or desktop app: Invoice Approvals can’t open inside this page.';render();return}
+function iaAuto(){if(IA_OFF)return;if(IAI.tried||IAI.st==='busy'||window.__mcpMode||!iaFrameOk()||!IDV.ok.mat||!IDV.ok.sups||iaImpDone())return;try{if(new URL(IA_URL).origin!==location.origin)return}catch(e){return}let ok=false;try{ok=idCan()&&!roView('invdist')}catch(e){}if(!ok)return;IAI.tried=true;iaImport({hidden:true})}
+async function iaImport(o){if(IA_OFF)return;return iaImport0(o)}
+async function iaImport0(o){o=o||{};if(IAI.st==='busy')return;if(!iaFrameOk()){UI.idSpMsg='Open the website or desktop app: Invoice Approvals can’t open inside this page.';render();return}
   idSub();IAI.st='busy';IAI.need=false;IAI.hidden=!!o.hidden;IAI.msg='Bringing in Invoice Approvals’ suppliers and prices…';render();iaImpClose();
   const box=document.createElement('div');box.id='iaImpBox';box.className=o.hidden?'ia-imp-off':'ia-imp';
   box.innerHTML=`<div class="ia-imp-card panel" role="dialog" aria-label="Bringing in from Invoice Approvals"><div class="sec-head" style="margin:0 0 8px"><div><b>Bringing in suppliers and prices from Invoice Approvals</b><p class="hint" id="iaImpMsg" style="margin:2px 0 0">Opening it… Sign in below and it carries on by itself.</p></div><button class="btn ghost" type="button" data-iaimp="x">Stop</button></div><iframe id="iaImpFrame" title="Invoice approvals" ${o.hidden?'aria-hidden="true" tabindex="-1"':''} src="${esc(IA_URL)}?v=imp${Date.now().toString(36)}"></iframe></div>`;
@@ -9772,7 +9798,7 @@ async function iaImpApply(raw){const r4=v=>Math.round(num(v)*10000)/10000;const 
   await idPut('matdb','_ia',{iaImport:rec});return {sNew,sUpd,prices:nP,items:nI}}
 /* a banner at the top of Invoice distribution: while it runs, if Invoice Approvals needs its own sign-in, or why it didn't work */
 function iaNote(){return ''}
-function iaBanner(ro){if(ro||window.__mcpMode)return '';const d=iaImpDone();
+function iaBanner(ro){if(IA_OFF||ro||window.__mcpMode)return '';const d=iaImpDone();
   if(IAI.st==='busy')return `<div class="banner id-iab" role="status"><b>Bringing in Invoice Approvals’ suppliers and prices…</b> <span class="hint">${esc(IAI.msg||'')}</span>${IAI.hidden?'':' <span class="hint">(in the window that opened)</span>'}</div>`;
   if(d)return '';
   if(IAI.err)return `<div class="banner warn id-iab" role="alert"><span><b>Invoice Approvals’ suppliers and prices didn’t come across:</b> ${esc(IAI.err)}.</span> <button class="btn primary mic-mini" type="button" data-iaimp="go">Try again</button></div>`;
@@ -9823,7 +9849,7 @@ function idPlFeedback(ro){const msgs=(UI.idPl||[]).length?`<div class="id-plmsg"
   const busy=UI.idPlBusy?`<p class="hint" role="status" style="margin:6px 0 0">Reading ${esc(UI.idPlBusy)}…</p>`:'';
   const pend=IDV.pf.length&&!ro?`<div class="id-pf">${IDV.pf.map(x=>`<div class="id-pf-r"><span>Which supplier is <b>${esc(x.name)}</b> from? <span class="hint">${x.items.length.toLocaleString('en-AU')} price${x.items.length===1?'':'s'}</span></span><input class="f" list="id_suplist" data-idpf="${x.id}" value="${esc(x.guess||'')}" placeholder="Supplier name" aria-label="Supplier for ${esc(x.name)}"><button class="btn primary mic-mini" data-act="idv-pfok" data-v="${x.id}">Add the prices</button><button class="btn ghost mic-mini" data-act="idv-pfskip" data-v="${x.id}">Skip</button></div>`).join('')}<datalist id="id_suplist">${idSupRows().map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist></div>`:'';
   return busy+msgs+pend}
-function idClaudeNote(){if(iaImpDone()||!window.__mcpMode)return '';return `<p class="hint id-ianote" style="margin:8px 0 0">Invoice Approvals’ suppliers and prices come across by themselves the first time Invoice distribution is opened on the website or the desktop app.</p>`}
+function idClaudeNote(){if(IA_OFF||iaImpDone()||!window.__mcpMode)return '';return `<p class="hint id-ianote" style="margin:8px 0 0">Invoice Approvals’ suppliers and prices come across by themselves the first time Invoice distribution is opened on the website or the desktop app.</p>`}
 function idSupPanel(ro){const q=String(UI.idSq||'').trim().toLowerCase();const rows=idSupRows().filter(r=>!(r.m&&r.m.nosup&&!r.s));const nGone=rows.filter(r=>r.gone).length;const live=rows.filter(r=>!r.gone).length;
   const vis=rows.filter(r=>(UI.idGone||!r.gone)&&(!q||r.name.toLowerCase().includes(q)||(r.s&&['contact','email','phone','abn'].some(f=>String(r.s[f]||'').toLowerCase().includes(q)))));
   const box=(r,f,ph,type)=>{const v=String((r.s&&r.s[f])||'');return `<input class="f${v.trim()?'':' id-miss'}"${type?` type="${type}"`:''} data-idsf="${esc(r.k)}|${f}" value="${esc(v)}" placeholder="${ph}" ${ro?'disabled':''} aria-label="${ph} for ${esc(r.name)}">`};
@@ -9982,7 +10008,7 @@ async function stpSweep(){if(STP.run||STP.paused||!stpCan())return;const L=stpLi
   const Q=[...L];const lane=async()=>{while(Q.length&&!STP.paused&&PID===pid)await one(Q.shift())};
   try{await Promise.all([lane(),lane()])}finally{STP.run=false;if(UI.view==='orders')bgRender();if(!STP.paused&&PID===pid&&stpList().length)setTimeout(()=>{if(UI.view==='orders')stpSweep()},4000)}}
 function stpBanner(){if(!stpCan())return '';const left=stpList().length;
-  if(STP.run&&STP.pid===PID)return `<div class="banner id-iab" role="status"><span><b>Stamping filed invoices APPROVED…</b> ${STP.done.toLocaleString('en-AU')} of ${STP.of.toLocaleString('en-AU')}${STP.bad?` · ${STP.bad} couldn’t be stamped`:''}. <span class="hint">Keep this page open; the originals are kept.</span></span> <button class="btn ghost mic-mini" type="button" data-stp="pause">Pause</button></div>`;
+  if(STP.run&&STP.pid===PID&&STP.of>3)return `<div class="banner id-iab" role="status"><span><b>Stamping filed invoices APPROVED…</b> ${STP.done.toLocaleString('en-AU')} of ${STP.of.toLocaleString('en-AU')}${STP.bad?` · ${STP.bad} couldn’t be stamped`:''}. <span class="hint">Keep this page open; the originals are kept.</span></span> <button class="btn ghost mic-mini" type="button" data-stp="pause">Pause</button></div>`;
   if(STP.paused&&left)return `<div class="banner id-iab"><span><b>${left.toLocaleString('en-AU')} filed invoice${left===1?'':'s'} still to stamp APPROVED.</b></span> <button class="btn primary mic-mini" type="button" data-stp="go">Carry on</button></div>`;
   return ''}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-stp]');if(!b)return;e.preventDefault();if(b.dataset.stp==='pause'){STP.paused=true}else{STP.paused=false;stpSweep()}render()});
