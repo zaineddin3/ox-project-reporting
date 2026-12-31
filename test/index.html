@@ -517,6 +517,7 @@ textarea.f{resize:vertical;min-height:84px}
 .toolbar select,.toolbar input{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)}
 .cur{position:relative}
 .cur::before{content:"$";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--f-mono);font-size:12.5px;pointer-events:none}
+.proj.cur::before{content:none}
 .cur input.f{padding-left:20px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
 tr.subtot td{background:var(--soft);font-weight:600;border-bottom:2px solid var(--line)}
