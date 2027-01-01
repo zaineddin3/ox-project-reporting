@@ -1197,12 +1197,31 @@ label.dr-up{cursor:pointer}label.dr-up[aria-disabled="true"]{opacity:.6;pointer-
 .opo-cred{margin:0 0 10px}
 @media (max-width:640px){.exc-row{flex-direction:column;align-items:stretch}.exc-acts{justify-content:flex-start}}
 .cc-t td,.cc-t th{vertical-align:top}.cc-t .cur{max-width:120px;margin-left:auto}.cc-t td.money{white-space:nowrap}.cc-t th{white-space:normal;vertical-align:bottom}.cc-t th.n{min-width:92px}.cc-t td:nth-child(2){min-width:200px}.cc-t .cc-allow input{padding:3px 6px;min-height:28px}.cc-parts{white-space:normal;max-width:220px;margin-left:auto}.cc-t tr.cc-none td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
-.cc-d2d{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.cc-d2d-opts{display:grid;gap:6px;margin-top:6px}.cc-d2d-opts label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cc-d2d{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cc-d2d-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.cc-d2d-which{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}.cc-d2d-l{font-size:12px;font-weight:600;color:var(--muted)}
+.cc-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--surface-2,rgba(0,0,0,.05));border:1px solid var(--line);font-size:12.5px;font-weight:600}
+.cc-d2d-pick>summary{cursor:pointer;color:var(--accent);font-size:12.5px;font-weight:600;list-style:none;display:inline}.cc-d2d-pick>summary::-webkit-details-marker{display:none}
+.cc-d2d-pick[open]{flex-basis:100%}.cc-d2d-pick[open]>summary{display:inline-block;margin-bottom:6px}
+.cc-d2d-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 14px;max-height:260px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.cc-d2d-sec{display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}.cc-d2d-sec.sub{padding-left:16px;color:var(--muted)}
+.cc-d2d-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;max-width:640px}.cc-d2d-tile{min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px}.cc-d2d-tile b{font-size:16px;font-variant-numeric:tabular-nums}
+.cc-d2d-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:10px}
+.cc-opt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:5px;align-content:start}
+.cc-opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.cc-opt-t{display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer;flex-wrap:wrap}.cc-opt-t input{margin:0}
+.cc-opt-v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.cc-opt-calc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:13px}
+.cc-in{background:var(--accent);color:#fff;border-color:transparent}
+.cc-avg{justify-self:start;padding:4px 10px}
+.cc-opt .cc-pw{width:110px}
 .cc-pw{display:inline-flex;width:130px}.cc-dup{margin-top:6px}.ordsec-cc{margin-left:10px;display:inline-block;vertical-align:middle}.ordsec-cc select,.ord-secpick .cc-pick{max-width:220px}
 .wip-t td:first-child{white-space:normal;min-width:220px}.wip-t tr.wip-ou td{font-weight:600}.wip-codes{margin-top:10px}.wip-codes summary{cursor:pointer}
 .site-card.wk-card{max-width:none}.qr-code{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.qr-none{display:block}.qr-img{width:220px;height:220px;flex:none;border:1px solid var(--line);border-radius:10px;padding:4px;background:#fff;display:grid;place-items:center}.qr-svg{width:100%;height:100%;display:block}.qr-side{flex:1;min-width:240px}.qr-side a.btn{text-decoration:none;color:inherit}.qr-t td,.qr-t th{white-space:nowrap}.qr-t td:first-child{white-space:normal;min-width:150px}.qr-odd td{background:var(--warn-soft)}.qr-t td.qr-miss{background:var(--warn-soft)}.qr-t td.qr-sel{box-shadow:inset 0 -2px 0 var(--accent)}.qr-on{color:var(--good)}.qr-adj{width:120px}.qr-pin{text-decoration:none}.site-card.qr-card{max-width:none}.lbu-drag{display:flex;align-items:center;gap:2px}.lbu-mh td{background:var(--soft);border-top:2px solid var(--line)}.lbu-mhc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;left:0;max-width:calc(100vw - 340px)}.lbu-mcl{display:inline-flex;align-items:center;gap:6px;margin-left:12px}.lbu-mcl select{width:auto;min-width:130px;border:1px solid var(--line);background:var(--surface)}.lbu-bymck{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-right:6px;cursor:pointer}.dmk{position:fixed;inset:0;z-index:130;background:#3b4652;display:flex;flex-direction:column}body.dmk-open{overflow:hidden}.dmk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--surface);color:var(--ink);box-shadow:0 1px 0 var(--line);font-size:13px}.dmk-name{max-width:28vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmk-grp{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-left:1px solid var(--line)}.dmk-tb{min-width:32px;height:32px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:15px;cursor:pointer;line-height:1}.dmk-tb.on{background:var(--accent);border-color:var(--accent);color:#fff}.dmk-col{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.dmk-col.on{box-shadow:0 0 0 2px var(--ink)}.dmk-w{width:auto;padding:4px 6px}.dmk-warn{color:var(--warn)}.dmk-msg{font-weight:600;color:var(--accent)}.dmk-calbox{background:var(--warn-soft);border-radius:8px;padding:4px 8px}.dmk-body{flex:1;display:flex;min-height:0}.dmk-scroll{flex:1;overflow:auto;position:relative;padding:12px}.dmk-pg{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35)}.dmk-pg canvas{position:absolute;left:0;top:0}.dmk-pg svg{position:absolute;left:0;top:0;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dmk-pg svg[data-tool=pan]{cursor:grab}.dmk-pg svg[data-tool=sel]{cursor:default}.dmk-pg svg[data-tool=text]{cursor:text}.dmk-load{color:#fff;text-align:center;margin-top:40px}.dmk-load.err{color:#ffb4b4}.dmk-s .dmk-hit{pointer-events:none}.dmk-pg svg[data-tool=sel] .dmk-s .dmk-hit{pointer-events:all;cursor:move}
 .dmk-pg svg[data-tool=sel] .dmk-s .dmk-hit.edge{pointer-events:stroke}.dmk-s.draft{opacity:.8}.dmk-t{font-family:Helvetica,Arial,sans-serif;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.dmk-t.plain{font-weight:400;stroke-width:2px}.dmk-t.mid{text-anchor:middle}.dmk-dn{font:700 9px Helvetica,Arial,sans-serif;fill:#fff;text-anchor:middle;pointer-events:none}.dmk-selbox{fill:none;stroke:#1971c2;stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
 .dmk-hd{fill:#fff;stroke:#1971c2;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:all;cursor:crosshair;touch-action:none}
+.dmk-hm{fill:#1971c2;fill-opacity:.45;stroke:#fff;stroke-width:1.5;cursor:copy}
+#dmk_svg.dmk-panning{cursor:grabbing!important}
 select.f.dmk-op{width:auto;flex:none;padding:4px 22px 4px 8px;max-width:200px}
 .dmk-ic{display:block;margin:auto}
 .dmk-bot select.f.dmk-op{width:auto!important;flex:none;max-width:150px}
@@ -11225,15 +11244,7 @@ function ccPanel(c){const ro=roView('cost');const D=ccDoc();const K=ccTable(c);c
       <td class="n money ${r.variance==null?'':r.variance<0?'neg':'pos'}">${r.variance==null?'<span class="hint">no budget</span>':m$(r.variance)}</td>
       ${ed?`<td>${real?delBtn('cc',r.id,'','Remove this cost code'):''}</td>`:''}</tr>`};
   const body=K.rows.filter(r=>r.x||r.ff||r.inv).map(row).join('');
-  const d2dSecs=ccD2dSecs();const allSecs=ordSecs();
-  const d2dPanel=`<div class="cc-d2d"><b>Day-to-day purchases</b> <span class="hint">(orders in ${d2dSecs.length?d2dSecs.map(id=>esc((allSecs.find(s=>s.id===id)||{}).name||'')).join(', '):'no section yet'})</span>
-    <div class="cc-d2d-opts" role="radiogroup" aria-label="How day-to-day purchases are forecast">
-      <label><input type="radio" name="ccd2d" data-ccd2d="extras"${A.wk?'':' checked'}${ro?' disabled':''}> As the extras on each day-to-day order${A.wk?'':''} <span class="hint">(${money(Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+num(o.po)+num(o.anticipated),0))})</span></label>
-      <label><input type="radio" name="ccd2d" data-ccd2d="week"${A.wk?' checked':''}${ro?' disabled':''}> Spent so far <span class="hint">(${money(Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+(o.inv||[]).reduce((a,x)=>a+invAmt(x),0),0)-(A.wk?0:0))})</span> plus <span class="cur cc-pw">${inp('ccd|perWeek',D.d2d.perWeek??'',{num:1,label:'Day-to-day allowance per week',ph:'0'})}</span> a week for the ${A.weeks} week${A.weeks===1?'':'s'} to ${S.info.endDate?fmtDate(S.info.endDate):'the end date (set it in Project detail and set up)'}${A.wk?` = <b>${money(A.d2dSpent+A.d2dWeekly)}</b>`:''}</label></div>
-    ${allSecs.length?`<div class="hint" style="margin-top:4px">Day-to-day sections: ${allSecs.filter(s=>!ordSecPar(s)).map(s=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" data-ccd2dsec="${esc(s.id)}"${d2dSecs.includes(s.id)?' checked':''}${ro?' disabled':''}> ${esc(s.name||'Untitled')}</label>`).join('')}</div>`:''}
-    ${(()=>{const dup=ccD2dDup();const unread=Object.values(S.orders).filter(o=>o&&ccIsD2d(o)).reduce((t,o)=>t+(o.inv||[]).filter(x=>x&&x.invFile&&x.invFile.id&&!x.poChk).length,0);
-      return (dup.length?`<div class="cc-dup">${dup.map(v=>`<div class="hint neg">Invoice ${esc(v.x.ref||'')} (${money2(v.amt)}) in Day to Day shows PO ${esc(v.po)}: it’s counted on PO ${esc(v.po)} as well. <button class="rowlink" data-act="cc-goinv" data-v="${v.oid}|${v.j}" style="color:var(--accent)">Open it</button> and use Move to… to put it on PO ${esc(v.po)}.${A.wk?' Left out of day-to-day spend meanwhile.':''}</div>`).join('')}</div>`:'')
-        +(unread&&!ro?`<div class="hint" style="margin-top:4px">${UI.ccScan?esc(UI.ccScan):`${unread} day-to-day invoice${unread>1?'s':''} not yet checked for a PO number. <button class="rowlink" data-act="cc-scan" style="color:var(--accent)">Check them now</button> (reads each PDF; new invoices are checked as they’re read).`}</div>`:'')})()}</div>`;
+  const d2dPanel=ccD2dPanel(ro,A,D);
   const tot=K.T;const ok=Math.abs(tot.ff-c.fcCost)<1;
   return `<div class="panel cc-panel">${head}${msg}
     ${D.codes.length||K.rows.some(r=>r.ff)?`<div class="tw" style="margin-top:8px"><table class="cc-t"><thead><tr><th>Code</th><th>Cost area</th><th class="n">Tender budget</th><th class="n">Committed (POs)</th><th class="n">Invoiced to date</th><th class="n">Allowance, not yet ordered</th><th class="n">Forecast final cost</th><th class="n">Variance to tender</th>${ed?'<th></th>':''}</tr></thead>
@@ -11242,6 +11253,38 @@ function ccPanel(c){const ro=roView('cost');const D=ccDoc();const K=ccTable(c);c
     ${ed?`<p><button class="btn" data-act="cc-add">+ Add a cost code</button></p>`:''}
     ${D.codes.length?`<p class="hint" style="margin:6px 0 0">Give each PO a cost code in Orders &amp; invoices (or give its section one), and each MOSD on its Details. ${K.rows.find(r=>r.id==='_none'&&r.ff)?`<b>${money(K.rows.find(r=>r.id==='_none').ff)}</b> isn’t assigned to a code yet.`:'Everything is assigned to a code.'}</p>`:''}
     ${d2dPanel}</div>`}
+/* Day-to-day purchases: which orders, what's been spent, and how they go into the forecast */
+function ccD2dFacts(A){const L=Object.entries(S.orders).filter(([,o])=>o&&ccIsD2d(o));let spent=0,onOrd=0,n=0,first='';
+  for(const [,o] of L){onOrd+=num(o.po)+num(o.anticipated);for(const x of o.inv||[]){if(!x)continue;spent+=invAmt(x);n++;const d=/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:'';if(d&&(!first||d<first))first=d}}
+  const T=todayISO();const from=first||(S.info.startDate&&S.info.startDate<T?S.info.startDate:'');const gone=from?Math.max(1,(Date.parse(T)-Date.parse(from))/(7*864e5)):0;
+  const dup=A.dupAmt||0;return {L,spent,onOrd,n,from,fromInv:!!first,avg:gone?(spent-dup)/gone:0,weeks:A.weeks,dup}}
+function ccD2dPanel(ro,A,D){const F=ccD2dFacts(A);const secs=ccD2dSecs();const all=ordSecs();const wk=A.wk;const m$=v=>money(Math.round(v)).replace(/\.\d\d$/,'');
+  const secName=id=>{const s=all.find(x=>x.id===id);if(!s)return '';const p=ordSecPar(s)&&all.find(x=>x.id===ordSecPar(s));return (p?esc(p.name||'')+' › ':'')+esc(s.name||'Untitled')};
+  const end=S.info.endDate?fmtDate(S.info.endDate):'';const pw=num(D.d2d.perWeek);const fcB=(F.spent-F.dup)+pw*F.weeks;
+  /* picking the section(s): top sections with their sub-sections under them */
+  const tops=all.filter(x=>!ordSecPar(x));const kids=id=>all.filter(x=>ordSecPar(x)===id);
+  const box=(x,sub)=>`<label class="cc-d2d-sec${sub?' sub':''}"><input type="checkbox" data-ccd2dsec="${esc(x.id)}"${secs.includes(x.id)?' checked':''}${ro?' disabled':''}> ${sub?'↳ ':''}${esc(x.name||'Untitled')}</label>`;
+  const list=tops.map(x=>box(x)+kids(x.id).map(k=>box(k,1)).join('')).join('');
+  const pick=all.length&&!ro?`<details class="cc-d2d-pick"${secs.length?'':' open'}><summary>${secs.length?'Change':'Pick the section'}</summary><div class="cc-d2d-list">${list}</div><div class="hint" style="margin-top:6px">Orders in a ticked section (and the sections under it) count as day-to-day.</div></details>`:'';
+  const which=secs.length?`${secs.map(id=>`<span class="cc-chip">${secName(id)}</span>`).join('')}<span class="hint">${F.L.length} order${F.L.length===1?'':'s'} · ${F.n} invoice${F.n===1?'':'s'}</span>`:`<span class="hint">None yet. Tick the section your day-to-day order is in${all.length?'':' (add a section in Orders &amp; invoices first)'}.</span>`;
+  const tile=(l,v,h)=>`<div class="cc-d2d-tile"><div class="hint">${l}</div><b>${v}</b>${h?`<div class="hint">${h}</div>`:''}</div>`;
+  const tiles=secs.length?`<div class="cc-d2d-tiles">${tile('Spent so far',m$(F.spent-F.dup),F.dup?`${m$(F.dup)} on other POs left out`:'')}${tile('Average a week',F.avg?m$(F.avg):'—',F.from?`since ${fmtDate(F.from)}${F.fromInv?' (first invoice)':''}`:'')}${tile('Weeks to go',F.weeks||'—',end?`to ${end}`:'set the end date in Project detail and set up')}</div>`:'';
+  const on=v=>v?' <span class="tag cc-in">✓ In the forecast</span>':'';
+  const optA=`<div class="cc-opt${wk?'':' on'}"><label class="cc-opt-t"><input type="radio" name="ccd2d" data-ccd2d="extras"${wk?'':' checked'}${ro?' disabled':''}> Use the amount on the order${on(!wk)}</label>
+      <div class="cc-opt-v">${m$(F.onOrd)}</div>
+      <div class="hint">The PO amount plus extras outside PO on the day-to-day order${F.L.length===1?'':'s'}. Change it on the order in Orders &amp; invoices.${F.onOrd>F.spent?` ${m$(F.onOrd-F.spent)} of it is still to spend.`:''}</div>
+      ${F.spent>F.onOrd+0.5?`<div class="hint neg">Already ${m$(F.spent-F.onOrd)} more has been spent than this.</div>`:''}</div>`;
+  const optB=`<div class="cc-opt${wk?' on':''}"><label class="cc-opt-t"><input type="radio" name="ccd2d" data-ccd2d="week"${wk?' checked':''}${ro?' disabled':''}> Spent so far plus a weekly amount${on(wk)}</label>
+      <div class="cc-opt-v">${String(D.d2d.perWeek??'').trim()!==''?m$(fcB):'<span class="hint" style="font-size:14px;font-weight:500">Type the amount a week, or use the average</span>'}</div>
+      <div class="cc-opt-calc">${m$(F.spent-F.dup)} spent + <span class="cur cc-pw">${inp('ccd|perWeek',D.d2d.perWeek??'',{num:1,label:'Day-to-day amount a week',ph:'0'})}</span> a week × ${F.weeks} week${F.weeks===1?'':'s'}${end?` to ${end}`:''}</div>
+      ${!ro&&F.avg>=1&&Math.round(F.avg)!==Math.round(pw)?`<button type="button" class="btn ghost cc-avg" data-act="cc-d2davg">Use the average (${m$(F.avg)} a week)</button>`:''}
+      ${F.weeks?'':`<div class="hint neg">Set the job’s end date in Project detail and set up to count the weeks to go.</div>`}</div>`;
+  const dup=ccD2dDup();const unread=F.L.reduce((t,[,o])=>t+(o.inv||[]).filter(x=>x&&x.invFile&&x.invFile.id&&!x.poChk).length,0);
+  const warn=(dup.length?`<div class="cc-dup">${dup.map(v=>`<div class="hint neg">Invoice ${esc(v.x.ref||'')} (${money2(v.amt)}) on the day-to-day order shows PO ${esc(v.po)}, so it’s counted on PO ${esc(v.po)} too. <button class="rowlink" data-act="cc-goinv" data-v="${v.oid}|${v.j}" style="color:var(--accent)">Open it</button> and use Move to… to put it on PO ${esc(v.po)}.${wk?' It’s left out of the spend meanwhile.':''}</div>`).join('')}</div>`:'')
+    +(unread&&!ro?`<div class="hint" style="margin-top:6px">${UI.ccScan?esc(UI.ccScan):`${unread} invoice${unread>1?'s':''} not yet checked for another PO’s number (so nothing is counted twice). <button class="rowlink" data-act="cc-scan" style="color:var(--accent)">Check them now</button>`}</div>`:'');
+  return `<div class="cc-d2d"><div class="cc-d2d-h"><b>Day-to-day purchases</b><span class="hint">Small, running purchases on a day-to-day order. Choose how they go into the forecast.</span></div>
+    <div class="cc-d2d-which"><span class="cc-d2d-l">Day-to-day orders</span>${which}${pick}</div>
+    ${tiles}${secs.length?`<div class="cc-d2d-opts" role="radiogroup" aria-label="How day-to-day purchases go into the forecast">${optA}${optB}</div>`:''}${warn}</div>`}
 /* the cost code picker on orders, order sections and MOSDs */
 function ccPick(b,cur,inherited,label){const L=ccCodes();if(!L.length)return '';const h=inherited&&!cur?ccById(inherited):null;
   return `<select class="f cc-pick" id="${esc(b.replace(/\|/g,'_'))}" data-b="${esc(b)}" aria-label="${esc(label||'Cost code')}"><option value="">${h?'↳ '+esc(ccLabel(h).slice(0,40)):'No cost code'}</option>${L.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(ccLabel(x).slice(0,60))}</option>`).join('')}</select>`}
@@ -11286,6 +11329,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(a==='cc-goinv'){const [oid,j]=String(b.dataset.v).split('|');goInvoice(oid,+j,-1);return}
   if(roView('cost'))return;
   if(a==='cc-edit'){UI.ccEdit=!UI.ccEdit;render();return}
+  if(a==='cc-d2davg'){const F=ccD2dFacts(ccAllow());if(!(F.avg>=1))return;undoRecord();const D=ccDoc();D.d2d.perWeek=String(Math.round(F.avg));D.d2d.mode='week';ccSave();render();return}
   if(a==='cc-add'){const D=ccDoc();D.codes.push({id:uid('cc'),code:'',name:'',budget:'',kind:'mat',allow:''});UI.ccEdit=true;ccSave();render();return}
   if(a==='cc-proc'){const r=ccFromProc();UI.ccMsg={t:`${r.added} cost code${r.added===1?'':'s'} made from the Procurement list${r.linked?`, ${r.linked} PO${r.linked===1?'':'s'} linked to theirs`:''}. Check the budgets and add the codes the list doesn’t cover.`};render();return}
   if(a==='cc-scan'){ccScan();return}});
@@ -12307,7 +12351,7 @@ function apply(parts,v){
   if(kind==='ordsec'){const x=ordSecs().find(x=>x.id===a);if(x){x[b]=v;persist('project/info');if(b==='name')scheduleRender(0)}return}
   if(kind==='wkc'){const x=wkLogRow(a,!!v);if(x){x.r[b]=v;persist('project/labourlog')}return}
   if(kind==='ccx'){const x=ccById(a);if(x){x[b]=v;ccSave();scheduleRender(b==='kind'?0:350)}return}
-  if(kind==='ccd'){const D=ccDoc();D.d2d[a]=v;ccSave();scheduleRender(350);return}
+  if(kind==='ccd'){const D=ccDoc();D.d2d[a]=v;if(a==='perWeek'&&String(v).trim()!=='')D.d2d.mode='week';ccSave();scheduleRender(350);return}
   if(kind==='occ'){const o=S.orders[a];if(o){if(v)o.cc=v;else delete o.cc;persist('orders/'+a);render()}return}
   if(kind==='oscc'){const x=ordSecs().find(x=>x.id===a);if(x){if(v)x.cc=v;else delete x.cc;persist('project/info');render()}return}
   if(kind==='mscc'){const m=S.msods[a];if(m){if(v)m.cc=v;else delete m.cc;persist('msod/'+a);render()}return}
@@ -13746,6 +13790,11 @@ const DMK_MEAS=new Set(['len','area','count']);
 const DMK_PTS=new Set(['poly','len','area','space']);
 /* markups drawn from two corners; their handles are the four corners */
 const DMK_BOX=new Set(['rect','ell','cloud']);
+/* markups that take a new point in the middle of a part (a line becomes a multi-line) */
+const DMK_MID=new Set(['line','poly','len','area','space']);
+/* take a point off a selected markup (keeping at least 2, or 3 for an area or room) */
+function dmkPtOff(k,h){const L=dmkPage();const s=L[k];if(!s||!DMK_MID.has(s.t)||dmkRo())return false;const n=s.p.length/2;const min=s.t==='area'||s.t==='space'?3:2;if(n<=min)return false;
+  dmkUndoPush();s.p.splice(2*h,2);dmkSave();dmkDraw();dmkSide();return true}
 /* how see-through a markup is: opacity 1 (solid) down to 0.1 */
 const dmkOp=s=>s&&s.t!=='hl'&&s.op!=null&&+s.op>0&&+s.op<1?Math.max(0.1,+s.op):1;
 /* the round handles on a selected markup (page points) */
@@ -13895,7 +13944,10 @@ function dmkSvgShape(s,i,ppm,sel){const G=dmkGeo(s,ppm);const c=/^#[0-9a-f]{6}$/
     if(L.plain){const wd=Math.max(...lines.map(t=>t.length))*fs*0.56+6;out+=`<rect class="dmk-hit" x="${L.x-3}" y="${L.y-3}" width="${wd}" height="${lines.length*fs*1.2+6}" fill="transparent"/>`}}
   if(op<1)out+='</g>';
   if(sel){const B=dmkBox(s,G);if(B)out+=`<rect class="dmk-selbox" x="${B[0]-5}" y="${B[1]-5}" width="${B[2]-B[0]+10}" height="${B[3]-B[1]+10}"/>`;
-    if(DMK&&DMK.tool==='sel'&&!dmkRo()){const r=(dmkCompact()?11:6)/DMK.z;out+=dmkHandles(s).map(([x,y],h)=>`<circle class="dmk-hd" data-hi="${h}" cx="${(+x).toFixed(1)}" cy="${(+y).toFixed(1)}" r="${r.toFixed(2)}"/>`).join('')}}
+    if(DMK&&DMK.tool==='sel'&&!dmkRo()){const r=(dmkCompact()?11:6)/DMK.z;const H=dmkHandles(s);
+      if(DMK_MID.has(s.t)&&H.length>=2){const cl=s.t==='area'||s.t==='space';const n=cl?H.length:H.length-1;for(let i=0;i<n;i++){const a=H[i],b=H[(i+1)%H.length];if(Math.hypot(b[0]-a[0],b[1]-a[1])*DMK.z<(dmkCompact()?44:22))continue;
+        out+=`<circle class="dmk-hd dmk-hm" data-mi="${i}" cx="${((a[0]+b[0])/2).toFixed(1)}" cy="${((a[1]+b[1])/2).toFixed(1)}" r="${(r*0.85).toFixed(2)}"><title>Drag to add a point here</title></circle>`}}
+      out+=H.map(([x,y],h)=>`<circle class="dmk-hd" data-hi="${h}" cx="${(+x).toFixed(1)}" cy="${(+y).toFixed(1)}" r="${r.toFixed(2)}"><title>Drag to move this point${DMK_MID.has(s.t)?'. Double-click (or press and hold) to take it off':''}</title></circle>`).join('')}}
   return out+'</g>'}
 function dmkBox(s,G){G=G||dmkGeo(s,0);const X=[],Y=[];for(const L of G.lines)for(let k=0;k<L.p.length;k+=2){X.push(L.p[k]);Y.push(L.p[k+1])}for(const o of G.dots){X.push(o.x);Y.push(o.y)}
   for(const L of G.labels){const fs=L.fs||12;const lines=String(L.txt).split('\n');X.push(L.x,L.x+Math.max(...lines.map(t=>t.length))*fs*0.56);Y.push(L.y-fs,L.y+lines.length*fs*1.2)}
@@ -13979,7 +14031,8 @@ function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!
   const pages=DMK.np>1?`<span class="dmk-grp dmk-pages"><button type="button" class="btn ghost" data-dmk="pg" data-v="-1"${DMK.n<=1?' disabled':''} aria-label="Previous page">‹</button><span class="hint">${cmp?`${DMK.n}/${DMK.np}`:`Page ${DMK.n} of ${DMK.np}`}</span><button type="button" class="btn ghost" data-dmk="pg" data-v="1"${DMK.n>=DMK.np?' disabled':''} aria-label="Next page">›</button></span>`:'';
   const zoom=`<span class="dmk-grp dmk-zoom"><button type="button" class="btn ghost" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><span class="hint dmk-zv">${Math.round(DMK.z*100)}%</span><button type="button" class="btn ghost" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="btn ghost" data-dmk="fit">Fit</button></span>`;
   const DR=DMK.draft;const mp=!ro&&DR&&DMK_PTS.has(DR.t)&&!DR.rect;
-  const ctx=`${mp?`<span class="dmk-grp dmk-mpbox"><span class="hint">${cmp?'Tap':'Click'} each point${cmp?'':', double-click to end'}</span><button type="button" class="btn primary" data-dmk="mpfin">✓ Finish</button><button type="button" class="btn ghost" data-dmk="mpback" title="Take off the last point">Undo point</button><button type="button" class="btn ghost" data-dmk="mpx">Cancel</button></span>`:''}${!ro&&DMK.tool==='count'?dmkCountBox():''}${!ro&&DMK.tool==='space'?`<span class="dmk-grp hint dmk-sptip">Click each corner and double-click to finish, or drag a rectangle. Then name it ${sh?'in ☰':'on the right'}.</span>`:''}${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}`;
+  const selK=DMK.sel>=0?dmkPage()[DMK.sel]:null;const lastS=DMK.lastId&&!DR&&DMK.tool!=='sel'&&!ro?dmkPage().find(x=>x.id===DMK.lastId&&x.t!=='count'&&x.t!=='space'):null;
+  const ctx=`${!ro&&selK&&!DR&&(selK.t==='poly'||selK.t==='len'||selK.t==='line')&&DMK.tool==='sel'?`<button type="button" class="btn ghost" data-dmk="cont" title="Add more points from its end">+ Carry on the line</button>`:''}${lastS?`<button type="button" class="btn ghost" data-dmk="editlast" title="Pick Select with the markup you just drew, to change it">↖ Change it</button>`:''}${mp?`<span class="dmk-grp dmk-mpbox"><span class="hint">${DMK.tool!==DR.t?`Moving round the drawing: pick ${DR.t==='poly'?'Multi-line':DR.t==='len'?'Measure length':DR.t==='area'?'Measure area':'Room'} again to carry on`:`${cmp?'Tap':'Click'} each point${cmp?', drag to move round':', double-click to end'}`}</span><button type="button" class="btn primary" data-dmk="mpfin">✓ Finish</button><button type="button" class="btn ghost" data-dmk="mpback" title="Take off the last point">Undo point</button><button type="button" class="btn ghost" data-dmk="mpx">Cancel</button></span>`:''}${!ro&&DMK.tool==='count'?dmkCountBox():''}${!ro&&DMK.tool==='space'?`<span class="dmk-grp hint dmk-sptip">Click each corner and double-click to finish, or drag a rectangle. Then name it ${sh?'in ☰':'on the right'}.</span>`:''}${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}`;
   const opts=ro?'<span class="hint">View only</span>':`<span class="dmk-grp" role="group" aria-label="Colour">${cols}${HLO?`<select class="f dmk-w dmk-hlw" data-dmk="w" aria-label="Highlighter width">${DMK_HLW.map(([v,n])=>`<option value="${v}"${hw===v?' selected':''}>${n}</option>`).join('')}${DMK_HLW.some(x=>x[0]===hw)?'':`<option value="${hw}" selected>${hw} pt</option>`}</select>`:`<select class="f dmk-w" data-dmk="w" aria-label="Line thickness" title="Thickness${selS?' of the selected markup':''}">${(()=>{const cw=selS&&selS.t!=='hl'?(+selS.w||2):+DMK.w;const W=[1,2,3,5,8,12,16];return W.map(v=>`<option value="${v}"${cw===v?' selected':''}>${v} pt</option>`).join('')+(W.includes(cw)?'':`<option value="${cw}" selected>${cw} pt</option>`)})()}</select>`}${HLO?'':(()=>{const co=selS?dmkOp(selS):DMK.op||1;const T=Math.round((1-co)*10)*10;return `<select class="f dmk-op" data-dmk="op" aria-label="Transparency" title="Transparency${selS?' of the selected markup':''}: how much of the drawing shows through it">${[0,10,20,30,40,50,60,70,80,90].map(v=>`<option value="${v}"${T===v?' selected':''}>${v?v+'% see-through':'Solid'}</option>`).join('')}</select>`})()}</span>
     <span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="undo"${DMK.undo.length?'':' disabled'} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="btn ghost" data-dmk="redo"${DMK.redo.length?'':' disabled'} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="btn ghost" data-dmk="del"${DMK.sel>=0?'':' disabled'} title="Delete the selected markup (Delete key)" aria-label="Delete selected">🗑</button></span>`;
   const scale=`<span class="dmk-grp dmk-scale"><span class="hint">Scale</span>${ro?`<b>${esc(scaleTxt)}</b>`:`<span class="hint">1:</span><input class="f num" id="dmk_ratio" data-dmk="ratio" inputmode="decimal" value="${esc(S0.how==='ratio'&&S0.r?String(S0.r):'')}" placeholder="${ppm&&S0.how!=='ratio'?'cal.':'100'}" aria-label="Drawing scale 1 to" style="width:64px">`}${ppm?'':'<span class="hint dmk-warn">set it to measure</span>'}</span>`;
@@ -14041,7 +14094,7 @@ function dmkSide(){if(!DMK)return;const el=document.getElementById('dmk_side');i
     <p class="hint dmk-foot">${all} markup${all===1?'':'s'} on this drawing, seen by everyone on the job.${d.by?` Last change by ${esc(d.by)}${d.at?', '+esc(new Date(d.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}.`:''}${CR?` <b class="neg">Made on Rev ${esc(CR.from)}; this is Rev ${esc(CR.to)}.</b>`:ck?` Carried over from Rev ${esc(ck.from)}${ck.by?`, checked by ${esc(ck.by)}`:''}.`:''}</p>`);focusRestore(FS);
   if(DMK.spFocus){const id=DMK.spFocus;DMK.spFocus=null;setTimeout(()=>{const f=DMK&&DMK.el.querySelector(`[data-dmksp="name"][data-v="${CSS.escape(id)}"]`);if(f){f.focus();f.select()}},80)}}
 function dmkPt(e){const svg=document.getElementById('dmk_svg');const R=svg.getBoundingClientRect();return [(e.clientX-R.left)/DMK.z,(e.clientY-R.top)/DMK.z]}
-function dmkAdd(s){const me=window.__me||{};if(s.op==null&&DMK.op>0&&DMK.op<1&&s.t!=='hl'&&s.t!=='space'&&s.t!=='cal')s.op=DMK.op;s.by=me.name||me.email||'';s.at=Date.now();s.id=uid('k');if(s.t==='space'){delete s.ly;if(dmkHidden(DMK.id,DMK_SPK))dmkSetHidden(DMK.id,DMK_SPK,false)}else{if(s.ly==null)s.ly=dmkActLy();if(dmkHidden(DMK.id,s.ly))dmkSetHidden(DMK.id,s.ly,false)}dmkUndoPush();dmkPage().push(s);dmkSave()}
+function dmkAdd(s){const me=window.__me||{};if(s.op==null&&DMK.op>0&&DMK.op<1&&s.t!=='hl'&&s.t!=='space'&&s.t!=='cal')s.op=DMK.op;s.by=me.name||me.email||'';s.at=Date.now();s.id=uid('k');DMK.lastId=s.id;if(s.t==='space'){delete s.ly;if(dmkHidden(DMK.id,DMK_SPK))dmkSetHidden(DMK.id,DMK_SPK,false)}else{if(s.ly==null)s.ly=dmkActLy();if(dmkHidden(DMK.id,s.ly))dmkSetHidden(DMK.id,s.ly,false)}dmkUndoPush();dmkPage().push(s);dmkSave()}
 function dmkSpAdd(s){const L=dmkPage();const n=dmkSpaces(L).length;const sp={t:'space',p:s.p.slice(),lab:dmkSpNew(L),c:DMK_SPCOL[n%DMK_SPCOL.length],w:2};dmkAdd(sp);DMK.spFocus=sp.id}
 function dmkCountAdd(x,y){if(!DMK||dmkRo())return;if(!String(DMK.cl||'').trim()){const o=dmkClFind(dmkClLast());if(o){DMK.cl=o.name;DMK.sym=o.sym;DMK.col=o.c}else DMK.cl=dmkClNew()}const s=dmkClOnPage();
   if(!s){const o=dmkClFind(DMK.cl);dmkAdd({t:'count',p:[x,y],c:o?o.c:DMK.col,w:DMK.w,lab:String(DMK.cl).trim(),sym:o?o.sym:DMK.sym,...(o?{ly:o.ly}:{})})}
@@ -14052,7 +14105,8 @@ function dmkMarkOff(k,pi,say){if(!DMK||dmkRo())return;const L=dmkPage();const s=
 function dmkFinish(){if(!DMK||!DMK.draft)return;const s=DMK.draft;DMK.draft=null;const p=s.p;
   /* the last point follows the mouse until it's clicked: drop it, and the repeats a double click leaves */
   if(DMK_PTS.has(s.t)&&!s.rect){p.splice(-2,2);const tol=4/DMK.z;while(p.length>=4&&Math.hypot(p[p.length-2]-p[p.length-4],p[p.length-1]-p[p.length-3])<tol)p.splice(-2,2)}
-  if(s.t==='space'){if(p.length>=6&&dmkArea(p)*DMK.z*DMK.z>=60)dmkSpAdd(s)}
+  if(s.cont){const L=dmkPage();const k=L.findIndex(x=>x.id===DMK.contId);DMK.contId='';if(k>=0&&p.length>=4&&p.length>L[k].p.length){dmkUndoPush();L[k].p=p;if(L[k].t==='line')L[k].t='poly';dmkSave();DMK.tool='sel';DMK.sel=k}}
+  else if(s.t==='space'){if(p.length>=6&&dmkArea(p)*DMK.z*DMK.z>=60)dmkSpAdd(s)}
   else if(((s.t==='len'||s.t==='poly')&&p.length>=4)||(s.t==='area'&&p.length>=6))dmkAdd(s);DMK.tip='';dmkDraw();dmkSide();dmkBar()}
 function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const sc=el.querySelector('#dmk_scroll');let drag=null,space=false,lpT=0;
   sc.addEventListener('scroll',()=>{if(!DMK)return;clearTimeout(DMK.st);DMK.st=setTimeout(()=>dmkDetail(),160)},{passive:true});
@@ -14060,7 +14114,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(a==='close'){dmkClose();return}
     if(a==='panel'){DMK.panel=!DMK.panel;dmkBar();if(DMK.panel)dmkSide();return}
     if(a==='more'){DMK.more=!DMK.more;dmkBar();if(DMK.more)setTimeout(()=>{const i=document.getElementById('dmk_ratio');if(i)i.focus()},30);return}
-    if(a==='tool'){dmkFinish();DMK.tool=v;DMK.sel=-1;DMK.cnt=null;if(v!=='cal')DMK.cal=null;if(v==='count'&&!dmkRo()&&!String(DMK.cl||'').trim()){const o=dmkClFind(dmkClLast());if(o){DMK.cl=o.name;DMK.sym=o.sym;DMK.col=o.c}}
+    if(a==='tool'){const D0=DMK.draft;if(!(D0&&DMK_PTS.has(D0.t)&&!D0.rect&&(v==='pan'||v===D0.t)))dmkFinish();DMK.tool=v;DMK.sel=-1;DMK.cnt=null;if(v!=='cal')DMK.cal=null;if(v==='count'&&!dmkRo()&&!String(DMK.cl||'').trim()){const o=dmkClFind(dmkClLast());if(o){DMK.cl=o.name;DMK.sym=o.sym;DMK.col=o.c}}
       if(v==='count'&&!dmkRo()&&dmkCompact()){clearTimeout(DMK.tipT);DMK.msg=(DMK.cl?'Counting '+DMK.cl+': t':'T')+'ap to add a mark, hold a mark to take it off, drag to move round the drawing.';DMK.tipT=setTimeout(()=>{if(DMK&&/^(Counting|Tap to add)/.test(DMK.msg)){DMK.msg='';dmkBar()}},6000)}
       dmkDraw();dmkBar();dmkSide();return}
     if(a==='col'&&dmkHlOn()){dmkHlSet({c:v});if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s&&s.t==='hl'){dmkUndoPush();s.c=v;dmkSave();dmkDraw();dmkSide()}}dmkBar();return}
@@ -14088,7 +14142,10 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(a==='calx'){DMK.cal=null;dmkBar();return}
     if(a==='mpfin'){const D=DMK.draft;if(D&&DMK_PTS.has(D.t))dmkFinish();return}
     if(a==='mpback'){const D=DMK.draft;if(!D||!DMK_PTS.has(D.t))return;if(D.p.length>4){D.p.splice(-4,2)}else DMK.draft=null;dmkDraw();dmkBar();return}
-    if(a==='mpx'){DMK.draft=null;dmkDraw();dmkBar();return}
+    if(a==='mpx'){DMK.draft=null;DMK.contId='';dmkDraw();dmkBar();return}
+    if(a==='cont'){const s=dmkPage()[DMK.sel];if(!s||dmkRo()||!(s.t==='poly'||s.t==='len'||s.t==='line'))return;const t=s.t==='line'?'poly':s.t;const n=s.p.length;
+      DMK.tool=t;DMK.draft={t,c:s.c,w:s.w,...(s.op!=null?{op:s.op}:{}),p:[...s.p,s.p[n-2],s.p[n-1]],cont:1};DMK.contId=s.id||'';DMK.sel=-1;DMK.lastDown=null;dmkDraw();dmkBar();dmkSide();return}
+    if(a==='editlast'){const k=dmkPage().findIndex(x=>x.id===DMK.lastId);if(k<0)return;dmkFinish();DMK.tool='sel';DMK.sel=k;dmkDraw();dmkBar();dmkSide();return}
     if(a==='calok'){dmkCalSet();return}
     if(a==='pdf'){dmkPdf();return}});
   el.addEventListener('change',e=>{const t=e.target;if(t.dataset.dmk==='w'&&dmkHlOn()){const w=+t.value||14;if(DMK_HLW.some(x=>x[0]===w))dmkHlSet({w});if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s&&s.t==='hl'){dmkUndoPush();s.w=w;dmkSave();dmkDraw()}}dmkBar();return}
@@ -14120,10 +14177,26 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
   const tEnd=e=>{if(!TCH.has(e.pointerId))return;TCH.delete(e.pointerId);if(pin){e.stopImmediatePropagation();if(TCH.size<2){pin=null;drag=null}}if(!TCH.size)t0=null};
   svg.addEventListener('pointerup',tEnd);svg.addEventListener('pointercancel',tEnd);
   const mq=()=>{if(DMK&&!DMK.closed){dmkBar();dmkSide();if(DMK.vp)dmkZoom(DMK.z)}};for(const m of [DMK_MQC,DMK_MQS])if(m&&m.addEventListener)m.addEventListener('change',mq);DMK.mq=mq;
-  svg.addEventListener('pointerdown',e=>{if(!DMK||!DMK.vp||e.button>0)return;const [x,y]=dmkPt(e);const T=space?'pan':DMK.tool;const ro=dmkRo();
-    if(T==='pan'||(ro&&T!=='sel')){drag={pan:1,sx:e.clientX,sy:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};svg.setPointerCapture(e.pointerId);return}
+  const panStart=e=>{drag={pan:1,sx:e.clientX,sy:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};svg.setPointerCapture(e.pointerId);svg.classList.add('dmk-panning')};
+  svg.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+  /* a tap on a point for Multi-line, length and area (a finger), or a click (the mouse) */
+  const ptAdd=(T,x,y,shift,cx,cy,tch)=>{const now=performance.now(),L0=DMK.lastDown;const dbl=!!L0&&now-L0.t<450&&Math.hypot(cx-L0.x,cy-L0.y)<(tch?24:6);DMK.lastDown={t:now,x:cx,y:cy};
+      if(DMK.draft&&DMK.draft.t===T&&dbl){DMK.draft.p.push(x,y);DMK.lastDown=null;dmkFinish();return}
+      const fresh=!DMK.draft||DMK.draft.t!==T;if(fresh){DMK.contId='';DMK.draft={t:T,p:[x,y,x,y],c:T==='space'?DMK_SPCOL[dmkSpaces(dmkPage()).length%DMK_SPCOL.length]:DMK.col,w:T==='space'?2:DMK.w};if(T==='poly'&&DMK.op>0&&DMK.op<1)DMK.draft.op=DMK.op}
+      /* the point goes where it's clicked or tapped (a finger has no mouse for the last point to follow) */
+      else{const P=DMK.draft.p;let X=x,Y=y;if(shift&&(T==='poly'||T==='len')&&P.length>=4){const ox=P[P.length-4],oy=P[P.length-3];if(Math.abs(X-ox)>Math.abs(Y-oy))Y=oy;else X=ox}P[P.length-2]=X;P[P.length-1]=Y;P.push(X,Y)}
+      dmkDraw();if(fresh)dmkBar()};
+  svg.addEventListener('pointerdown',e=>{if(!DMK||!DMK.vp)return;if(e.button===1&&e.pointerType==='mouse'){e.preventDefault();panStart(e);return}if(e.button>0)return;const [x,y]=dmkPt(e);const T=space?'pan':DMK.tool;const ro=dmkRo();
+    if(T==='pan'||(ro&&T!=='sel')){panStart(e);return}
     if(T==='sel'){const g=e.target.closest&&e.target.closest('.dmk-s');const k=g?+g.dataset.k:-1;const tch=e.pointerType==='touch';
-      const hd=e.target.closest&&e.target.closest('.dmk-hd');if(hd&&k>=0&&k===DMK.sel&&!ro){drag={vtx:1,k,hi:+hd.dataset.hi,x0:x,y0:y,pushed:false,tch};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+      const hd=e.target.closest&&e.target.closest('.dmk-hd');if(hd&&k>=0&&k===DMK.sel&&!ro){const mi=hd.dataset.mi;
+        /* a double click on a point takes it off (found here: the browser's own double click doesn't come once the press is held) */
+        if(mi==null&&!tch){const now=performance.now(),H0=DMK.hdDown;DMK.hdDown={t:now,k,h:+hd.dataset.hi,x:e.clientX,y:e.clientY};if(H0&&H0.k===k&&H0.h===+hd.dataset.hi&&now-H0.t<450&&Math.hypot(e.clientX-H0.x,e.clientY-H0.y)<6){DMK.hdDown=null;e.preventDefault();dmkPtOff(k,H0.h);return}}
+        const D=drag={vtx:1,k,hi:mi!=null?+mi+1:+hd.dataset.hi,ins:mi!=null,x0:x,y0:y,pushed:false,tch};svg.setPointerCapture(e.pointerId);e.preventDefault();
+        /* press and hold a point (a finger) to take it off */
+        clearTimeout(lpT);if(tch&&mi==null)lpT=setTimeout(()=>{if(drag!==D||D.pushed||TCH.size>1)return;drag=null;dmkPtOff(k,D.hi)},600);return}
+      /* the mouse on an empty part of the drawing: moves round it */
+      if(!tch&&k<0){if(DMK.sel!==-1){DMK.sel=-1;dmkDraw();dmkBar();dmkSide()}panStart(e);return}
       /* a finger selects with a tap, then moves what's selected; dragging anywhere else moves round the drawing (so a finger going past
          doesn't pull a count's marks about) */
       if(tch&&(k<0||k!==DMK.sel||ro)){drag={pan:1,sx:e.clientX,sy:e.clientY,l:sc.scrollLeft,t:sc.scrollTop,tap:{sel:k}};svg.setPointerCapture(e.pointerId);return}
@@ -14136,16 +14209,15 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
         clearTimeout(lpT);if(g&&!g.classList.contains('draft')){const k=+g.dataset.k,pi=+c.dataset.pi;lpT=setTimeout(()=>{if(drag!==D||D.moved||TCH.size>1)return;D.tap=null;dmkMarkOff(k,pi,true)},550)}return}
       dmkCountAdd(x,y);return}
     if(DMK_PTS.has(T)){/* a double click finishes (found here: the shapes under the mouse are redrawn between the clicks, so the browser's own double click doesn't always come) */
-      const now=performance.now(),L0=DMK.lastDown;const dbl=!!L0&&now-L0.t<450&&Math.hypot(e.clientX-L0.x,e.clientY-L0.y)<6;DMK.lastDown={t:now,x:e.clientX,y:e.clientY};
-      if(DMK.draft&&DMK.draft.t===T&&dbl){DMK.draft.p.push(x,y);DMK.lastDown=null;dmkFinish();return}
-      const fresh=!DMK.draft||DMK.draft.t!==T;if(fresh){DMK.draft={t:T,p:[x,y,x,y],c:T==='space'?DMK_SPCOL[dmkSpaces(dmkPage()).length%DMK_SPCOL.length]:DMK.col,w:T==='space'?2:DMK.w};if(T==='poly'&&DMK.op>0&&DMK.op<1)DMK.draft.op=DMK.op}
-      /* the point goes where it's clicked or tapped (a finger has no mouse for the last point to follow) */
-      else{const P=DMK.draft.p;let X=x,Y=y;if(e.shiftKey&&(T==='poly'||T==='len')&&P.length>=4){const ox=P[P.length-4],oy=P[P.length-3];if(Math.abs(X-ox)>Math.abs(Y-oy))Y=oy;else X=ox}P[P.length-2]=X;P[P.length-1]=Y;P.push(X,Y)}
-      if(T==='space'&&fresh){drag={sp:1,sx:e.clientX,sy:e.clientY,x,y};svg.setPointerCapture(e.pointerId)}dmkDraw();if(fresh)dmkBar();return}
+      /* a finger: a tap adds a point, a drag moves round the drawing */
+      if(e.pointerType==='touch'&&T!=='space'){panStart(e);drag.tap={pt:T,x,y,sh:e.shiftKey,cx:e.clientX,cy:e.clientY};return}
+      const fresh=!DMK.draft||DMK.draft.t!==T;ptAdd(T,x,y,e.shiftKey,e.clientX,e.clientY,false);
+      if(T==='space'&&fresh&&DMK.draft){drag={sp:1,sx:e.clientX,sy:e.clientY,x,y};svg.setPointerCapture(e.pointerId)}return}
     DMK.draft={t:T,p:T==='pen'||T==='hl'?[x,y]:[x,y,x,y],c:T==='hl'?dmkHl().c:DMK.col,w:T==='hl'?dmkHl().w:DMK.w};if(T==='hl')DMK.draft.p0=[x,y];drag={draw:1};svg.setPointerCapture(e.pointerId);dmkDraw()});
-  svg.addEventListener('pointermove',e=>{if(!DMK||!DMK.vp)return;const [x,y]=dmkPt(e);
+  const mv=e=>{if(!DMK||!DMK.vp)return;const [x,y]=dmkPt(e);
     if(drag&&drag.pan){if(drag.tap&&!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8)return;drag.moved=true;clearTimeout(lpT)}sc.scrollLeft=drag.l-(e.clientX-drag.sx);sc.scrollTop=drag.t-(e.clientY-drag.sy);return}
     if(drag&&drag.vtx){const s=dmkPage()[drag.k];if(!s)return;if(!drag.pushed){if(Math.hypot(x-drag.x0,y-drag.y0)*DMK.z<(drag.tch?4:2))return;dmkUndoPush();drag.pushed=true}
+      if(drag.ins&&!drag.added){drag.added=1;s.p.splice(2*drag.hi,0,x,y);if(s.t==='line')s.t='poly'}clearTimeout(lpT);
       const p=s.p,h=drag.hi;let X=x,Y=y;
       if(DMK_BOX.has(s.t)){p[h===0||h===3?0:2]=X;p[h===0||h===1?1:3]=Y}
       else{/* Shift: straight across or up from the point before (or after, for the first point) */
@@ -14153,24 +14225,34 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
       dmkDraw();return}
     if(drag&&drag.move){const s=dmkPage()[drag.k];if(!s)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.pushed){if(Math.hypot(dx,dy)*DMK.z<(drag.tch?10:3))return;dmkUndoPush();drag.pushed=true}
       for(let i=0;i<s.p.length;i+=2){s.p[i]+=dx;s.p[i+1]+=dy}drag.x=x;drag.y=y;dmkDraw();return}
-    const D=DMK.draft;if(!D)return;
+    const D=DMK.draft;if(!D)return;if(DMK_PTS.has(D.t)&&!drag&&DMK.tool!==D.t)return;
     if(drag&&drag.sp&&D.t==='space'){if(D.rect||Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6){D.rect=1;D.p=[drag.x,drag.y,x,drag.y,x,y,drag.x,y];dmkDraw()}return}
     if(D.rect)return;
     if(DMK_PTS.has(D.t)){let X=x,Y=y;if(e.shiftKey&&(D.t==='poly'||D.t==='len')&&D.p.length>=4){const ox=D.p[D.p.length-4],oy=D.p[D.p.length-3];if(Math.abs(X-ox)>Math.abs(Y-oy))Y=oy;else X=ox}D.p[D.p.length-2]=X;D.p[D.p.length-1]=Y;dmkDraw();return}
     if(!drag||!drag.draw)return;
     if(D.t==='hl'&&e.shiftKey&&D.p0){D.p=[D.p0[0],D.p0[1],x,y]}else if(D.t==='pen'||D.t==='hl'){const n=D.p.length;if(Math.hypot(x-D.p[n-2],y-D.p[n-1])*DMK.z>=1.5)D.p.push(x,y)}else{D.p[2]=x;D.p[3]=y;
       if(e.shiftKey&&(D.t==='line'||D.t==='arrow'||D.t==='cal')){const dx=x-D.p[0],dy=y-D.p[1];if(Math.abs(dx)>Math.abs(dy))D.p[3]=D.p[1];else D.p[2]=D.p[0]}}
-    dmkDraw()});
-  const up=e=>{if(!DMK)return;if(drag&&drag.vtx){if(drag.pushed)dmkSave();drag=null;dmkSide();return}if(drag&&drag.sp){drag=null;const D=DMK.draft;if(D&&D.rect){DMK.lastDown=null;dmkFinish()}return}if(drag&&drag.move){if(drag.pushed)dmkSave();drag=null;dmkSide();return}if(drag&&drag.pan){const D=drag;drag=null;clearTimeout(lpT);
-      if(D.tap&&!D.moved){if(D.tap.cnt)dmkCountAdd(D.tap.x,D.tap.y);else if('sel' in D.tap&&DMK.sel!==D.tap.sel){DMK.sel=D.tap.sel;dmkDraw();dmkBar();dmkSide()}}return}
+    dmkDraw()};
+  /* near the edge while drawing, dragging a handle or moving a markup: the drawing moves along */
+  let edgeT=0,edgeE=null;const EM=36;
+  const edgeV=()=>{if(!edgeE)return [0,0];const R=sc.getBoundingClientRect();const f=d=>Math.max(0,Math.min(1,(EM-d)/EM));const ex=edgeE.clientX,ey=edgeE.clientY;
+    return [ex<R.left+EM?-f(ex-R.left):ex>R.right-EM?f(R.right-ex):0,ey<R.top+EM?-f(ey-R.top):ey>R.bottom-EM?f(R.bottom-ey):0]};
+  const edgeOn=()=>!!drag&&!!(drag.draw||drag.vtx||drag.move||drag.sp);
+  const edge=e=>{edgeE=e;if(edgeT||!edgeOn())return;const [vx,vy]=edgeV();if(!vx&&!vy)return;
+    const step=()=>{edgeT=0;if(!DMK||!edgeOn()||!edgeE)return;const [vx,vy]=edgeV();if(!vx&&!vy)return;const l0=sc.scrollLeft,t0=sc.scrollTop;sc.scrollLeft+=vx*16;sc.scrollTop+=vy*16;
+      if(sc.scrollLeft===l0&&sc.scrollTop===t0)return;mv(edgeE);edgeT=requestAnimationFrame(step)};edgeT=requestAnimationFrame(step)};
+  svg.addEventListener('pointermove',e=>{mv(e);edge(e)});
+  const up=e=>{if(!DMK)return;svg.classList.remove('dmk-panning');if(edgeT){cancelAnimationFrame(edgeT);edgeT=0}edgeE=null;if(drag&&drag.vtx){clearTimeout(lpT);if(drag.pushed)dmkSave();drag=null;dmkSide();return}if(drag&&drag.sp){drag=null;const D=DMK.draft;if(D&&D.rect){DMK.lastDown=null;dmkFinish()}return}if(drag&&drag.move){if(drag.pushed)dmkSave();drag=null;dmkSide();return}if(drag&&drag.pan){const D=drag;drag=null;clearTimeout(lpT);
+      if(D.tap&&!D.moved){if(D.tap.pt){if(DMK.tool===D.tap.pt&&!dmkRo())ptAdd(D.tap.pt,D.tap.x,D.tap.y,D.tap.sh,D.tap.cx,D.tap.cy,true)}else if(D.tap.cnt)dmkCountAdd(D.tap.x,D.tap.y);else if('sel' in D.tap&&DMK.sel!==D.tap.sel){DMK.sel=D.tap.sel;dmkDraw();dmkBar();dmkSide()}}return}
     if(drag&&drag.draw){drag=null;const D=DMK.draft;DMK.draft=null;if(!D)return;const B=dmkBox(D);const big=B&&Math.max(B[2]-B[0],B[3]-B[1])*DMK.z>=3;
       if(!big){dmkDraw();return}
       if(D.t==='cal'){DMK.cal={p:D.p.slice(0,4)};DMK.draft={...D};dmkDraw();dmkBar();return}
       delete D.p0;dmkAdd(D);dmkDraw();dmkSide();dmkBar()}};
-  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',()=>{drag=null;clearTimeout(lpT);if(DMK&&DMK.draft&&(!DMK_PTS.has(DMK.draft.t)||DMK.draft.rect)){DMK.draft=null;dmkDraw()}});
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',()=>{drag=null;clearTimeout(lpT);svg.classList.remove('dmk-panning');if(DMK&&DMK.draft&&(!DMK_PTS.has(DMK.draft.t)||DMK.draft.rect)){DMK.draft=null;dmkDraw()}});
   svg.addEventListener('contextmenu',e=>{if(!DMK||dmkRo())return;if(TCH.size){e.preventDefault();return}const c=e.target.closest&&e.target.closest('[data-pi]');if(!c)return;const g=c.closest('.dmk-s');if(!g||g.classList.contains('draft'))return;const k=+g.dataset.k;const L=dmkPage();const s=L[k];if(!s||s.t!=='count')return;
     e.preventDefault();const pi=+c.dataset.pi;dmkUndoPush();s.p.splice(pi*2,2);if(!s.p.length){L.splice(k,1);if(DMK.sel===k)DMK.sel=-1;else if(DMK.sel>k)DMK.sel--}dmkSave();dmkDraw();dmkSide();dmkBar()});
-  svg.addEventListener('dblclick',e=>{if(DMK&&DMK.draft&&DMK_PTS.has(DMK.draft.t)){e.preventDefault();dmkFinish()}});
+  svg.addEventListener('dblclick',e=>{if(!DMK)return;const hd=e.target.closest&&e.target.closest('.dmk-hd:not(.dmk-hm)');if(hd&&DMK.tool==='sel'&&DMK.sel>=0){e.preventDefault();dmkPtOff(DMK.sel,+hd.dataset.hi);return}
+    if(DMK.draft&&DMK_PTS.has(DMK.draft.t)){e.preventDefault();dmkFinish()}});
   sc.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const R=sc.getBoundingClientRect();dmkZoom(DMK.z*(e.deltaY<0?1.15:1/1.15),e.clientX-R.left,e.clientY-R.top)},{passive:false});
   DMK.key=e=>{if(!DMK)return;const tg=e.target;const typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT');
     if(e.key===' '&&!typing){space=e.type==='keydown';e.preventDefault();e.stopPropagation();return}if(e.type!=='keydown'||typing)return;
