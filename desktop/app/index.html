@@ -510,6 +510,7 @@ textarea.f{resize:vertical;min-height:84px}
 .toolbar select,.toolbar input{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)}
 .ms-meas-t td,.ms-meas-t th{font-size:13px;vertical-align:middle;padding:6px 8px}.ms-meas-t td{white-space:nowrap}.ms-meas-t th{white-space:normal;line-height:1.25}.ms-meas-t .ms-var{font-weight:600}.ms-meas-t td.ms-meas{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .sec-off{display:none!important}.sec-note{margin:4px 0 0}.sec-list{display:flex;flex-direction:column}.sec-tab{border-top:1px solid var(--line,#e5e5e5);padding:6px 0}.sec-tab:first-child{border-top:0}.sec-th{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:6px 2px;text-align:left;cursor:pointer;font:inherit;color:inherit}.sec-th .tog{width:16px}.sec-tab.open{padding-bottom:12px}
+.dmk-hlic{display:inline-block;width:8px;height:16px;border-radius:2px;transform:skewX(-14deg);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);vertical-align:middle}
 .cur{position:relative}
 .cur::before{content:"$";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--f-mono);font-size:12.5px;pointer-events:none}
 .proj.cur::before{content:none}
@@ -1280,6 +1281,7 @@ span.dmk-lyn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmk-compact .dmk-tb{min-width:40px;height:40px;font-size:17px}
 .dmk-compact .dmk-col{width:26px;height:26px}
 .dmk-bot .dmk-w{width:auto!important;flex:none;min-width:64px;max-width:80px}
+.dmk-bot .dmk-w.dmk-hlw{max-width:104px}
 .dmk-bot .dmk-grp{gap:4px}
 .dmk-compact .dmk-bot .btn.ghost{min-width:36px;min-height:36px;font-size:17px;padding:4px 6px}
 .dmk-compact .dmk-cnh{display:none}
@@ -13711,8 +13713,14 @@ function drFind(id){return drRows().find(r=>r.id===id)}
    collection dmk (one document per drawing: pages → shapes in page points; scale per page), so everyone on the job sees them, and
    "PDF with markups" prints them onto the PDF so it opens anywhere, offline included. Shapes are stored in pdf.js viewport units at
    scale 1 (points, y down from the top-left of the page as shown); the PDF export converts them back with the page's own viewport. */
-const DMK_TOOLS=[['sel','↖','Select: click a markup to change, move or delete it'],['pan','✋','Pan (or hold the space bar)'],['pen','✎','Pen'],['hl','▮','Highlighter'],['line','╱','Line'],['arrow','➚','Arrow'],['rect','▭','Rectangle'],['ell','◯','Ellipse'],['cloud','☁','Revision cloud'],['text','T','Text'],['len','📏','Measure length: click each point, double-click to finish'],['area','⬠','Measure area: click each corner, double-click to finish'],['space','▦','Space: outline a room or zone (click each corner and double-click, or drag a rectangle), then name it: counts, lengths and areas are totalled per space'],['count','#','Count: pick or name a count, then click each one (right-click a mark to take it off)'],['cal','⇔','Calibrate: draw along a known length, then type it']];
+const DMK_TOOLS=[['sel','↖','Select: click a markup to change, move or delete it'],['pan','✋','Pan (or hold the space bar)'],['pen','✎','Pen'],['hl','▮','Highlighter: drag over the drawing like a highlighter pen (hold Shift for a straight line)'],['line','╱','Line'],['arrow','➚','Arrow'],['rect','▭','Rectangle'],['ell','◯','Ellipse'],['cloud','☁','Revision cloud'],['text','T','Text'],['len','📏','Measure length: click each point, double-click to finish'],['area','⬠','Measure area: click each corner, double-click to finish'],['space','▦','Space: outline a room or zone (click each corner and double-click, or drag a rectangle), then name it: counts, lengths and areas are totalled per space'],['count','#','Count: pick or name a count, then click each one (right-click a mark to take it off)'],['cal','⇔','Calibrate: draw along a known length, then type it']];
 const DMK_COL=['#e03131','#1971c2','#2f9e44','#f08c00','#9c36b5','#111111'];
+/* the highlighter's own colours and widths (page points), remembered on this device */
+const DMK_HLCOL=['#ffd400','#69db7c','#f783ac','#74c0fc','#ffa94d'];const DMK_HLW=[[8,'Thin'],[14,'Medium'],[24,'Thick']];
+const dmkHl=()=>{if(!dmkHl.v){let v={};try{v=JSON.parse(localStorage.getItem('ox_dmk_hl')||'{}')||{}}catch(e){}dmkHl.v={c:DMK_HLCOL.includes(v.c)?v.c:DMK_HLCOL[0],w:DMK_HLW.some(x=>x[0]===+v.w)?+v.w:14}}return dmkHl.v};
+const dmkHlSet=o=>{Object.assign(dmkHl(),o);try{localStorage.setItem('ox_dmk_hl',JSON.stringify(dmkHl()))}catch(e){}};
+/* the highlighter options show while it's picked, or a highlight is selected */
+const dmkHlOn=()=>DMK&&(DMK.tool==='hl'||(DMK.sel>=0&&(dmkPage()[DMK.sel]||{}).t==='hl'));
 const DMK_MEAS=new Set(['len','area','count']);
 const DMK_SYM=[['o','●','Circle'],['s','■','Square'],['t','▲','Triangle'],['d','◆','Diamond']];
 const dmkSymCh=k=>(DMK_SYM.find(x=>x[0]===k)||DMK_SYM[0])[1];
@@ -13846,12 +13854,12 @@ function dmkGeo(s,ppm){const p=s.p||[];const G={lines:[],fill:null,dots:[],label
     G.labels.push({x:inside?tx:cx,y:inside?ty:cy,txt:dmkSpName(s)+(ppm?'\n'+dmkFmt(dmkArea(p)/ppm/ppm,'m²'):''),mid:!inside,fs:12})}}
   else if(s.t==='count'){for(let i=0;i<p.length;i+=2)G.dots.push({x:p[i],y:p[i+1],n:i/2+1,sym:s.sym||'o'});if(p.length)G.labels.push({x:p[0]+10,y:p[1]-10,txt:dmkCl(s)+': '+p.length/2})}
   return G}
-function dmkSvgShape(s,i,ppm,sel){const G=dmkGeo(s,ppm);const c=/^#[0-9a-f]{6}$/i.test(s.c||'')?s.c:'#e03131';const w=Math.max(0.5,Math.min(30,+s.w||2));const hl=s.t==='hl';
+function dmkSvgShape(s,i,ppm,sel){const G=dmkGeo(s,ppm);const c=/^#[0-9a-f]{6}$/i.test(s.c||'')?s.c:'#e03131';const w=Math.max(0.5,Math.min(s.t==='hl'?40:30,+s.w||2));const hl=s.t==='hl';
   const d=L=>{let o='';for(let k=0;k<L.p.length;k+=2)o+=(k?'L':'M')+(+L.p[k]).toFixed(1)+' '+(+L.p[k+1]).toFixed(1);return o+(L.closed?'Z':'')};
   const path=G.lines.map(d).join('');
   let out=`<g class="dmk-s${sel?' on':''}" data-k="${i}">`;
   const sp=!!G.space;
-  if(path)out+=`<path d="${path}" fill="${G.fill?c:'none'}" fill-opacity="${G.fill?(sp?0.08:0.15):0}" stroke="${c}" stroke-width="${sp?Math.max(w,2):hl?Math.max(w,10):w}" stroke-opacity="${hl?0.35:1}" stroke-linecap="round" stroke-linejoin="round"${sp?' stroke-dasharray="9 5" pointer-events="none"':''}/><path class="dmk-hit${sp?' edge':''}" d="${path}" fill="${!sp&&(G.fill||s.t==='rect'||s.t==='cloud'||s.t==='ell')?'transparent':'none'}" stroke="transparent" stroke-width="${Math.max(w,10)+8}"/>`;
+  if(path)out+=`<path d="${path}" fill="${G.fill?c:'none'}" fill-opacity="${G.fill?(sp?0.08:0.15):0}" stroke="${c}" stroke-width="${sp?Math.max(w,2):hl?Math.max(w,4):w}" stroke-opacity="${hl?0.45:1}" stroke-linecap="round" stroke-linejoin="round"${hl?' style="mix-blend-mode:multiply"':''}${sp?' stroke-dasharray="9 5" pointer-events="none"':''}/><path class="dmk-hit${sp?' edge':''}" d="${path}" fill="${!sp&&(G.fill||s.t==='rect'||s.t==='cloud'||s.t==='ell')?'transparent':'none'}" stroke="transparent" stroke-width="${Math.max(w,10)+8}"/>`;
   for(const o of G.dots){const P=dmkSymPts(o.sym,o.x,o.y);let sh;if(P){let dd='';for(let k=0;k<P.length;k+=2)dd+=(k?'L':'M')+P[k].toFixed(1)+' '+P[k+1].toFixed(1);sh=`<path d="${dd}Z" fill="${c}" fill-opacity=".85"/>`}else sh=`<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="7" fill="${c}" fill-opacity=".85"/>`;
     out+=`<g class="dmk-pt" data-pi="${o.n-1}">${sh}<text x="${o.x.toFixed(1)}" y="${(o.y+(o.sym==='t'?5:3.5)).toFixed(1)}" class="dmk-dn">${o.n}</text><circle class="dmk-hit" cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="10" fill="transparent"/></g>`}
   for(const L of G.labels){const fs=L.fs||12;const lines=String(L.txt).split('\n');out+=`<text x="${L.x.toFixed(1)}" y="${L.y.toFixed(1)}" font-size="${fs}" class="dmk-t${L.plain?' plain':''}${L.mid?' mid':''}" fill="${c}"${L.plain?' dominant-baseline="hanging"':''}>${lines.map((t,k)=>`<tspan x="${L.x.toFixed(1)}" dy="${k?fs*1.2:0}">${esc(t)}</tspan>`).join('')}</text>`;
@@ -13931,15 +13939,16 @@ function dmkBar(){if(!DMK)return;const b=document.getElementById('dmk_bar');if(!
   DMK.el.classList.toggle('dmk-compact',cmp);DMK.el.classList.toggle('dmk-sheet',sh);DMK.el.classList.toggle('dmk-panon',sh&&!!DMK.panel);
   const FS=focusSave(b);focusHold(FS);const FS2=bot?focusSave(bot):null;focusHold(FS2);
   const r=DMK.row;const ro=dmkRo();const ppm=dmkPpm();const sc=(dmkDocOf(DMK.id)||{}).scale||{};const S0=sc[String(DMK.n)]||{};
-  const tools=DMK_TOOLS.filter(([t])=>!ro||t==='pan'||t==='sel').map(([t,ic,tt])=>`<button type="button" class="dmk-tb${DMK.tool===t?' on':''}" data-dmk="tool" data-v="${t}" title="${esc(tt)}" aria-label="${esc(tt)}" aria-pressed="${DMK.tool===t}">${ic}</button>`).join('');
-  const cols=DMK_COL.map(c=>`<button type="button" class="dmk-col${DMK.col===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Colour" aria-label="Colour ${c}"></button>`).join('');
+  const tools=DMK_TOOLS.filter(([t])=>!ro||t==='pan'||t==='sel').map(([t,ic,tt])=>`<button type="button" class="dmk-tb${DMK.tool===t?' on':''}" data-dmk="tool" data-v="${t}" title="${esc(tt)}" aria-label="${esc(tt)}" aria-pressed="${DMK.tool===t}">${t==='hl'?`<span class="dmk-hlic" style="background:${dmkHl().c}"></span>`:ic}</button>`).join('');
+  const HLO=dmkHlOn();const HL=dmkHl();const selS=DMK.sel>=0?dmkPage()[DMK.sel]:null;const hc=selS&&selS.t==='hl'?selS.c:HL.c,hw=selS&&selS.t==='hl'?+selS.w:HL.w;
+  const cols=HLO?DMK_HLCOL.map(c=>`<button type="button" class="dmk-col dmk-hlc${hc===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Highlighter colour" aria-label="Highlighter colour ${c}"></button>`).join(''):DMK_COL.map(c=>`<button type="button" class="dmk-col${DMK.col===c?' on':''}" data-dmk="col" data-v="${c}" style="background:${c}" title="Colour" aria-label="Colour ${c}"></button>`).join('');
   const scaleTxt=ppm?(S0.how==='ratio'&&S0.r?'1:'+S0.r:'calibrated'):'not set';
   const close=cmp?'<button type="button" class="btn dmk-x1" data-dmk="close" aria-label="Close">✕</button>':'<button type="button" class="btn" data-dmk="close">✕ Close</button>';
   const name=`<b class="dmk-name" title="${esc(drName(r))}">${esc(r.no||'')}${r.rev?' · Rev '+esc(r.rev):''} <span class="hint">${esc(r.title||'')}</span></b>`;
   const pages=DMK.np>1?`<span class="dmk-grp dmk-pages"><button type="button" class="btn ghost" data-dmk="pg" data-v="-1"${DMK.n<=1?' disabled':''} aria-label="Previous page">‹</button><span class="hint">${cmp?`${DMK.n}/${DMK.np}`:`Page ${DMK.n} of ${DMK.np}`}</span><button type="button" class="btn ghost" data-dmk="pg" data-v="1"${DMK.n>=DMK.np?' disabled':''} aria-label="Next page">›</button></span>`:'';
   const zoom=`<span class="dmk-grp dmk-zoom"><button type="button" class="btn ghost" data-dmk="zoom" data-v="0.8" aria-label="Zoom out">−</button><span class="hint dmk-zv">${Math.round(DMK.z*100)}%</span><button type="button" class="btn ghost" data-dmk="zoom" data-v="1.25" aria-label="Zoom in">+</button><button type="button" class="btn ghost" data-dmk="fit">Fit</button></span>`;
   const ctx=`${!ro&&DMK.tool==='count'?dmkCountBox():''}${!ro&&DMK.tool==='space'?`<span class="dmk-grp hint dmk-sptip">Click each corner and double-click to finish, or drag a rectangle. Then name it ${sh?'in ☰':'on the right'}.</span>`:''}${DMK.cal?`<span class="dmk-grp dmk-calbox"><span class="hint">That line is</span><input class="f num" id="dmk_calm" inputmode="decimal" placeholder="e.g. 6.0" aria-label="Real length of the line in metres" style="width:70px"><span class="hint">m</span><button type="button" class="btn primary" data-dmk="calok">Set scale</button><button type="button" class="btn ghost" data-dmk="calx">Cancel</button></span>`:''}`;
-  const opts=ro?'<span class="hint">View only</span>':`<span class="dmk-grp" role="group" aria-label="Colour">${cols}<select class="f dmk-w" data-dmk="w" aria-label="Line width">${[1,2,3,5,8].map(v=>`<option value="${v}"${+DMK.w===v?' selected':''}>${v} pt</option>`).join('')}</select></span>
+  const opts=ro?'<span class="hint">View only</span>':`<span class="dmk-grp" role="group" aria-label="Colour">${cols}${HLO?`<select class="f dmk-w dmk-hlw" data-dmk="w" aria-label="Highlighter width">${DMK_HLW.map(([v,n])=>`<option value="${v}"${hw===v?' selected':''}>${n}</option>`).join('')}${DMK_HLW.some(x=>x[0]===hw)?'':`<option value="${hw}" selected>${hw} pt</option>`}</select>`:`<select class="f dmk-w" data-dmk="w" aria-label="Line width">${[1,2,3,5,8].map(v=>`<option value="${v}"${+DMK.w===v?' selected':''}>${v} pt</option>`).join('')}</select>`}</span>
     <span class="dmk-grp"><button type="button" class="btn ghost" data-dmk="undo"${DMK.undo.length?'':' disabled'} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button type="button" class="btn ghost" data-dmk="redo"${DMK.redo.length?'':' disabled'} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button type="button" class="btn ghost" data-dmk="del"${DMK.sel>=0?'':' disabled'} title="Delete the selected markup (Delete key)" aria-label="Delete selected">🗑</button></span>`;
   const scale=`<span class="dmk-grp dmk-scale"><span class="hint">Scale</span>${ro?`<b>${esc(scaleTxt)}</b>`:`<span class="hint">1:</span><input class="f num" id="dmk_ratio" data-dmk="ratio" inputmode="decimal" value="${esc(S0.how==='ratio'&&S0.r?String(S0.r):'')}" placeholder="${ppm&&S0.how!=='ratio'?'cal.':'100'}" aria-label="Drawing scale 1 to" style="width:64px">`}${ppm?'':'<span class="hint dmk-warn">set it to measure</span>'}</span>`;
   const panel=sh?`<button type="button" class="btn${DMK.panel?' on':''} dmk-panb" data-dmk="panel" aria-pressed="${!!DMK.panel}" title="Layers, spaces, counts and markups" aria-label="Layers, spaces, counts and markups">☰</button>`:'';
@@ -14022,7 +14031,8 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(a==='tool'){dmkFinish();DMK.tool=v;DMK.sel=-1;DMK.cnt=null;if(v!=='cal')DMK.cal=null;if(v==='count'&&!dmkRo()&&!String(DMK.cl||'').trim()){const o=dmkClFind(dmkClLast());if(o){DMK.cl=o.name;DMK.sym=o.sym;DMK.col=o.c}}
       if(v==='count'&&!dmkRo()&&dmkCompact()){clearTimeout(DMK.tipT);DMK.msg=(DMK.cl?'Counting '+DMK.cl+': t':'T')+'ap to add a mark, hold a mark to take it off, drag to move round the drawing.';DMK.tipT=setTimeout(()=>{if(DMK&&/^(Counting|Tap to add)/.test(DMK.msg)){DMK.msg='';dmkBar()}},6000)}
       dmkDraw();dmkBar();dmkSide();return}
-    if(a==='col'){DMK.col=v;if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s){dmkUndoPush();if(s.t==='count')for(const q of dmkClAll(dmkCl(s)))q.c=v;else s.c=v;dmkSave();dmkDraw();dmkSide()}}
+    if(a==='col'&&dmkHlOn()){dmkHlSet({c:v});if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s&&s.t==='hl'){dmkUndoPush();s.c=v;dmkSave();dmkDraw();dmkSide()}}dmkBar();return}
+      if(a==='col'){DMK.col=v;if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s){dmkUndoPush();if(s.t==='count')for(const q of dmkClAll(dmkCl(s)))q.c=v;else s.c=v;dmkSave();dmkDraw();dmkSide()}}
       else if(DMK.tool==='count'&&!dmkRo()){const A=dmkClAll(DMK.cl);if(A.length){dmkUndoPush();for(const q of A)q.c=v;dmkSave();dmkDraw();dmkSide()}}dmkBar();return}
     if(a==='sym'){if(dmkRo())return;DMK.sym=v;const A=dmkClAll(DMK.cl);if(A.length){dmkUndoPush();for(const q of A)q.sym=v;dmkSave();dmkDraw();dmkSide()}dmkBar();return}
     if(a==='clpick'){if(dmkRo())return;dmkFinish();if(dmkSheet())DMK.panel=false;const o=dmkClFind(v);DMK.tool='count';DMK.cl=o?o.name:v;if(o){DMK.sym=o.sym;DMK.col=o.c}DMK.sel=-1;dmkDraw();dmkBar();dmkSide();return}
@@ -14046,7 +14056,8 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(a==='calx'){DMK.cal=null;dmkBar();return}
     if(a==='calok'){dmkCalSet();return}
     if(a==='pdf'){dmkPdf();return}});
-  el.addEventListener('change',e=>{const t=e.target;if(t.dataset.dmk==='w'){DMK.w=+t.value||2;if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s){dmkUndoPush();s.w=DMK.w;dmkSave();dmkDraw()}}return}
+  el.addEventListener('change',e=>{const t=e.target;if(t.dataset.dmk==='w'&&dmkHlOn()){const w=+t.value||14;if(DMK_HLW.some(x=>x[0]===w))dmkHlSet({w});if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s&&s.t==='hl'){dmkUndoPush();s.w=w;dmkSave();dmkDraw()}}dmkBar();return}
+    if(t.dataset.dmk==='w'){DMK.w=+t.value||2;if(DMK.sel>=0&&!dmkRo()){const s=dmkPage()[DMK.sel];if(s){dmkUndoPush();s.w=DMK.w;dmkSave();dmkDraw()}}return}
     if(t.dataset.dmk==='ratio'){const R=num(t.value);const d=dmkEnsure(DMK.id);dmkUndoPush();if(R>0)d.scale[String(DMK.n)]={ppm:dmkRatioPpm(R),how:'ratio',r:R};else delete d.scale[String(DMK.n)];dmkSave();dmkDraw();dmkBar();dmkSide();return}
     if(t.id==='dmk_lab'){const s=dmkPage()[DMK.sel];if(s&&s.t==='count'&&!dmkRo()){if(dmkClRename(dmkCl(s),t.value)){dmkDraw();dmkBar();dmkSide()}else t.value=dmkCl(s)}return}
     if(t.id==='dmk_cln'){if(dmkRo())return;const v=t.value.trim().slice(0,40);if(!v){t.value=DMK.cl||'';return}const cur=String(DMK.cl||'').trim();if(cur&&dmkClAll(cur).length)dmkClRename(cur,v);else{const o=dmkClFind(v);DMK.cl=o?o.name:v;if(o){DMK.sym=o.sym;DMK.col=o.c}}dmkDraw();dmkBar();dmkSide();return}
@@ -14092,7 +14103,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
       if(DMK.draft&&DMK.draft.t===T&&dbl){DMK.draft.p.push(x,y);DMK.lastDown=null;dmkFinish();return}
       const fresh=!DMK.draft||DMK.draft.t!==T;if(fresh)DMK.draft={t:T,p:[x,y,x,y],c:T==='space'?DMK_SPCOL[dmkSpaces(dmkPage()).length%DMK_SPCOL.length]:DMK.col,w:T==='space'?2:DMK.w};else DMK.draft.p.push(x,y);
       if(T==='space'&&fresh){drag={sp:1,sx:e.clientX,sy:e.clientY,x,y};svg.setPointerCapture(e.pointerId)}dmkDraw();return}
-    DMK.draft={t:T,p:T==='pen'||T==='hl'?[x,y]:[x,y,x,y],c:DMK.col,w:T==='hl'?Math.max(DMK.w,10):DMK.w};drag={draw:1};svg.setPointerCapture(e.pointerId);dmkDraw()});
+    DMK.draft={t:T,p:T==='pen'||T==='hl'?[x,y]:[x,y,x,y],c:T==='hl'?dmkHl().c:DMK.col,w:T==='hl'?dmkHl().w:DMK.w};if(T==='hl')DMK.draft.p0=[x,y];drag={draw:1};svg.setPointerCapture(e.pointerId);dmkDraw()});
   svg.addEventListener('pointermove',e=>{if(!DMK||!DMK.vp)return;const [x,y]=dmkPt(e);
     if(drag&&drag.pan){if(drag.tap&&!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8)return;drag.moved=true;clearTimeout(lpT)}sc.scrollLeft=drag.l-(e.clientX-drag.sx);sc.scrollTop=drag.t-(e.clientY-drag.sy);return}
     if(drag&&drag.move){const s=dmkPage()[drag.k];if(!s)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.pushed){if(Math.hypot(dx,dy)*DMK.z<(drag.tch?10:3))return;dmkUndoPush();drag.pushed=true}
@@ -14102,7 +14113,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(D.rect)return;
     if(D.t==='len'||D.t==='area'||D.t==='space'){D.p[D.p.length-2]=x;D.p[D.p.length-1]=y;dmkDraw();return}
     if(!drag||!drag.draw)return;
-    if(D.t==='pen'||D.t==='hl'){const n=D.p.length;if(Math.hypot(x-D.p[n-2],y-D.p[n-1])*DMK.z>=1.5)D.p.push(x,y)}else{D.p[2]=x;D.p[3]=y;
+    if(D.t==='hl'&&e.shiftKey&&D.p0){D.p=[D.p0[0],D.p0[1],x,y]}else if(D.t==='pen'||D.t==='hl'){const n=D.p.length;if(Math.hypot(x-D.p[n-2],y-D.p[n-1])*DMK.z>=1.5)D.p.push(x,y)}else{D.p[2]=x;D.p[3]=y;
       if(e.shiftKey&&(D.t==='line'||D.t==='arrow'||D.t==='cal')){const dx=x-D.p[0],dy=y-D.p[1];if(Math.abs(dx)>Math.abs(dy))D.p[3]=D.p[1];else D.p[2]=D.p[0]}}
     dmkDraw()});
   const up=e=>{if(!DMK)return;if(drag&&drag.sp){drag=null;const D=DMK.draft;if(D&&D.rect){DMK.lastDown=null;dmkFinish()}return}if(drag&&drag.move){if(drag.pushed)dmkSave();drag=null;dmkSide();return}if(drag&&drag.pan){const D=drag;drag=null;clearTimeout(lpT);
@@ -14110,7 +14121,7 @@ function dmkWire(){const el=DMK.el;const svg=el.querySelector('#dmk_svg');const 
     if(drag&&drag.draw){drag=null;const D=DMK.draft;DMK.draft=null;if(!D)return;const B=dmkBox(D);const big=B&&Math.max(B[2]-B[0],B[3]-B[1])*DMK.z>=3;
       if(!big){dmkDraw();return}
       if(D.t==='cal'){DMK.cal={p:D.p.slice(0,4)};DMK.draft={...D};dmkDraw();dmkBar();return}
-      dmkAdd(D);dmkDraw();dmkSide();dmkBar()}};
+      delete D.p0;dmkAdd(D);dmkDraw();dmkSide();dmkBar()}};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',()=>{drag=null;clearTimeout(lpT);if(DMK&&DMK.draft&&(!['len','area','space'].includes(DMK.draft.t)||DMK.draft.rect)){DMK.draft=null;dmkDraw()}});
   svg.addEventListener('contextmenu',e=>{if(!DMK||dmkRo())return;if(TCH.size){e.preventDefault();return}const c=e.target.closest&&e.target.closest('[data-pi]');if(!c)return;const g=c.closest('.dmk-s');if(!g||g.classList.contains('draft'))return;const k=+g.dataset.k;const L=dmkPage();const s=L[k];if(!s||s.t!=='count')return;
     e.preventDefault();const pi=+c.dataset.pi;dmkUndoPush();s.p.splice(pi*2,2);if(!s.p.length){L.splice(k,1);if(DMK.sel===k)DMK.sel=-1;else if(DMK.sel>k)DMK.sel--}dmkSave();dmkDraw();dmkSide();dmkBar()});
@@ -14149,9 +14160,9 @@ async function dmkPdfBlob(id,blob,pdfjs){const d=dmkDocOf(id)||{};const vis=dmkV
   const safe=t=>String(t).replace(/[−–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/²/g,'2').replace(/[^\x20-\x7E\xA0-\xFF\n]/g,'?');
   for(const [k,L] of pages){const n=+k;if(!(n>=1&&n<=doc.getPageCount()))continue;const pg=doc.getPage(n-1);const page=await P.getPage(n);const vp=page.getViewport({scale:1});
     const T=(x,y)=>vp.convertToPdfPoint(x,y);const sc=d.scale&&d.scale[k];const ppm=sc&&num(sc.ppm)>0?num(sc.ppm):0;
-    for(const s of [...L.filter(q=>q&&q.t==='space'),...L.filter(q=>q&&q.t!=='space')]){if(!vis(s))continue;const G=dmkGeo(s,ppm);const col=hex(s.c);const hl=s.t==='hl';const w=Math.max(0.5,Math.min(30,+s.w||2));
+    for(const s of [...L.filter(q=>q&&q.t==='space'),...L.filter(q=>q&&q.t!=='space')]){if(!vis(s))continue;const G=dmkGeo(s,ppm);const col=hex(s.c);const hl=s.t==='hl';const w=Math.max(0.5,Math.min(hl?40:30,+s.w||2));
       for(const ln of G.lines){if(ln.p.length<4)continue;let path='';for(let i=0;i<ln.p.length;i+=2){const [X,Y]=T(ln.p[i],ln.p[i+1]);path+=(i?'L':'M')+X.toFixed(2)+' '+(-Y).toFixed(2)}if(ln.closed)path+='Z';
-        const o={x:0,y:0,borderColor:col,borderWidth:hl?Math.max(w,10):w,borderLineCap:LineCapStyle.Round,...(hl?{borderOpacity:0.35}:{})};if(G.fill&&ln.closed){o.color=col;o.opacity=G.space?0.08:0.15}if(G.space){o.borderDashArray=[9,5];o.borderWidth=Math.max(w,2)}pg.drawSvgPath(path,o)}
+        const o={x:0,y:0,borderColor:col,borderWidth:hl?Math.max(w,4):w,borderLineCap:LineCapStyle.Round,...(hl?{borderOpacity:0.45,blendMode:(window.PDFLib.BlendMode||{}).Multiply||'Multiply'}:{})};if(G.fill&&ln.closed){o.color=col;o.opacity=G.space?0.08:0.15}if(G.space){o.borderDashArray=[9,5];o.borderWidth=Math.max(w,2)}pg.drawSvgPath(path,o)}
       for(const o of G.dots){const [X,Y]=T(o.x,o.y);const SP=dmkSymPts(o.sym,o.x,o.y);
         if(SP){let path='';for(let i=0;i<SP.length;i+=2){const [a,b]=T(SP[i],SP[i+1]);path+=(i?'L':'M')+a.toFixed(2)+' '+(-b).toFixed(2)}pg.drawSvgPath(path+'Z',{x:0,y:0,color:col,opacity:0.85})}
         else pg.drawCircle({x:X,y:Y,size:7,color:col,opacity:0.85});
