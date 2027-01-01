@@ -516,6 +516,7 @@ textarea.f{resize:vertical;min-height:84px}
 .toolbar label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
 .toolbar select,.toolbar input{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)}
 .ms-meas-t td,.ms-meas-t th{font-size:13px;vertical-align:middle;padding:6px 8px}.ms-meas-t td{white-space:nowrap}.ms-meas-t th{white-space:normal;line-height:1.25}.ms-meas-t .ms-var{font-weight:600}.ms-meas-t td.ms-meas{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.sec-off{display:none!important}.sec-note{margin:4px 0 0}.sec-list{display:flex;flex-direction:column}.sec-tab{border-top:1px solid var(--line,#e5e5e5);padding:6px 0}.sec-tab:first-child{border-top:0}.sec-th{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:6px 2px;text-align:left;cursor:pointer;font:inherit;color:inherit}.sec-th .tog{width:16px}.sec-tab.open{padding-bottom:12px}
 .cur{position:relative}
 .cur::before{content:"$";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-family:var(--f-mono);font-size:12.5px;pointer-events:none}
 .proj.cur::before{content:none}
@@ -2091,8 +2092,53 @@ V.details=()=>{
   </div></div>
   <div class="panel"><h3>Contract summary</h3><div class="tw" style="border:0"><table><thead><tr><th>Item</th><th></th><th>Yes / No</th><th style="width:45%">Details</th></tr></thead><tbody>
     ${CS_ITEMS.map(([k,l,d])=>{const v=cs[k]||{};return `<tr><td>${esc(l)}</td><td class="hint">${esc(d)}</td><td><div class="yn"><button class="y" data-act="yn" data-k="${k}" data-v="yes" aria-pressed="${v.yn==='yes'}">Yes</button><button class="no" data-act="yn" data-k="${k}" data-v="no" aria-pressed="${v.yn==='no'}">No</button></div></td><td>${inp('cs|'+k+'|details',v.details||'',{label:l+' details'})}</td></tr>`}).join('')}
-  </tbody></table></div></div>${tabsSetup()}</div>`;
+  </tbody></table></div></div>${tabsSetup()}${secsSetup()}</div>`;
 };
+/* the parts of each tab a project can hide: [key, name, what it is on the page (a class or id, and/or the start of its heading)].
+   The main table or list of a tab always shows. */
+const SEC_TABS={
+  overview:[['tiles','Summary tiles',{c:'#ov_tiles, .ovt-reset'}],['lht','Labour hours against tender',{h:'Labour hours against tender'}],['lcc','Labour cost at completion',{c:'.lcc-panel'}],['trade','By trade',{h:'By trade'}],['fin','Financial position',{h:'Financial position'}],['cfc','Cash flow forecast',{h:'Cash flow forecast'}]],
+  site:[['diary','Daily diary',{c:'.site-diary-top'}],['pre','Daily Pre-Start',{c:'.pre-card'}]],
+  details:[['tiles','Summary tiles',{c:'.kpis'}],['trade','By trade',{h:'By trade'}],['figs','Contract figures',{h:'Contract figures'}],['cs','Contract summary',{h:'Contract summary'}]],
+  cost:[['tiles','Summary tiles',{c:'.kpis'}],['cc','Forecast by cost code',{c:'.cc-panel'}],['wip','Monthly WIP',{c:'.wip-panel'}],['sum','Summary',{c:'.grid2',h:'Summary'}],['mat','Materials and subcontractors',{h:'Materials and subcontractors'}]],
+  claim:[['det','Claim details',{h:'Claim details'}],['cv','Contract value',{c:'.grid3',h:'Contract value'}],['hist','Claim history',{h:'Claim history'}],['rel','Retention release',{c:'#relpanel'}]],
+  variations:[['tiles','Summary tiles',{c:'.statgrid'}]],
+  orders:[['tc','Terms & conditions',{c:'.co-tc'}],['tiles','Summary tiles',{c:'.ord-tiles'}],['mic','Mass Invoice Check',{c:'#mic_panel'}],['scan','Drop scanned invoices here',{c:'.scan-drop'}],['isec','Invoices not in material cost',{c:'#isec_panel'}]],
+  procurement:[['tiles','Summary tiles',{c:'.statgrid'}]],
+  cashflow:[['pc','Progress claims',{h:'Progress claims'}],['chart','Cash flow chart',{c:'.panel.chart'}],['rr','Run-rate: average weekly spend',{c:'.rr-panel'}],['llog','Labour cost log',{c:'.llog-drop'}]],
+  subcontractors:[['tiles','Summary tiles',{c:'.kpis'}],['stages','Claim stages',{h:'Claim stages'}]],
+  labour:[['tiles','Summary tiles',{c:'.kpis'}],['ev','Earned vs spent',{c:'.ev-panel'}],['all','All line items',{h:'All line items'}],['crew','Crew mix and rates',{h:'Crew mix and rates'}]],
+  lbu:[['top','Forecast hours by month',{c:'.lbu-top'}],['set','Project settings',{h:'Project settings'}],['crew','Crew list',{h:'Crew list'}],['fc','Labour forecast',{h:'Labour forecast'}],['grp','Hours by group',{h:'Hours by group'}]],
+  progress:[['tiles','Summary tiles',{c:'.kpis'}],['hrs','Hours this period',{c:'.pg-submit'}],['overall','Overall completion by task',{h:'Overall completion by task'}]],
+  programme:[['tiles','Summary tiles',{c:'.gt-kpis'}]],
+  msod:[['tiles','Summary tiles',{c:'.kpis'}],['inotes','Details: Internal notes',{c:'.ms-inotes'}],['att','Details: Attachments',{c:'.ms-att'}],['rfq','Details: Request for quotation',{c:'.ms-rfq'}],['meas','Details: Site Measurements (submains)',{c:'.ms-measp'}],
+    ['dreq','Details: Delivery request header',{h:'Delivery request header'}],['bvo','Item schedule: Budget vs order',{h:'Budget vs order'}],['po','Item schedule: Purchase order',{h:'Purchase order'}],['dnotes','Deliveries: Notes for all deliveries',{h:'Notes for all deliveries'}],['dtc','Deliveries: Terms & conditions',{c:'.ms-tc'}]]};
+/* MOSD's own tabs a project can hide (the Item schedule always shows) */
+const SEC_MSTABS=[['details','Details'],['takeoff','Take off'],['deliv','Deliveries'],['sched','Delivery schedule']];
+const secHidden=(tab,k,pid)=>{const h=PROJ[pid||PID]&&PROJ[pid||PID].hideSecs;return Array.isArray(h)&&h.includes(tab+':'+k)};
+function secHeadText(e){const h=e.querySelector('h2,h3,h4');if(!h)return '';return [...h.childNodes].filter(n=>n.nodeType===3||(n.nodeType===1&&n.tagName!=='BUTTON'&&!/\b(tag|hint|btn|tog)\b/.test(n.className||''))).map(n=>n.textContent).join('').replace(/\s+/g,' ').trim()}
+/* after a redraw: the hidden parts of this tab are hidden, and a line at the bottom says so */
+function secApply(){const tab=UI.view;const L=SEC_TABS[tab];const root=viewEl&&viewEl.querySelector(':scope>.stack');if(!root)return;let n=0;
+  const hid=L?L.filter(([k])=>secHidden(tab,k)):[];
+  for(const e of root.children){if(e.classList.contains('sec-note'))continue;let off=false;
+    if(hid.length){const ht=secHeadText(e);for(const [k,l,m] of hid){if((!m.c||e.matches(m.c))&&(!m.h||ht.startsWith(m.h))){off=true;break}}}
+    if(off){if(!e.classList.contains('sec-off'))e.classList.add('sec-off');n++}else if(e.classList.contains('sec-off'))e.classList.remove('sec-off')}
+  let note=root.querySelector(':scope>.sec-note');const mt=tab==='msod'?SEC_MSTABS.filter(([k])=>secHidden('msod','tab:'+k)).length:0;
+  if(n||mt){const t=`${n?`${n} part${n===1?'':'s'} of this tab`:''}${n&&mt?' and ':''}${mt?`${mt} of its tab${mt===1?'':'s'}`:''} hidden for this project`;
+    if(!note){note=document.createElement('p');note.className='hint sec-note';root.appendChild(note)}
+    const h=`${esc(t)} · <button class="rowlink" data-act="sec-goto" data-v="${esc(tab)}" style="color:var(--accent)">Change in Project detail and set up</button>`;if(note.innerHTML!==h)note.innerHTML=h;if(root.lastElementChild!==note)root.appendChild(note)}
+  else if(note)note.remove();
+  if(!secApply.mo&&viewEl){secApply.mo=new MutationObserver(()=>{clearTimeout(secApply.t);secApply.t=setTimeout(()=>{try{secApply()}catch(e){}},0)})}
+  if(secApply.mo&&secApply.root!==root){secApply.mo.disconnect();secApply.mo.observe(root,{childList:true});secApply.root=root}}
+/* Set up: what each tab shows */
+function secsSetup(){const ro=roView('details');const L=tabSort(VIEWS_LIST).filter(([k])=>canViewUser(k)&&!tabHidden(PID,k)&&(SEC_TABS[k]||k==='msod'));
+  const all=PROJ[PID]&&Array.isArray(PROJ[PID].hideSecs)?PROJ[PID].hideSecs.length:0;UI.secOpen=UI.secOpen||{};
+  const chk=(tab,k,l)=>{const on=!secHidden(tab,k);return `<label class="tabs-opt tabs-chk${on?'':' lv-h'}"><input type="checkbox" data-act="sec-show" data-v="${esc(tab+':'+k)}"${on?' checked':''}${ro?' disabled':''} aria-label="Show ${esc(l)}"><span style="flex:1;min-width:0">${esc(l)}</span></label>`};
+  return `<div class="panel" id="secsSetup"><div class="sec-head" style="margin:0 0 10px"><div><h3 style="margin:0">What each tab shows</h3><p class="hint" style="margin:4px 0 0">Open a tab and untick the parts this project doesn’t use. This is for everyone on the project. Nothing is deleted: tick it again to bring it back. Each tab’s main table always shows.</p></div>
+    <div class="toolbar">${all?`<span class="hint">${all} hidden</span><button class="btn ghost" type="button" data-act="secs-showall"${ro?' disabled':''}>Show everything</button>`:''}</div></div>
+    <div class="sec-list">${L.map(([t,tl])=>{const P=SEC_TABS[t]||[];const M=t==='msod'?SEC_MSTABS:[];const tot=P.length+M.length;const off=P.filter(([k])=>secHidden(t,k)).length+M.filter(([k])=>secHidden(t,'tab:'+k)).length;const op=!!UI.secOpen[t];
+      return `<div class="sec-tab${op?' open':''}" data-sectab="${esc(t)}"><button class="sec-th" type="button" data-act="sec-tab" data-v="${esc(t)}" aria-expanded="${op}"><span class="tog">${op?'▾':'▸'}</span><b>${esc(tl)}</b><span class="hint">${tot-off} of ${tot} shown</span>${off?'<span class="tag warn">'+off+' hidden</span>':''}</button>
+        ${op?`${M.length?`<p class="hint" style="margin:8px 0 4px">Its own tabs (the Item schedule always shows)</p><div class="tabs-grid">${M.map(([k,l])=>chk(t,'tab:'+k,l)).join('')}</div><p class="hint" style="margin:10px 0 4px">Parts</p>`:''}<div class="tabs-grid">${P.map(([k,l])=>chk(t,k,l)).join('')}</div>`:''}</div>`}).join('')}</div></div>`}
 /* Set up: which tabs this project shows */
 function tabsSetup(){const ro=roView('details');const L=tabSort(VIEWS_LIST).filter(([k])=>canViewUser(k));const off=L.filter(([k])=>tabHidden(PID,k)).length;
   return `<div class="panel" id="tabsSetup"><div class="sec-head" style="margin:0 0 10px"><div><h3 style="margin:0">Tabs in this project</h3><p class="hint" style="margin:4px 0 0">Ticked tabs show in this project’s menu; untick the ones this project doesn’t use. This is for everyone on the project. Nothing in a hidden tab is deleted: tick it again to bring it back.</p></div>
@@ -6255,9 +6301,9 @@ V.msod=()=>{
     <button class="mscard" data-act="ms-new" data-v="submain"><b>Submains</b><span>From, to, cable ID, number of cables, config, size, conductor, insulation and run length. Six supplier quotes. Based on <i>MOSD Blank Submain</i>.</span></button></div>
     ${ids.length?'<div style="margin-top:12px"><button class="btn ghost" data-act="ms-newpick">Cancel</button></div>':''}</div>`;
   if(!m)return `<div class="stack">${head('MOSD','Material schedules of delivery: price each item across suppliers, take off quantities by location, then call materials to site with numbered delivery requests.')}${chooser}</div>`;
-  const C=msCalc(m);const tab=UI.mst||'items';const armed=UI.armed==='msod'+id;
+  const C=msCalc(m);if(UI.mst&&UI.mst!=='items'&&secHidden('msod','tab:'+UI.mst))UI.mst='items';const tab=UI.mst||'items';const armed=UI.armed==='msod'+id;
   const chips=`<div class="chips" role="group" aria-label="MOSD">${ids.map((x,i)=>{const P=msPoState(S.msods[x]);return `<button class="chip${P.real?' ms-chip-po':''}" data-act="ms-pick" data-v="${x}" aria-pressed="${x===id}" ${P.real?`title="PO ${esc(P.real.poNo||'')} raised with ${esc(P.sup)}"`:P.budget?'title="Budget PO only: no supplier chosen yet"':''}>${P.real?'✓ ':''}${esc(msName(S.msods[x],i))} <span class="chiptag">${MS_LABEL[S.msods[x].type]||''}${P.real?' · PO raised':P.budget?' · budget PO':''}</span></button>`}).join('')}<button class="chip add" data-act="ms-newpick">+ New MOSD</button></div>`;
-  const tabs=[['details','Details'],['items','Item schedule'],['takeoff','Take off'],['deliv','Deliveries'],['sched','Delivery schedule']];
+  const tabs=[['details','Details'],['items','Item schedule'],['takeoff','Take off'],['deliv','Deliveries'],['sched','Delivery schedule']].filter(([k])=>k==='items'||!secHidden('msod','tab:'+k));
   const body=(tab==='details'?'':msFltBar(id,m))+(tab==='details'?msDetails(id,m):tab==='takeoff'?msTakeoff(id,m,C):tab==='deliv'?msDeliveries(id,m,C):tab==='sched'?msSchedule(id,m,C):msItems(id,m,C));
   return `<div class="stack">${head('MOSD','Material schedules of delivery: price each item across suppliers, take off quantities by location, then call materials to site with numbered delivery requests.',`<button class="btn ${armed?'armed':''}" data-act="del" data-kind="msod" data-id="${id}" data-x="">${armed?'Confirm: remove '+esc(msName(m,ids.indexOf(id))):'Remove MOSD'}</button>`)}
   ${chips}${UI.msNew?chooser:''}
@@ -9094,6 +9140,7 @@ function render(bgTok){
   if(sameTab){if(sy>0)RENDER_SY=sy;RENDER_ANC=ANC;RENDER_T0=performance.now()}MORPH_HTML=UI.view==='claim'?html:'';
   viewEl.querySelectorAll('#cp_list,.vpick').forEach((el,i)=>{const v=keepSc[el.id||('vp'+i)];if(v)el.scrollTop=v});calcHost();try{pcvHost()}catch(e){console.error(e)}try{defHost()}catch(e){console.error(e)}try{toSync()}catch(e){console.error(e)}try{applyColWidths()}catch(e){}try{roDecorate()}catch(e){}try{if(UI.view==='programme')gtDraw()}catch(e){console.error(e)}try{setTimeout(invAutoRead,0)}catch(e){}try{tszFull()}catch(e){}try{applyRsz()}catch(e){}
   taApply();
+  try{secApply()}catch(e){console.error(e)}
   [...viewEl.querySelectorAll('.tw')].forEach((t,i)=>{const w=tws[i];if(w&&(w[0]||w[1])){t.scrollLeft=w[0];t.scrollTop=w[1]}});
   try{stkAll()}catch(e){}
   if(FS){const el=focusRestore(FS);if(el){
@@ -12648,6 +12695,11 @@ document.addEventListener('click',async e=>{
     const rest=L.filter(x=>x!==f).map(x=>{const y={...x};delete y.more;return y});const pick={...f};delete pick.more;
     o.poUp=Object.assign(pick,{at:pick.at||Date.now()});if(rest.length)o.attFile={...rest[0],...(rest.length>1?{more:rest.slice(1)}:{})};else delete o.attFile;persist('orders/'+btn.dataset.id);render();return}
   if(act==='opo-msod'){const o=S.orders[btn.dataset.id];if(o&&o.fromMsod){UI.ms=o.fromMsod;UI.mst='items';UI.view='msod';render()}return}
+  if(act==='sec-tab'){UI.secOpen=UI.secOpen||{};UI.secOpen[btn.dataset.v]=!UI.secOpen[btn.dataset.v];render();return}
+  if(act==='sec-goto'){UI.secOpen=UI.secOpen||{};UI.secOpen[btn.dataset.v]=true;UI.view='details';render();setTimeout(()=>{const e=document.querySelector(`[data-sectab="${CSS.escape(btn.dataset.v)}"]`);if(e){SCROLL_DELIB=performance.now();e.scrollIntoView({block:'center'})}},60);return}
+  if(act==='sec-show'||act==='secs-showall'){if(roView('details'))return;const k=btn.dataset.v;
+    const cur=PROJ[PID]||{created:PID==='main'?1:Date.now(),name:projName(PID)};const h=new Set(Array.isArray(cur.hideSecs)?cur.hideSecs:[]);
+    if(act==='secs-showall')h.clear();else if(h.has(k))h.delete(k);else h.add(k);PROJ[PID]={...cur,hideSecs:[...h]};persist('projects/'+PID);render();return}
   if(act==='tab-show'||act==='tabs-showall'){if(roView('details'))return;const k=btn.dataset.v;if(act==='tab-show'&&TAB_FIXED.has(k))return;
     const cur=PROJ[PID]||{created:PID==='main'?1:Date.now(),name:projName(PID)};const h=new Set(Array.isArray(cur.hideTabs)?cur.hideTabs:[]);
     if(act==='tabs-showall')h.clear();else if(h.has(k))h.delete(k);else h.add(k);PROJ[PID]={...cur,hideTabs:[...h]};persist('projects/'+PID);render();return}
