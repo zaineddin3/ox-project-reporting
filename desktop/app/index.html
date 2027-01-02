@@ -1134,6 +1134,13 @@ tr.sel td{background:var(--accent-soft)}
 .itp-tools{flex-wrap:wrap;gap:8px 12px;align-items:center}.itp-tools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
 .itp-tools #itp_q{flex:1 1 220px;min-width:180px;max-width:360px}
 .itp-selbar{position:sticky;top:8px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 14px;border-color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.itp-at{border-color:var(--accent)}.itp-at-tools{margin:4px 0 6px}.itp-at-tools input[type=search]{min-width:240px;flex:1}
+.itp-at-h{font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+.itp-at-list{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px}.itp-at-list.sug{max-height:none;border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.itp-at-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:5px 10px;border-bottom:1px solid var(--line);font-size:13px}.itp-at-row:last-child{border-bottom:0}
+.itp-at-row.d1{padding-left:26px}.itp-at-row.d2{padding-left:42px}.itp-at-row.d3{padding-left:58px}.itp-at-row.d4{padding-left:74px}
+.itp-at-p{flex:1;min-width:160px}.itp-at-go{margin-left:auto}
+.itp-onpg{cursor:pointer;border:0;font:inherit;font-size:11.5px}
 .itp-mv{border-color:var(--accent)}.itp-mvf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:10px 0}
 .itp-mvf label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 .itp-groups{display:flex;flex-direction:column;gap:12px}
@@ -13402,6 +13409,81 @@ function itpMove(ids,set,before){if(roView('itps'))return;const by=new Map(itpRo
   const n=mv.length;itpsNote(`Moved ${n===1?itpShort(mv[0].num)||'the ITP':n+' ITPs'}. Undo (Ctrl+Z) puts ${n===1?'it':'them'} back.`);
   render()}
 const itpsNote=t=>{UI.itpNote={t,at:Date.now()}};
+/* ---- attaching a submitted ITP to a Progress line ---- */
+const itpAttTasks=()=>TASK_IDS.filter(t=>!NO_ITP.has(t)&&taskDoc(t).items.length);
+const itpTaskName=t=>TASKS[TASK_IDS.indexOf(t)]||t;
+/* every line and heading of a task, with its place (section › line › sub-line) and the ticked heading above it, if any */
+function itpPgLines(t){const d=taskDoc(t);const secs=taskSecs(t);const first=secs[0]&&secs[0].id;const ids=new Set(secs.map(z=>z.id));const many=secs.length>1;const out=[];
+  const walk=(n,key,path,dep,gov)=>{const sp=!!(n.subs&&n.subs.length);const P=[...path,itpSp(n.desc)||'Untitled line'];out.push({t,key,node:n,path:P,dep,head:sp,gov});
+    if(sp){const g2=gov||(n.itpGroup?n:null);n.subs.forEach((x,q)=>walk(x,key.startsWith('item|')?`isub|${t}|${key.split('|')[2]}|${q}`:key+'.'+q,P,dep+1,g2))}};
+  d.items.forEach((it,j)=>{const sc=secs.find(z=>z.id===(ids.has(it.sec)?it.sec:first));walk(it,`item|${t}|${j}`,many&&sc?[itpSp(sc.name)||'Section']:[],0,null)});return out}
+/* the Progress lines each submitted ITP is on (from the ITP files put there from this tab) */
+function itpAttMap(){const M=new Map();for(const t of itpAttTasks())for(const L of itpPgLines(t)){const f=L.node.itpFile;if(!f)continue;
+  for(const x of [f,...(Array.isArray(f.more)?f.more:[])]){if(!x||!x.id||!x.dp)continue;for(const id of String(x.dp).split(',')){if(!M.has(id))M.set(id,[]);const A=M.get(id);if(!A.includes(L))A.push(L)}}}return M}
+/* how well a line fits an ITP: its level, its building / tower letter, and words of its area and unit */
+function itpAttScore(r,L){let sc=0;const P=L.path;
+  if(r.level){const lv=itpLvl(r.level);if(P.some(p=>itpLvl(p)===lv||itpLvl((String(p).match(ITP_LV_IN)||[''])[0])===lv))sc+=4}
+  const bm=x=>{const m=String(x||'').match(/\b(?:building|bldg|tower|block|blk)\s*([a-z0-9]{1,3})\b/i);return m?m[1].toLowerCase():''};const b=bm(r.area)||bm(r.unit);if(b&&P.some(p=>bm(p)===b))sc+=3;
+  const txt=' '+P.join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+  const W=new Set((itpSp(r.area)+' '+itpSp(r.unit)).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>(w.length>=3||/^\d+$/.test(w))&&!/^(building|bldg|tower|block|level|area|the|and)$/.test(w)));
+  for(const w of W)if(txt.includes(' '+w+' '))sc+=/^\d+$/.test(w)?2:1;
+  if(L.gov)sc-=2;return sc}
+/* the task an ITP most likely belongs to, by its name ("ITC-21 Deckwork…" → Deck work) */
+function itpAttTask(r){const c=itpKey(r.itp).replace(/[^a-z0-9]/g,'');const T=itpAttTasks();let best='',bl=0;
+  for(const t of T){const n=itpTaskName(t).toLowerCase().replace(/[^a-z0-9]/g,'');if(n.length>3&&c.includes(n)&&n.length>bl){best=t;bl=n.length}}
+  return best||(T.includes(UI.pgSel)?UI.pgSel:T[0]||'')}
+function itpAttLabel(sel){const r=sel[0];return sel.length>1?`${sel.length} ITPs (as one PDF)`:`${itpShort(r.num)||'this ITP'} · ${r.itp}${[r.level,r.area,r.unit].some(Boolean)?' ('+[r.level,r.area,r.unit].filter(Boolean).join(', ')+')':''}`}
+function itpAttHtml(all){const A=UI.itpAtt;if(!A)return '';const sel=all.filter(r=>A.ids.includes(r.id));if(!sel.length){UI.itpAtt=null;return ''}
+  const T=itpAttTasks();const lab=esc(itpAttLabel(sel));
+  if(!T.length)return `<div class="panel itp-at"><b>Attach ${lab} to Progress</b><p class="hint">There are no lines in Progress yet. Add the job’s tasks and lines in Labour &amp; tasks first.</p><div class="toolbar"><button class="btn ghost" data-itp="at-x">Close</button></div></div>`;
+  if(!T.includes(A.t))A.t=itpAttTask(sel[0]);
+  if(A.busy)return `<div class="panel itp-at"><b>Attaching ${lab}</b><p class="hint" id="itp_at_msg" role="status" aria-live="polite">${esc(A.msg||'Working…')}</p></div>`;
+  const lines=itpPgLines(A.t);
+  if(A.confirm){const L=lines.find(x=>x.key===A.confirm);if(L){const f=L.node.itpFile||{};
+    return `<div class="panel itp-at"><b>${esc(L.path.join(' › '))} already has an ITP</b><p class="hint">It has <b>${esc(f.name||'an ITP')}</b>${Array.isArray(f.more)&&f.more.length?` and ${f.more.length} more`:''}. Put ${lab} in its place, or add it alongside?</p>
+      <div class="toolbar"><button class="btn primary" data-itp="at-add" data-v="${esc(L.key)}">Add it alongside</button><button class="btn" data-itp="at-rep" data-v="${esc(L.key)}">Replace it</button><button class="btn ghost" data-itp="at-back">Back</button></div></div>`}A.confirm=''}
+  const q=itpKey(A.q);const r0=sel[0];const rs=A.t;
+  const chip=L=>{const n=L.node;if(L.head){if(L.gov)return '';return n.itpGroup?`<span class="tag acc">One ITP for all lines under it</span>${hasItpF(n)?' <span class="tag good">Has ITP</span>':''}`:`<span class="hint">heading: it becomes one ITP for all lines under it</span>`}
+    if(L.gov)return `<span class="hint">covered by the ITP on “${esc(itpSp(L.gov.desc)||'its heading')}”</span>${hasItpF(n)?' <span class="tag good">Has ITP</span>':''}`;
+    return hasItpF(n)?`<span class="tag good">Has ITP</span>`:itpReq(rs,n)?`<span class="tag warn">Needs an ITP</span>`:`<span class="hint">no ITP needed</span>`};
+  const row=(L,full)=>`<div class="itp-at-row${full?'':' d'+Math.min(L.dep,4)}"><span class="itp-at-p">${L.head?'<b>':''}${esc(full||!L.dep?L.path.join(' › '):L.path[L.path.length-1])}${L.head?'</b>':''}</span>${chip(L)}${L.head&&L.gov?'':`<button type="button" class="btn ghost itp-mini itp-at-go" data-itp="at-go" data-v="${esc(L.key)}" aria-label="Attach to ${esc(L.path.join(' › '))}">Attach here</button>`}</div>`;
+  const sug=q?[]:lines.map(L=>({L,s:itpAttScore(r0,L)+(!L.head&&!L.gov&&itpNeed(rs,L.node)?1:0)})).filter(x=>x.s>=3&&!(x.L.head&&x.L.gov)).sort((a,b)=>b.s-a.s).slice(0,6);
+  const vis=q?lines.filter(L=>L.path.join(' ').toLowerCase().includes(q)):lines;const MAX=400;
+  return `<div class="panel itp-at" role="group" aria-label="Attach to Progress"><b>Attach ${lab} to a line in Progress</b>
+    <p class="hint" style="margin:2px 0 8px">Its PDF is made and put on the line you pick as its ITP, as if you’d uploaded it there.</p>
+    <div class="toolbar itp-at-tools"><label>Task <select class="f" id="itp_at_t">${T.map(t=>`<option value="${t}"${t===A.t?' selected':''}>${esc(itpTaskName(t))}</option>`).join('')}</select></label>
+      <input type="search" class="f" id="itp_at_q" value="${esc(A.q||'')}" placeholder="Search the lines (level, zone, pour…)" aria-label="Search the lines" autocomplete="off"><button class="btn ghost" data-itp="at-x">Cancel</button></div>
+    ${A.err?`<p class="dp-err" role="alert">${esc(A.err)}</p>`:''}
+    ${sug.length?`<div class="itp-at-h">Best matches</div><div class="itp-at-list sug">${sug.map(x=>row(x.L,1)).join('')}</div>`:''}
+    <div class="itp-at-h">${q?`Lines matching “${esc(A.q)}” (${vis.length})`:`All lines in ${esc(itpTaskName(A.t))}`}</div>
+    <div class="itp-at-list">${vis.length?vis.slice(0,MAX).map(L=>row(L,!!q)).join('')+(vis.length>MAX?`<p class="hint">${vis.length-MAX} more: search to narrow them down.</p>`:''):'<p class="hint">No lines match.</p>'}</div></div>`}
+function itpFindKey(t,node){const L=itpPgLines(t).find(x=>x.node===node||(node.id&&x.node.id===node.id));return L?L.key:''}
+/* make the ITP's PDF and put it on the line */
+async function itpAttach(key,mode){const A=UI.itpAtt;if(!A||A.busy)return;if(roView('progress')){itpsNote('You can’t change Progress in this view.');UI.itpAtt=null;render();return}
+  const node=pgNodeOf(key);if(!node)return;const t=key.split('|')[1];
+  if(hasItpF(node)&&!mode){A.confirm=key;render();return}
+  if(!assets){itpsNote('Attaching an ITP needs the website or desktop app.');UI.itpAtt=null;render();return}
+  A.busy=true;A.confirm='';A.err='';A.msg='Making the ITP PDF…';render();const say=m=>{A.msg=m;const el=document.getElementById('itp_at_msg');if(el)el.textContent=m};
+  try{if(!window.jspdf||!window.jspdf.jsPDF)await loadScript('lib/jspdf.umd.min.js');
+    const ids=A.ids.slice();const blob=await itpPdfBlob(ids,say,null);if(!blob)throw new Error('The PDF couldn’t be made.');
+    say('Attaching it to the line…');const name=itpPdfName(ids);const up=await assets.upload(new File([blob],name,{type:'application/pdf'}),{type:'application/pdf'});
+    const k2=itpFindKey(t,node);if(!k2)throw new Error('That line isn’t in Progress any more.');
+    const me=window.__me||{};const fx={id:up.id,name,dp:ids.join(','),at:Date.now(),...(me.name||me.email?{by:me.name||me.email}:{})};const cur=hasItpF(node)?node.itpFile:null;
+    if(node.subs&&node.subs.length&&!node.itpGroup)node.itpGroup=1;
+    if(cur&&mode==='add')setItp(k2,{...cur,more:[...(Array.isArray(cur.more)?cur.more:[]),fx]});
+    else setItp(k2,{...fx,...(cur&&Array.isArray(cur.more)&&cur.more.length?{more:cur.more}:{})});
+    ITPG=null;const L=itpPgLines(t).find(x=>x.node===node);UI.itpAtt=null;
+    itpsNote(`Attached ${itpAttLabel(itpRows().filter(r=>ids.includes(r.id)))} to ${itpTaskName(t)} › ${L?L.path.join(' › '):'the line'} in Progress.`);render()}
+  catch(e){console.error(e);if(UI.itpAtt===A){A.busy=false;A.err=(e&&e.message)||'Couldn’t attach the ITP.'}render()}}
+/* go to a line in Progress */
+function itpGoProg(key){const P=key.split('|');const t=P[1],j=+P[2];const d=taskDoc(t);const it=d.items[j];if(!it)return;
+  UI.view='progress';UI.pgSel=t;UI.pgAll=0;UI.pq='';try{history.replaceState(null,'','#progress')}catch(e){}
+  /* coming to the tab minimises its lines again, so the way to the line is opened after that */
+  render();COLL.delete('pg'+t);for(const sc of taskSecs(t))COLL.delete('pgs'+t+'_'+sc.id);COLL.delete('t'+t+'_'+j);
+  if(P[0]==='isub'){const kp=String(P[3]).split('.');for(let i=1;i<kp.length;i++)COLL.delete('t'+t+'_'+j+'.'+kp.slice(0,i).join('.'))}
+  saveColl&&saveColl();render();
+  setTimeout(()=>{const el=document.querySelector(`[data-itpkey="${key}"]`)||document.querySelector(`[id="itp_${key.replace(/[^A-Za-z0-9_-]/g,'_')}"]`)||document.querySelector(`tr[data-pgi="${(it.id||'').replace(/"/g,'')}"]`);
+    const tr=el&&(el.closest('tr')||el);if(tr){tr.scrollIntoView({block:'center'});tr.classList.add('inv-flash');setTimeout(()=>tr.classList.remove('inv-flash'),2600)}},80)}
 function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);const sh=itpShort(r.num);
   const was=r.moved?`In Dashpivot: ${r.d.itp||ITP_NONE.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'';
   return `<div class="itp-row${sel?' sel':''}${r.moved?' moved':''}" data-itprow="${esc(r.id)}"${ro?'':' draggable="true"'}>`
@@ -13411,7 +13493,8 @@ function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);co
     +`<span class="tag ${r.ok?'good':'warn'}" title="Where it is in its Dashpivot workflow">${esc(r.step||(r.ok?'Approved':'Not approved yet'))}</span>`
     +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')+(r.arch?'<span class="tag bad">Archived in Dashpivot</span>':'')
     +(r.moved?`<span class="tag acc" title="${esc(was)}">Moved</span>`+(ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="reset" data-v="${esc(r.id)}" title="Put back where Dashpivot has it (${esc(was)})" aria-label="Put ${esc(sh)} back where Dashpivot has it">↺</button>`):'')
-    +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${window.__mcpMode?(link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''):`<button type="button" class="btn itp-mini itp-pdf" data-itp="pdf" data-v="${esc(r.id)}" aria-label="PDF of ${esc(sh||'this ITP')}">PDF</button>`}</span></div>`}
+    +(()=>{const On=(ITP.am&&ITP.am.get(r.id))||[];return On.slice(0,3).map(L=>`<button type="button" class="tag good itp-onpg" data-itp="goprog" data-v="${esc(L.key)}" title="On Progress: ${esc(itpTaskName(L.t)+' › '+L.path.join(' › '))}. Click to go to it.">📎 ${esc(L.path.slice(-2).join(' › '))}</button>`).join('')+(On.length>3?`<span class="hint">+${On.length-3} more</span>`:'')})()
+    +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${ro||window.__mcpMode||roView('progress')?'':`<button type="button" class="btn ghost itp-mini" data-itp="att1" data-v="${esc(r.id)}" title="Put this ITP on a line in Progress">Attach to Progress…</button>`}${window.__mcpMode?(link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''):`<button type="button" class="btn itp-mini itp-pdf" data-itp="pdf" data-v="${esc(r.id)}" aria-label="PDF of ${esc(sh||'this ITP')}">PDF</button>`}</span></div>`}
 function itpGroupHtml(g,depth,ro){const shut=UI.itpShut.has(g.key);const n=g.rows.length,ok=g.rows.filter(r=>r.ok).length;const lab=g.val||ITP_NONE[g.dim];
   ITP.gk[g.key]=g.rows.map(r=>r.id);if(depth===1)ITP.keys1.push(g.key);const all=g.rows.every(r=>UI.itpSel.has(r.id));
   const head=`<div class="itp-gh itp-d${depth}"${ro?'':` data-itpdrop="${esc(encodeURIComponent(JSON.stringify(g.set)))}"`}>`
@@ -13432,7 +13515,7 @@ function itpMoveHtml(all){const M=UI.itpMv;if(!M)return '';const sel=all.filter(
 V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem('ox_itp_by')||'ila'}catch(e){UI.itpBy='ila'}}if(!ITP_ORD[UI.itpBy])UI.itpBy='ila';
   UI.itpSel=UI.itpSel||new Set();UI.itpShut=UI.itpShut||new Set();ITP.gk={};ITP.keys1=[];
   const ro=roView('itps');const ok=dpOk();const mcp=!!window.__mcpMode;if(ok)itpLoad();
-  const c=ITP.c[PID]||{};const I=c.itps;const all=I?itpRows():[];const live=all.filter(r=>!r.arch);const nArch=all.length-live.length;if(UI.itpShow==='arch'&&!nArch)UI.itpShow='all';const vis=itpVisible(all);
+  const c=ITP.c[PID]||{};const I=c.itps;const all=I?itpRows():[];ITP.am=all.length?itpAttMap():null;const live=all.filter(r=>!r.arch);const nArch=all.length-live.length;if(UI.itpShow==='arch'&&!nArch)UI.itpShow='all';const vis=itpVisible(all);
   for(const id of [...UI.itpSel])if(!vis.some(r=>r.id===id))UI.itpSel.delete(id);
   const busy=ITP.busy===PID;const nOk=live.filter(r=>r.ok).length,nMv=live.filter(r=>r.moved).length;
   const acts=`<div class="toolbar">${ok&&!mcp&&!ro?`<button class="btn primary" data-itp="pull"${busy?' disabled':''}>${busy?'Pulling…':'⤓ Pull from Dashpivot'}</button>`:''}${all.length?'<button class="btn" data-itp="xlsx">Download Excel</button>':''}</div>`;
@@ -13450,13 +13533,13 @@ V.itps=()=>{if(!S.itpx)S.itpx={};if(!UI.itpBy){try{UI.itpBy=localStorage.getItem
     +`<label>Show <select class="f" id="itp_show">${[['all','All'],['ok','Approved'],['open','Not approved yet'],...(nArch?[['arch',`Archived in Dashpivot (${nArch})`]]:[])].map(([k,l])=>`<option value="${k}"${(UI.itpShow||'all')===k?' selected':''}>${l}</option>`).join('')}</select></label>`
     +`<input type="search" class="f" id="itp_q" value="${esc(UI.itpQ||'')}" placeholder="Search number, unit, area, person…" aria-label="Search ITPs" autocomplete="off">`
     +`<button class="btn ghost" data-itp="open">Expand all</button><button class="btn ghost" data-itp="shut">Collapse all</button></div>`:'';
-  const selbar=UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button>${window.__mcpMode?'':'<button class="btn" data-itp="pdfsel">One PDF of the ticked ITPs</button>'}<button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
+  const selbar=UI.itpSel.size?`<div class="panel itp-selbar" role="status"><b>${UI.itpSel.size} ticked</b><button class="btn primary" data-itp="mvsel">Move…</button>${window.__mcpMode?'':'<button class="btn" data-itp="pdfsel">One PDF of the ticked ITPs</button>'+(roView('progress')?'':'<button class="btn" data-itp="attsel">Attach to Progress…</button>')}<button class="btn ghost" data-itp="selx">Clear ticks</button><span class="hint">or drag one of them onto a group</span></div>`:'';
   const tree=itpTree(vis,dims,{});
   const groups=all.length?(vis.length?tree.map(g=>itpGroupHtml(g,1,ro)).join(''):`<div class="panel empty"><b>Nothing matches</b>Change the search or the Show filter.</div>`):'';
   return `<div class="stack itp-tab">${head('Submitted ITPs','The ITPs submitted in this job’s Dashpivot folder, grouped by ITP, level and area.'+(window.__mcpMode?'':' Press PDF on an ITP to see it as a PDF, or tick several to make one PDF of them.')+(ro?'':' Drag an ITP onto another group (or tick some and press Move…) to move it; moves are kept here and don’t change Dashpivot.'),acts)}
     ${st}${msg}
     ${all.length?`<div class="statgrid"><div class="mini"><span class="l">ITPs</span><span class="v">${live.length}</span></div><div class="mini"><span class="l">Approved</span><span class="v">${nOk}</span></div><div class="mini"><span class="l">Not approved yet</span><span class="v">${live.length-nOk}</span></div><div class="mini"><span class="l">Moved here</span><span class="v">${nMv}</span></div></div>`:''}
-    ${tools}${selbar}${itpMoveHtml(all)}<div class="itp-groups">${groups}</div></div>`};
+    ${tools}${selbar}${itpMoveHtml(all)}${itpAttHtml(all)}<div class="itp-groups">${groups}</div></div>`};
 async function itpXlsx(){try{const dims=ITP_ORD[UI.itpBy]||ITP_ORD.ila;const rows=itpVisible(itpRows());if(!rows.length)return;
   if(!window.ExcelJS)await loadScript('lib/exceljs.min.js');
   const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Submitted ITPs');const I=(ITP.c[PID]||{}).itps||{};
@@ -13479,11 +13562,18 @@ document.addEventListener('click',e=>{if(UI.view!=='itps'||!e.target.closest)ret
   if(a==='open'){UI.itpShut=new Set();render();return}
   if(a==='shut'){UI.itpShut=new Set(ITP.keys1);render();return}
   if(a==='pdf'){itpPdfOpen([v]);return}
+  if(a==='goprog'){itpGoProg(v);return}
   if(a==='pdfsel'){const shown=[...document.querySelectorAll('.itp-row[data-itprow]')].map(e=>e.dataset.itprow).filter(i=>UI.itpSel.has(i));itpPdfOpen([...shown,...[...UI.itpSel].filter(i=>!shown.includes(i))]);return}
   if(roView('itps'))return;
   if(a==='mv1'){UI.itpMv={ids:[v],v:{}};render();itpMvFocus();return}
   if(a==='mvsel'){UI.itpMv={ids:[...UI.itpSel],v:{}};render();itpMvFocus();return}
   if(a==='selx'){UI.itpSel.clear();render();return}
+  if(a==='att1'||a==='attsel'){const ids=a==='att1'?[v]:[...UI.itpSel];if(!ids.length)return;UI.itpMv=null;UI.itpAtt={ids,t:'',q:''};render();setTimeout(()=>{const el=document.querySelector('.itp-at');if(el)el.scrollIntoView({block:'start',behavior:'smooth'})},30);return}
+  if(a==='at-x'){if(UI.itpAtt&&UI.itpAtt.busy)return;UI.itpAtt=null;render();return}
+  if(a==='at-back'){if(UI.itpAtt)UI.itpAtt.confirm='';render();return}
+  if(a==='at-go'){itpAttach(v);return}
+  if(a==='at-add'){itpAttach(v,'add');return}
+  if(a==='at-rep'){itpAttach(v,'rep');return}
   if(a==='mv-x'){UI.itpMv=null;render();return}
   if(a==='mv-go'){const M=UI.itpMv;if(!M)return;const set={};
     for(const k of ['itp','level','area']){const el=document.getElementById('itp_mv_'+k);if(!el)continue;const val=itpSp(el.value);if(el.dataset.mixed&&!val)continue;if(k==='itp'&&!val)continue;set[k]=val}
@@ -13494,11 +13584,13 @@ document.addEventListener('change',e=>{if(UI.view!=='itps')return;const t=e.targ
   if(t.dataset.itpsel){t.checked?UI.itpSel.add(t.dataset.itpsel):UI.itpSel.delete(t.dataset.itpsel);render();return}
   if(t.dataset.itpgsel){for(const id of ITP.gk[t.dataset.itpgsel]||[])t.checked?UI.itpSel.add(id):UI.itpSel.delete(id);render();return}
   if(t.id==='itp_by'){UI.itpBy=ITP_ORD[t.value]?t.value:'ila';try{localStorage.setItem('ox_itp_by',UI.itpBy)}catch(x){}UI.itpShut=new Set();render();return}
-  if(t.id==='itp_show'){UI.itpShow=t.value;render();return}});
+  if(t.id==='itp_show'){UI.itpShow=t.value;render();return}
+  if(t.id==='itp_at_t'&&UI.itpAtt){UI.itpAtt.t=t.value;UI.itpAtt.q='';render();return}});
 document.addEventListener('input',e=>{if(UI.view!=='itps')return;const t=e.target;if(!t)return;
   if(t.id==='itp_q'){UI.itpQ=t.value;clearTimeout(ITP.qt);ITP.qt=setTimeout(render,220);return}
+  if(t.id==='itp_at_q'&&UI.itpAtt){UI.itpAtt.q=t.value;clearTimeout(ITP.qt);ITP.qt=setTimeout(render,220);return}
   const m=/^itp_mv_(itp|level|area)$/.exec(t.id||'');if(m&&UI.itpMv){UI.itpMv.v=UI.itpMv.v||{};UI.itpMv.v[m[1]]=t.value}});
-document.addEventListener('keydown',e=>{if(UI.view!=='itps')return;if(e.key==='Escape'&&UI.itpMv){UI.itpMv=null;render();return}
+document.addEventListener('keydown',e=>{if(UI.view!=='itps')return;if(e.key==='Escape'&&UI.itpMv){UI.itpMv=null;render();return}if(e.key==='Escape'&&UI.itpAtt&&!UI.itpAtt.busy){UI.itpAtt=null;render();return}
   if(e.key==='Enter'&&UI.itpMv&&/^itp_mv_/.test((e.target&&e.target.id)||'')){e.preventDefault();const b=document.querySelector('[data-itp="mv-go"]');if(b)b.click()}});
 /* drag an ITP (or every ticked one, if it's ticked) onto a group heading, or onto another ITP to go in front of it */
 document.addEventListener('dragstart',e=>{if(UI.view!=='itps'||roView('itps')||!e.target.closest)return;const row=e.target.closest('.itp-row[draggable]');if(!row)return;const id=row.dataset.itprow;
