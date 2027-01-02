@@ -1137,7 +1137,12 @@ tr.sel td{background:var(--accent-soft)}
 .itp-row+.itp-row{border-top-color:var(--line);border-radius:0}.itp-row:hover{background:var(--soft)}.itp-row.sel{background:var(--accent-soft)}
 .itp-row.dragging{opacity:.4}.itp-row[draggable] .itp-grip{cursor:grab}.itp-grip{color:var(--muted);user-select:none;font-size:14px;line-height:1}
 .itp-over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)!important}
-.itp-no{font-weight:600;font-variant-numeric:tabular-nums}.itp-meta{color:var(--muted)}.itp-sig{font-size:12px;color:var(--muted)}
+.itp-no{font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}.itp-meta{color:var(--muted)}
+.itp-ttl{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}.itp-for{font-size:13.5px}.itp-nm{color:var(--ink);font-size:12.5px}
+.itp-dets{order:10;flex-basis:100%;display:flex;flex-wrap:wrap;gap:3px 16px;padding:0 0 2px 44px;font-size:12.5px}
+.itp-f{white-space:nowrap}.itp-fl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;margin-right:2px}.itp-none{color:var(--muted)}
+.itp-gfor{font-size:11px;margin-left:6px;vertical-align:1px}
+@media (max-width:700px){.itp-dets{padding-left:0;gap:2px 12px}.itp-f{white-space:normal}.itp-row .itp-acts{order:11;margin-left:0}}.itp-sig{font-size:12px;color:var(--muted)}
 .itp-acts{margin-left:auto;display:inline-flex;align-items:center;gap:12px}.itp-mini{padding:2px 9px;font-size:12px}
 @media (max-width:700px){.itp-list{padding:2px 8px 10px 12px}.itp-gh.itp-d2{padding-left:18px}.itp-gh.itp-d3{padding-left:24px}.itp-acts{margin-left:0;width:100%}.itp-cnt{margin-left:0;width:100%}}
 .site-dow{align-self:center;font-weight:600;white-space:nowrap;margin-left:4px}
@@ -13314,6 +13319,17 @@ document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.isComposing||e.
 const ITP={c:{},busy:'',msg:'',err:'',drag:null,gk:{},keys1:[]};
 const ITP_ORD={ila:['itp','level','area'],lai:['level','area','itp'],ali:['area','level','itp']};
 const ITP_NAMES={itp:'ITP',level:'Level',area:'Area'};
+/* what an ITP is for, from its name: the job's task it matches (ITC-21 Deckwork… → Deck work, …Fit Offs… → Fit off), else the
+   usual words for it; '' when its name doesn't say */
+const ITP_FOR=[[/deck\s*work|in\s*-?slab|\bslab\b|\bpour\b/i,'Deck work'],[/rough.?in|pre.?wire|\bprewire/i,'Rough in'],[/fit.?offs?\b|\bfitoff/i,'Fit off'],
+  [/cable\s*tray|\btray\b|containment|conduit|ladder/i,'Containment'],[/sub.?mains?|mains?\s*cable|consumer\s*mains/i,'Mains rough in'],[/riser/i,'Riser work'],
+  [/main\s*switch\s*board|\bmsb\b|switch\s*board|distribution\s*board/i,'Main switchboard'],[/commission|test(ing)?\b|\bitc\b.*test/i,'Commissioning'],
+  [/fire\s*(rating|stop|seal|collar)|penetration/i,'Fire rating'],[/apartment|\bunits?\b.*qa|qa.*\bunits?\b/i,'Apartment QA'],[/as.?built/i,'As built']];
+const ITP_FORC=new Map();
+function itpFor(name){const k=itpKey(name);if(!k)return '';if(ITP_FORC.has(k))return ITP_FORC.get(k);const c=k.replace(/[^a-z0-9]/g,'');let best='',bl=0;
+  for(const t of TASKS){const n=t.toLowerCase().replace(/[^a-z0-9]/g,'');if(n.length>3&&!/management|downtime|variation|temporary|landscape/.test(n)&&c.includes(n)&&n.length>bl){best=t;bl=n.length}}
+  if(!best)for(const [re,t] of ITP_FOR)if(re.test(k)){best=t;break}
+  ITP_FORC.set(k,best);return best}
 const ITP_NONE={itp:'No ITP name',level:'No level',area:'No area'};
 const itpSp=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
 const itpKey=s=>itpSp(s).toLowerCase();
@@ -13353,7 +13369,7 @@ function itpRows(){const X=S.itpx||{};return itpForms().map(f=>{const b=itpSplit
   r.moved=['itp','level','area'].some(k=>itpKey(r[k])!==itpKey(d[k]));r.ok=itpOk(f);r.arch=!!f.arch;return r})}
 /* archived in Dashpivot: only under Show → Archived */
 function itpVisible(rows){const q=itpKey(UI.itpQ);const sh=UI.itpShow||'all';
-  return rows.filter(r=>(sh==='arch'?r.arch:!r.arch&&(sh==='all'||(sh==='ok'?r.ok:!r.ok)))&&(!q||[r.num,r.itp,r.level,r.area,r.unit,r.ref,r.by,r.step,r.d.area,r.d.level].join(' ').toLowerCase().includes(q)))}
+  return rows.filter(r=>(sh==='arch'?r.arch:!r.arch&&(sh==='all'||(sh==='ok'?r.ok:!r.ok)))&&(!q||[r.num,r.itp,itpFor(r.itp),r.level,r.area,r.unit,r.ref,r.by,r.step,r.d.area,r.d.level].join(' ').toLowerCase().includes(q)))}
 function itpTree(rows,dims,path){const k=dims[0];const M=new Map();
   for(const r of rows){const key=itpKey(r[k]);if(!M.has(key))M.set(key,{val:r[k],rows:[]});M.get(key).rows.push(r)}
   return [...M.values()].sort((a,b)=>(k==='level'?itpCmpLvl:itpCmpTxt)(a.val,b.val)).map(g=>{const set=Object.assign({},path,{[k]:g.val});
@@ -13469,17 +13485,18 @@ function itpRowHtml(r,ro){const sel=UI.itpSel.has(r.id);const link=itpLink(r);co
   const was=r.moved?`In Dashpivot: ${r.d.itp||ITP_NONE.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'';
   return `<div class="itp-row${sel?' sel':''}${r.moved?' moved':''}" data-itprow="${esc(r.id)}"${ro?'':' draggable="true"'}>`
     +(ro?'':`<input type="checkbox" data-itpsel="${esc(r.id)}"${sel?' checked':''} aria-label="Tick ${esc(sh||'this ITP')}"><span class="itp-grip" title="Drag to move" aria-hidden="true">⠿</span>`)
-    +`<span class="itp-no" title="${esc(r.num)}">${esc(sh||'ITP')}</span>${r.unit?`<span class="tag">${esc(r.unit)}</span>`:''}`
-    +`<span class="itp-meta">${esc(itpDate(r.at))}${r.by?' · '+esc(r.by):''}${r.ref?' · Dwg '+esc(r.ref):''}</span>`
+    +(()=>{const fr=itpFor(r.itp);return `<span class="itp-ttl">${fr?`<b class="itp-for">${esc(fr)}</b><span class="itp-nm">${esc(r.itp)}</span>`:`<b class="itp-for">${esc(r.itp)}</b>`}<span class="itp-no" title="${esc(r.num)}">${esc(sh||'ITP')}</span></span>`})()
     +`<span class="tag ${r.ok?'good':'warn'}" title="Where it is in its Dashpivot workflow">${esc(r.step||(r.ok?'Approved':'Not approved yet'))}</span>`
     +(r.sigN?`<span class="itp-sig" title="${r.sig} of ${r.sigN} signatures signed">✍ ${r.sig}/${r.sigN}</span>`:'')+(r.arch?'<span class="tag bad">Archived in Dashpivot</span>':'')
     +(r.moved?`<span class="tag acc" title="${esc(was)}">Moved</span>`+(ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="reset" data-v="${esc(r.id)}" title="Put back where Dashpivot has it (${esc(was)})" aria-label="Put ${esc(sh)} back where Dashpivot has it">↺</button>`):'')
     +(()=>{const On=(ITP.am&&ITP.am.get(r.id))||[];return On.slice(0,3).map(L=>`<button type="button" class="tag good itp-onpg" data-itp="goprog" data-v="${esc(L.key)}" title="On Progress: ${esc(itpTaskName(L.t)+' › '+L.path.join(' › '))}. Click to go to it.">📎 ${esc(L.path.slice(-2).join(' › '))}</button>`).join('')+(On.length>3?`<span class="hint">+${On.length-3} more</span>`:'')})()
+    +(()=>{const F=(l,v,t)=>`<span class="itp-f"${t?` title="${esc(t)}"`:''}><span class="itp-fl">${l}</span> ${v?esc(v):'<span class="itp-none">—</span>'}</span>`;
+      return `<span class="itp-dets">${F('Level',r.level)}${F('Area',r.area)}${r.unit?F('Unit',r.unit):''}${F('Drawing ref',r.ref)}${F('Started',[itpDate(r.at),r.by].filter(Boolean).join(' · '))}${r.upd&&r.upd-r.at>6e4?F('Updated',itpDate(r.upd)):''}</span>`})()
     +`<span class="itp-acts">${ro?'':`<button type="button" class="btn ghost itp-mini" data-itp="mv1" data-v="${esc(r.id)}">Move…</button>`}${ro||window.__mcpMode||roView('progress')?'':`<button type="button" class="btn ghost itp-mini" data-itp="att1" data-v="${esc(r.id)}" title="Put this ITP on a line in Progress">Attach to Progress…</button>`}${window.__mcpMode?(link?`<a class="rowlink" href="${esc(link)}" target="_blank" rel="noopener">Open in Dashpivot</a>`:''):`<button type="button" class="btn itp-mini itp-pdf" data-itp="pdf" data-v="${esc(r.id)}" aria-label="PDF of ${esc(sh||'this ITP')}">PDF</button>`}</span></div>`}
 function itpGroupHtml(g,depth,ro){const shut=UI.itpShut.has(g.key);const n=g.rows.length,ok=g.rows.filter(r=>r.ok).length;const lab=g.val||ITP_NONE[g.dim];
   ITP.gk[g.key]=g.rows.map(r=>r.id);if(depth===1)ITP.keys1.push(g.key);const all=g.rows.every(r=>UI.itpSel.has(r.id));
   const head=`<div class="itp-gh itp-d${depth}"${ro?'':` data-itpdrop="${esc(encodeURIComponent(JSON.stringify(g.set)))}"`}>`
-    +`<button type="button" class="itp-tw" data-itp="tog" data-v="${esc(g.key)}" aria-expanded="${!shut}"><span class="itp-car" aria-hidden="true">${shut?'▸':'▾'}</span><span class="itp-dim">${ITP_NAMES[g.dim]}</span> <b>${esc(lab)}</b></button>`
+    +`<button type="button" class="itp-tw" data-itp="tog" data-v="${esc(g.key)}" aria-expanded="${!shut}"><span class="itp-car" aria-hidden="true">${shut?'▸':'▾'}</span><span class="itp-dim">${ITP_NAMES[g.dim]}</span> <b>${esc(lab)}</b>${g.dim==='itp'&&itpFor(g.val)?` <span class="tag acc itp-gfor">${esc(itpFor(g.val))}</span>`:''}</button>`
     +`<span class="itp-cnt">${n} ITP${n===1?'':'s'} · ${ok===n?'all approved':ok+' approved'}</span>`
     +(ro?'':`<input type="checkbox" class="itp-gsel" data-itpgsel="${esc(g.key)}"${all?' checked':''} title="Tick every ITP in ${esc(lab)}" aria-label="Tick every ITP in ${esc(lab)}">`)+`</div>`;
   const body=shut?'':g.kids?g.kids.map(k=>itpGroupHtml(k,depth+1,ro)).join(''):`<div class="itp-list">${itpLeafSort(g.rows).map(r=>itpRowHtml(r,ro)).join('')}</div>`;
@@ -13526,13 +13543,13 @@ async function itpXlsx(){try{const dims=ITP_ORD[UI.itpBy]||ITP_ORD.ila;const row
   const wb=new window.ExcelJS.Workbook();const ws=wb.addWorksheet('Submitted ITPs');const I=(ITP.c[PID]||{}).itps||{};
   ws.addRow([`${S.info.job||''} ${PROJ[PID]?.name||S.info.name||''} – submitted ITPs`.trim()]).font={bold:true,size:13};
   ws.addRow([I.at?`Pulled from Dashpivot ${new Date(I.at).toLocaleString('en-AU',{timeZone:'Australia/Sydney'})}`:'']);ws.addRow([]);
-  const hd=[...dims.map(k=>ITP_NAMES[k]),'Unit','Form number','Date','By','Workflow step','Signatures','Drawing ref','Moved here from (Dashpivot)','Dashpivot'];
+  const hd=[...dims.map(k=>ITP_NAMES[k]),'Unit','Form number','Date','By','Workflow step','Signatures','Drawing ref','Moved here from (Dashpivot)','Dashpivot','ITP for'];
   const h=ws.addRow(hd);h.font={bold:true};h.alignment={wrapText:true,vertical:'top'};
   const walk=T=>{for(const g of T){if(g.kids){walk(g.kids);continue}for(const r of itpLeafSort(g.rows)){const L=itpLink(r);
-    const row=ws.addRow([...dims.map(k=>r[k]||ITP_NONE[k]),r.unit||'',r.num||'',itpDate(r.at),r.by||'',r.step||(r.ok?'Approved':''),r.sigN?`${r.sig} of ${r.sigN}`:'',r.ref||'',r.moved?`${r.d.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'',L?{text:'Open',hyperlink:L}:'']);
+    const row=ws.addRow([...dims.map(k=>r[k]||ITP_NONE[k]),r.unit||'',r.num||'',itpDate(r.at),r.by||'',r.step||(r.ok?'Approved':''),r.sigN?`${r.sig} of ${r.sigN}`:'',r.ref||'',r.moved?`${r.d.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`:'',L?{text:'Open',hyperlink:L}:'',itpFor(r.itp)]);
     row.getCell(dims.length+5).fill={type:'pattern',pattern:'solid',fgColor:{argb:r.ok?'FFD4EDDA':'FFFFF3CD'}}}}};
   walk(itpTree(rows,dims,{}));
-  [34,16,22,12,30,13,20,18,12,16,40,10].forEach((w,i)=>{ws.getColumn(i+1).width=w});ws.views=[{state:'frozen',ySplit:4}];
+  [34,16,22,12,30,13,20,18,12,16,40,10,16].forEach((w,i)=>{ws.getColumn(i+1).width=w});ws.views=[{state:'frozen',ySplit:4}];
   const buf=await wb.xlsx.writeBuffer();const name=`${(S.info.job||'Project').replace(/[^\w.-]+/g,'_')} - Submitted ITPs.xlsx`;if(!downloads){setSave('error','Downloads are not available in this view');return}
   await downloads.save({filename:name,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){if(e&&e.code==='declined')return;console.error(e);setSave('error','Could not make the Excel file')}}
 function itpMvFocus(){setTimeout(()=>{const el=document.getElementById('itp_mv_level')||document.getElementById('itp_mv_itp');if(el){el.focus();try{el.select()}catch(e){}}},0)}
@@ -13613,7 +13630,7 @@ function itpPdfOne(doc,r,d,imgs){const W=doc.internal.pageSize.getWidth(),Hh=doc
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(90);doc.text(doc.splitTextToSize(d.num||r.num||'',CW),M,y);y+=5;doc.setTextColor(0);
   const proj=[S.info.job,PROJ[PID]&&PROJ[PID].name||S.info.name].filter(Boolean).join(' · ');
   const steps=(d.steps||[]).length?d.steps.map((s,i)=>i+1===d.stepN?`[${s}]`:s).join(' › ')+(d.stepN?`  (step ${d.stepN} of ${d.steps.length})`:''):(d.step||'');
-  const info=[['Project',proj],['Level',r.level||ITP_NONE.level],['Area',r.area||ITP_NONE.area],['Unit',r.unit],['Drawing ref',r.ref],['Started',[itpWhen(d.at),d.by].filter(Boolean).join(' by ')],['Last updated',itpWhen(d.upd)],['Workflow',steps]].filter(x=>x[1]);
+  const info=[['Project',proj],['ITP for',itpFor(r.itp)],['Level',r.level||ITP_NONE.level],['Area',r.area||ITP_NONE.area],['Unit',r.unit],['Drawing ref',r.ref],['Started',[itpWhen(d.at),d.by].filter(Boolean).join(' by ')],['Last updated',itpWhen(d.upd)],['Workflow',steps]].filter(x=>x[1]);
   if(r.moved)info.push(['In Dashpivot',`${r.d.itp} · ${r.d.level||ITP_NONE.level} · ${r.d.area||ITP_NONE.area}`]);
   doc.autoTable({startY:y,body:info,theme:'plain',styles:{fontSize:9,cellPadding:{top:1,bottom:1,left:0,right:2},overflow:'linebreak'},columnStyles:{0:{fontStyle:'bold',textColor:90,cellWidth:30}},margin:{left:M,right:M}});
   y=doc.lastAutoTable.finalY+2;const L=itpLink(d.app?d:r);if(L){doc.setFontSize(8.5);doc.setTextColor(30,90,170);doc.textWithLink('Open this ITP in Dashpivot',M,y+2,{url:L});doc.setTextColor(0);y+=5}
